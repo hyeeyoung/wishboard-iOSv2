@@ -20,8 +20,10 @@ final class HomeViewController: UIViewController, ItemDetailDelegate {
     private let viewModel = HomeViewModel()
     private let selectionViewModel = ItemSelectionViewModel()
 
-    /// 이벤트 영역 > x버튼
-    private static let eventBannerDismissedAtKey = "eventBannerDismissedAt"
+    /// 서버가 보낸 홈 상단 배너 목록. 배열 순서가 곧 노출 순서라 앱이 다시 정렬하지 않습니다.
+    private var banners: [BannerEvent] = []
+    /// 지금 보여 주는 배너. 목록이 바뀌어도 같은 배너가 남아 있으면 그대로 두려고 id 로 들고 있습니다.
+    private var currentBannerId: Int?
 
     private let backgroundDimView = UIView()
     /// 다중 선택 모드에서 탭바 대신 노출되는 하단바
@@ -86,44 +88,93 @@ final class HomeViewController: UIViewController, ItemDetailDelegate {
     }
 
     private func setupEventBanner() {
-        if shouldHideEventBanner {
+        // 서버에서 받기 전에는 배너 자리를 비워 둡니다.
+        homeView.hideEventBanner()
+
+        homeView.eventBannerView.onClose = { [weak self] in
+            guard let self, let banner = self.currentBanner else { return }
+
+            AnalyticsManager.shared.log(.bannerDismissed(bannerId: banner.id))
+
+            // X 는 이 배너 하나가 아니라 배너 영역 전체를 닫습니다. 앱을 다시 켤 때까지 유지됩니다.
+            // 메모리에만 두므로 기기에도, 서버에도 남기지 않습니다.
+            BannerSessionState.dismiss()
+            self.currentBannerId = nil
+            self.homeView.hideEventBanner()
+        }
+
+        homeView.eventBannerView.onTap = { [weak self] in
+            guard let self, let banner = self.currentBanner else { return }
+            self.handleBannerTap(banner)
+        }
+    }
+
+    private var currentBanner: BannerEvent? {
+        guard let id = currentBannerId else { return nil }
+        return banners.first { $0.id == id }
+    }
+
+    /// 받은 목록으로 통째로 바꿉니다. 변경분이 아니라 지금 보여 줄 전체 목록입니다.
+    ///
+    /// 노출 대상은 서버가 이미 걸러서 보내므로 앱은 위치(`HOME_TOP`)만 추려 씁니다.
+    private func applyBanners(_ received: [BannerEvent]) {
+        banners = received.filter { $0.isHomeTop }
+
+        guard !BannerSessionState.isDismissed, !banners.isEmpty else {
+            currentBannerId = nil
             homeView.hideEventBanner()
             return
         }
 
-        homeView.eventBannerView.onClose = { [weak self] in
-            guard let self else { return }
-
-            UserDefaults.standard.set(
-                Date(),
-                forKey: Self.eventBannerDismissedAtKey
-            )
-
-            self.homeView.hideEventBanner()
-
-            // show toast
-            SnackBar.shared.show(type: .hideEventBanner)
-        }
-
-        homeView.eventBannerView.onTap = { [weak self] in
-            guard let self else { return }
-            self.presentWishboardWebView()
-        }
+        // 보여 주던 배너가 새 목록에도 있으면 그대로 둡니다. 다음 탭 전환부터 새 순서를 따릅니다.
+        show(currentBanner ?? banners[0])
     }
 
-    private func presentWishboardWebView() {
-        let webVC = WishboardWebViewController()
-        webVC.modalPresentationStyle = .fullScreen
-        present(webVC, animated: true)
+    private func show(_ banner: BannerEvent) {
+        currentBannerId = banner.id
+        homeView.eventBannerView.configure(with: banner)
+        homeView.showEventBanner()
+        AnalyticsManager.shared.log(.bannerShown(bannerId: banner.id))
     }
 
-    private var shouldHideEventBanner: Bool {
-        guard let _ = UserDefaults.standard.object(
-            forKey: Self.eventBannerDismissedAtKey
-        ) else {
-            return false
+    /// 위시리스트 탭으로 돌아오거나 목록을 새로고침할 때마다 다음 배너로 넘깁니다. 자동 롤링은 없습니다.
+    ///
+    /// 마지막 다음은 처음으로 돌아가고, 배너가 하나뿐이면 그대로 둡니다.
+    func showNextBannerIfNeeded() {
+        guard !BannerSessionState.isDismissed, banners.count > 1 else { return }
+
+        let index = currentBanner.flatMap { current in
+            banners.firstIndex { $0.id == current.id }
+        } ?? 0
+        show(banners[(index + 1) % banners.count])
+    }
+
+    private func handleBannerTap(_ banner: BannerEvent) {
+        AnalyticsManager.shared.log(.bannerTapped(bannerId: banner.id))
+
+        switch banner.action {
+        case .deeplink:
+            // 모르는 경로면 아무 동작도 하지 않습니다. (크래시·빈 화면 금지)
+            guard let route = DeeplinkRoute(value: banner.value) else { return }
+            DeeplinkRouter.handle(route)
+
+        case .externalWeb:
+            guard let url = banner.webURL else { return }
+            UIApplication.shared.open(url)
+
+        case .internalWeb:
+            // 토큰을 주입하지 않는 일반 웹뷰입니다.
+            // 로그인이 필요한 페이지는 딥링크(`bulk-register`)로 전용 웹뷰를 씁니다.
+            guard let url = banner.webURL else { return }
+            let webViewController = WebViewController()
+            webViewController.webURL = url.absoluteString
+            webViewController.setUpTitle(banner.text ?? "")
+            webViewController.hidesBottomBarWhenPushed = true
+            navigationController?.pushViewController(webViewController, animated: true)
+
+        case .none:
+            break
         }
-        return true
     }
 
     private func setupDelegates() {
@@ -134,6 +185,15 @@ final class HomeViewController: UIViewController, ItemDetailDelegate {
     }
 
     private func setupBindings() {
+        // 배너도 같은 연결로 내려옵니다. 받을 때마다 통째로 교체합니다.
+        EventStreamManager.shared.$banners
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] banners in
+                self?.applyBanners(banners)
+            }
+            .store(in: &cancellables)
+
         // 실시간으로 내려오는 안읽은 알림 개수를 상단바 뱃지에 반영합니다.
         EventStreamManager.shared.$unreadCount
             .removeDuplicates()
@@ -146,6 +206,8 @@ final class HomeViewController: UIViewController, ItemDetailDelegate {
         // 당겨서 새로고침은 자체 인디케이터가 있어, 로딩뷰를 띄우지 않는 경로로 조회합니다.
         homeView.refreshAction = { [weak self] in
             self?.viewModel.refresh()
+            // 새로고침할 때도 다음 배너로 넘깁니다.
+            self?.showNextBannerIfNeeded()
         }
 
         // '전체 선택' 상태는 선택 개수가 그대로여도 바뀔 수 있어 함께 관찰합니다.
@@ -183,7 +245,11 @@ final class HomeViewController: UIViewController, ItemDetailDelegate {
     /// 목록에서 탭했을 때와 새로 등록한 직후 모두 이 경로를 씁니다.
     func showItemDetail(for item: WishListResponse) {
         guard let itemIdx = item.id else { return }
+        showItemDetail(id: itemIdx)
+    }
 
+    /// id 만으로 아이템 상세 화면에 들어갑니다. 배너·푸시 딥링크가 이 경로를 씁니다.
+    func showItemDetail(id itemIdx: Int) {
         let detailViewController = ItemDetailViewController(id: itemIdx)
         detailViewController.hidesBottomBarWhenPushed = true
 

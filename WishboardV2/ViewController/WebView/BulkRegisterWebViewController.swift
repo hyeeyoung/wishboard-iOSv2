@@ -1,5 +1,5 @@
 //
-//  WishboardWebViewController.swift
+//  BulkRegisterWebViewController.swift
 //  WishboardV2
 //
 
@@ -12,7 +12,11 @@ import Core
 import WBNetwork
 import EchoKit
 
-final class WishboardWebViewController: UIViewController, Echoable {
+/// '위시리스트 한 번에 등록하기'(CSV) 전용 웹뷰.
+///
+/// **로그인 토큰을 페이지에 주입합니다.** 다른 웹 페이지를 띄울 일이 생기면 이 화면을 쓰지 말고,
+/// 토큰을 주입하지 않는 `WebViewController` 를 쓰세요.
+final class BulkRegisterWebViewController: UIViewController, Echoable {
 
     private static let webViewURL = "https://wishboard-app-web.vercel.app/"
     private static let bridgeName = "wishboard"
@@ -253,7 +257,7 @@ final class WishboardWebViewController: UIViewController, Echoable {
 
 // MARK: - WKScriptMessageHandler
 
-extension WishboardWebViewController: WKScriptMessageHandler {
+extension BulkRegisterWebViewController: WKScriptMessageHandler {
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         
         #if DEBUG
@@ -293,7 +297,7 @@ extension WishboardWebViewController: WKScriptMessageHandler {
 
 // MARK: - WKNavigationDelegate
 
-extension WishboardWebViewController: WKNavigationDelegate {
+extension BulkRegisterWebViewController: WKNavigationDelegate {
 
     /// 허용한 호스트 밖으로는 이 웹뷰가 이동하지 않게 막습니다.
     ///

@@ -15,6 +15,9 @@ class TabBarViewController: UITabBarController {
         $0.backgroundColor = .gray_100
     }
     
+    /// 같은 탭을 다시 눌렀을 때는 '복귀'가 아니므로 배너를 넘기지 않기 위해 들고 있습니다.
+    private var lastSelectedIndex = 0
+
     let wishListVC = HomeViewController()
     let folderVC = FolderViewController()
     let addVC = UIViewController()
@@ -56,6 +59,36 @@ class TabBarViewController: UITabBarController {
         
         setDelegates()
     }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        // 탭바가 올라오기 전에 도착한 딥링크를 여기서 이어서 처리합니다.
+        DeeplinkRouter.flushPending()
+    }
+
+    /// 아이템 등록 화면을 띄웁니다. ADD 탭과 딥링크가 같이 씁니다.
+    func presentAddItem() {
+        let addViewController = AddViewController(type: .manual)
+        addViewController.modalPresentationStyle = .fullScreen
+
+        // 등록이 끝나면 위시리스트 탭으로 옮긴 뒤, 방금 등록한 아이템의 상세로 들어갑니다.
+        addViewController.addCompletionAction = { [weak self] addedItem in
+            guard let self = self else { return }
+
+            self.selectedIndex = 0
+            self.syncLastSelectedIndex()
+            NotificationCenter.default.post(name: .ItemUpdated, object: nil)
+
+            self.wishListVC.showItemDetail(for: addedItem)
+        }
+
+        present(addViewController, animated: true)
+    }
+
+    /// 코드에서 탭을 바꾼 경우, 다음 사용자 탭 전환 판정이 어긋나지 않게 맞춰 둡니다.
+    func syncLastSelectedIndex() {
+        lastSelectedIndex = selectedIndex
+    }
     
     private func setDelegates() {
         self.delegate = self
@@ -69,6 +102,19 @@ class TabBarViewController: UITabBarController {
 }
 
 extension TabBarViewController: UITabBarControllerDelegate {
+    // 다른 탭에 갔다가 위시리스트 탭으로 돌아올 때마다 배너를 다음 것으로 넘깁니다. (자동 롤링 없음)
+    func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController) {
+        let index = tabBarController.selectedIndex
+        defer { lastSelectedIndex = index }
+
+        // 같은 탭을 다시 누른 경우는 최상단 이동이지 복귀가 아닙니다.
+        guard lastSelectedIndex != index else { return }
+
+        guard let nav = viewController as? UINavigationController,
+              let homeVC = nav.viewControllers.first as? HomeViewController else { return }
+        homeVC.showNextBannerIfNeeded()
+    }
+
     // 탭바 아이템 선택 감지
     func tabBarController(_ tabBarController: UITabBarController, shouldSelect viewController: UIViewController) -> Bool {
         guard let viewControllers = self.viewControllers else { return true }
@@ -87,21 +133,7 @@ extension TabBarViewController: UITabBarControllerDelegate {
         
         // ADD 버튼을 누르면 새로운 화면 Present
         if viewController == viewControllers[2] { // 3번째 탭 (index 2)
-            let addViewController = AddViewController(type: .manual) // ADD 메뉴의 화면
-            addViewController.modalPresentationStyle = .fullScreen
-            
-            // 등록이 끝나면 위시리스트 탭으로 옮긴 뒤, 방금 등록한 아이템의 상세로 들어갑니다.
-            addViewController.addCompletionAction = { [weak self] addedItem in
-                guard let self = self else { return }
-
-                self.selectedIndex = 0
-                // Noti
-                NotificationCenter.default.post(name: .ItemUpdated, object: nil)
-
-                self.wishListVC.showItemDetail(for: addedItem)
-            }
-            
-            present(addViewController, animated: true)
+            presentAddItem()
             return false // 탭바의 기본 동작을 막음
         }
         
