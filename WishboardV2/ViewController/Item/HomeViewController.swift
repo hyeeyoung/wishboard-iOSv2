@@ -130,7 +130,15 @@ final class HomeViewController: UIViewController, ItemDetailDelegate {
     private func applyBanners(_ received: [BannerEvent]) {
         banners = received.filter { $0.isHomeTop }
 
+        #if DEBUG
+        print("🎏 [홈] 적용: 받음 \(received.count)건 → HOME_TOP \(banners.count)건 \(banners.map { $0.id })"
+              + " · 현재 \(currentBannerId.map(String.init) ?? "없음") · 세션닫힘 \(BannerSessionState.isDismissed)")
+        #endif
+
         guard !BannerSessionState.isDismissed, !banners.isEmpty else {
+            #if DEBUG
+            print("🎏 [홈] 배너 숨김")
+            #endif
             currentBannerId = nil
             homeView.hideEventBanner()
             return
@@ -141,6 +149,10 @@ final class HomeViewController: UIViewController, ItemDetailDelegate {
     }
 
     private func show(_ banner: BannerEvent) {
+        #if DEBUG
+        print("🎏 [홈] 노출: id \(banner.id) · \(banner.text ?? "")")
+        #endif
+
         currentBannerId = banner.id
         homeView.eventBannerView.configure(with: banner)
         homeView.showEventBanner()

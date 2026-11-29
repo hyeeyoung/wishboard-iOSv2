@@ -44,6 +44,10 @@ final class EventStreamClient: NSObject {
         let session = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
         self.session = session
 
+        #if DEBUG
+        print("🔌 SSE 연결 시도")
+        #endif
+
         let task = session.dataTask(with: makeRequest())
         self.task = task
         task.resume()
@@ -98,6 +102,10 @@ extension EventStreamClient: URLSessionDataDelegate {
             return
         }
 
+        #if DEBUG
+        print("🔌 SSE 응답: \(httpResponse.statusCode)")
+        #endif
+
         // 200이 아니면 스트림이 아니라 에러 응답입니다. 본문을 받아 코드까지 읽습니다.
         if httpResponse.statusCode != 200 {
             failureStatusCode = httpResponse.statusCode
@@ -107,6 +115,11 @@ extension EventStreamClient: URLSessionDataDelegate {
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        #if DEBUG
+        // heartbeat 도 여기로 들어옵니다. 30초마다 찍히면 연결이 살아 있다는 뜻입니다.
+        print("🔌 SSE 수신 \(data.count)B · \(Date())")
+        #endif
+
         guard !isCancelled else { return }
 
         guard failureStatusCode == nil else {
@@ -118,6 +131,10 @@ extension EventStreamClient: URLSessionDataDelegate {
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        #if DEBUG
+        print("🔌 SSE 종료: \(error?.localizedDescription ?? "에러 없음") · 취소됨 \(isCancelled)")
+        #endif
+
         guard !isCancelled else { return }
 
         if let statusCode = failureStatusCode {
