@@ -155,16 +155,24 @@ final class HomeViewController: UIViewController, ItemDetailDelegate {
         AnalyticsManager.shared.log(.bannerTapped(bannerId: banner.id))
 
         switch banner.action {
-        case .web:
-            // 외부 브라우저로 엽니다.
-            guard let value = banner.value, let url = URL(string: value),
-                  UIApplication.shared.canOpenURL(url) else { return }
+        case .deeplink:
+            // 모르는 경로면 아무 동작도 하지 않습니다. (크래시·빈 화면 금지)
+            guard let route = DeeplinkRoute(value: banner.value) else { return }
+            DeeplinkRouter.handle(route)
+
+        case .externalWeb:
+            guard let url = banner.webURL else { return }
             UIApplication.shared.open(url)
 
-        case .deeplink:
-            // value 가 URL 이 아닐 수 있어, 딥링크 규약이 정해지면 여기에 연결합니다.
-            // 처리할 수 없는 값은 아무 동작도 하지 않습니다. (크래시·빈 화면 금지)
-            print("⚠️ 아직 처리하지 않는 배너 딥링크입니다: \(banner.value ?? "없음")")
+        case .internalWeb:
+            // 토큰을 주입하지 않는 일반 웹뷰입니다.
+            // 로그인이 필요한 페이지는 딥링크(`bulk-register`)로 전용 웹뷰를 씁니다.
+            guard let url = banner.webURL else { return }
+            let webViewController = WebViewController()
+            webViewController.webURL = url.absoluteString
+            webViewController.setUpTitle(banner.text ?? "")
+            webViewController.hidesBottomBarWhenPushed = true
+            navigationController?.pushViewController(webViewController, animated: true)
 
         case .none:
             break
@@ -237,7 +245,11 @@ final class HomeViewController: UIViewController, ItemDetailDelegate {
     /// 목록에서 탭했을 때와 새로 등록한 직후 모두 이 경로를 씁니다.
     func showItemDetail(for item: WishListResponse) {
         guard let itemIdx = item.id else { return }
+        showItemDetail(id: itemIdx)
+    }
 
+    /// id 만으로 아이템 상세 화면에 들어갑니다. 배너·푸시 딥링크가 이 경로를 씁니다.
+    func showItemDetail(id itemIdx: Int) {
         let detailViewController = ItemDetailViewController(id: itemIdx)
         detailViewController.hidesBottomBarWhenPushed = true
 

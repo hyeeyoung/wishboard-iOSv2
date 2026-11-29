@@ -35,7 +35,7 @@ public struct BannerEvent: Decodable, Equatable {
     public let backgroundColor: String?
     /// 탭 시 동작. 모르는 값은 `none` 으로 다룹니다.
     public let type: String?
-    /// `type` 에 쓰이는 값. DEEPLINK 는 URL 이 아닐 수 있습니다.
+    /// `type` 에 쓰이는 값. DEEPLINK 면 화면 경로, 웹이면 주소입니다.
     public let value: String?
     public let dismissible: Bool?
 
@@ -50,6 +50,15 @@ public struct BannerEvent: Decodable, Equatable {
     public var isDismissible: Bool {
         dismissible ?? false
     }
+
+    /// 웹으로 열 주소. `http(s)` 가 아니면 nil 이라, 다른 스킴이 섞여 와도 열지 않습니다.
+    public var webURL: URL? {
+        guard let value = value,
+              let url = URL(string: value),
+              let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https" else { return nil }
+        return url
+    }
 }
 
 /// 배너 노출 위치. 지금은 홈 상단만 있습니다.
@@ -59,10 +68,12 @@ public enum BannerPlacement: String {
 
 /// 배너를 탭했을 때의 동작
 public enum BannerActionType: String {
-    /// 앱 내 화면으로 이동. 처리할 수 없는 값이면 아무 동작도 하지 않습니다.
+    /// 앱 내 화면으로 이동. `value` 는 화면 경로. 처리할 수 없는 값이면 아무 동작도 하지 않습니다.
     case deeplink = "DEEPLINK"
     /// 외부 브라우저로 염
-    case web = "WEB"
+    case externalWeb = "EXTERNAL_WEB"
+    /// 앱 안의 웹뷰로 염. 로그인 토큰을 주입하지 않습니다.
+    case internalWeb = "INTERNAL_WEB"
     /// 반응 없음
     case none = "NONE"
 

@@ -14,6 +14,7 @@
 		230DE2992D6B06AA00B7BCE7 /* UIImageViewExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 230DE2982D6B06AA00B7BCE7 /* UIImageViewExtension.swift */; };
 		23AB1F000000000000000002 /* LinkMetadataLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23AB1F000000000000000001 /* LinkMetadataLoader.swift */; };
 		23AB1F000000000000000052 /* BannerSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23AB1F000000000000000051 /* BannerSupport.swift */; };
+		23AB1F000000000000000062 /* DeeplinkRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23AB1F000000000000000061 /* DeeplinkRouter.swift */; };
 		23AB1F000000000000000042 /* HTMLMetadataLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23AB1F000000000000000041 /* HTMLMetadataLoader.swift */; };
 		23AB1F000000000000000043 /* HTMLMetadataLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23AB1F000000000000000041 /* HTMLMetadataLoader.swift */; };
 		23AB1F000000000000000032 /* UIViewControllerExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23AB1F000000000000000031 /* UIViewControllerExtension.swift */; };
@@ -268,6 +269,7 @@
 		230DE2982D6B06AA00B7BCE7 /* UIImageViewExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIImageViewExtension.swift; sourceTree = "<group>"; };
 		23AB1F000000000000000001 /* LinkMetadataLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkMetadataLoader.swift; sourceTree = "<group>"; };
 		23AB1F000000000000000051 /* BannerSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BannerSupport.swift; sourceTree = "<group>"; };
+		23AB1F000000000000000061 /* DeeplinkRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeeplinkRouter.swift; sourceTree = "<group>"; };
 		23AB1F000000000000000041 /* HTMLMetadataLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTMLMetadataLoader.swift; sourceTree = "<group>"; };
 		23AB1F000000000000000031 /* UIViewControllerExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIViewControllerExtension.swift; sourceTree = "<group>"; };
 		23AB1F000000000000000011 /* WebViewMetadataLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebViewMetadataLoader.swift; sourceTree = "<group>"; };
@@ -490,6 +492,7 @@
 				230DE2982D6B06AA00B7BCE7 /* UIImageViewExtension.swift */,
 				23AB1F000000000000000001 /* LinkMetadataLoader.swift */,
 				23AB1F000000000000000051 /* BannerSupport.swift */,
+				23AB1F000000000000000061 /* DeeplinkRouter.swift */,
 				23AB1F000000000000000041 /* HTMLMetadataLoader.swift */,
 				23AB1F000000000000000031 /* UIViewControllerExtension.swift */,
 				23AB1F000000000000000011 /* WebViewMetadataLoader.swift */,
@@ -1458,6 +1461,7 @@
 				230DE2992D6B06AA00B7BCE7 /* UIImageViewExtension.swift in Sources */,
 				23AB1F000000000000000002 /* LinkMetadataLoader.swift in Sources */,
 				23AB1F000000000000000052 /* BannerSupport.swift in Sources */,
+				23AB1F000000000000000062 /* DeeplinkRouter.swift in Sources */,
 				23AB1F000000000000000042 /* HTMLMetadataLoader.swift in Sources */,
 				23AB1F000000000000000032 /* UIViewControllerExtension.swift in Sources */,
 				23AB1F000000000000000012 /* WebViewMetadataLoader.swift in Sources */,
