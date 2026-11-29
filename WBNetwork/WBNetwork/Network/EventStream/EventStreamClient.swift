@@ -18,9 +18,6 @@ final class EventStreamClient: NSObject {
     private static let timeout: TimeInterval = 120
 
     var onEvent: ((SSEParser.Event) -> Void)?
-    /// 이벤트가 아니어도(heartbeat 포함) 바이트가 들어올 때마다 알립니다.
-    /// 끊긴 줄 모르고 붙어 있는 연결을 가려내는 데 씁니다.
-    var onData: (() -> Void)?
     /// 연결이 끝났을 때. 스트림이 열리기 전 실패면 `EventStreamFailure` 가 담깁니다.
     var onClose: ((Error?) -> Void)?
 
@@ -47,6 +44,10 @@ final class EventStreamClient: NSObject {
         let session = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
         self.session = session
 
+        #if DEBUG
+        print("🔌 SSE 연결 시도")
+        #endif
+
         let task = session.dataTask(with: makeRequest())
         self.task = task
         task.resume()
@@ -56,7 +57,6 @@ final class EventStreamClient: NSObject {
     func cancel() {
         isCancelled = true
         onEvent = nil
-        onData = nil
         onClose = nil
         task?.cancel()
         session?.invalidateAndCancel()
@@ -102,6 +102,10 @@ extension EventStreamClient: URLSessionDataDelegate {
             return
         }
 
+        #if DEBUG
+        print("🔌 SSE 응답: \(httpResponse.statusCode)")
+        #endif
+
         // 200이 아니면 스트림이 아니라 에러 응답입니다. 본문을 받아 코드까지 읽습니다.
         if httpResponse.statusCode != 200 {
             failureStatusCode = httpResponse.statusCode
@@ -111,9 +115,12 @@ extension EventStreamClient: URLSessionDataDelegate {
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-        guard !isCancelled else { return }
+        #if DEBUG
+        // heartbeat 도 여기로 들어옵니다. 30초마다 찍히면 연결이 살아 있다는 뜻입니다.
+        print("🔌 SSE 수신 \(data.count)B · \(Date())")
+        #endif
 
-        onData?()
+        guard !isCancelled else { return }
 
         guard failureStatusCode == nil else {
             failureBody.append(data)
@@ -124,6 +131,10 @@ extension EventStreamClient: URLSessionDataDelegate {
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        #if DEBUG
+        print("🔌 SSE 종료: \(error?.localizedDescription ?? "에러 없음") · 취소됨 \(isCancelled)")
+        #endif
+
         guard !isCancelled else { return }
 
         if let statusCode = failureStatusCode {
