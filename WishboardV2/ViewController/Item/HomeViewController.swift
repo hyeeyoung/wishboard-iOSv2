@@ -24,6 +24,8 @@ final class HomeViewController: UIViewController, ItemDetailDelegate {
     private var banners: [BannerEvent] = []
     /// 지금 보여 주는 배너. 목록이 바뀌어도 같은 배너가 남아 있으면 그대로 두려고 id 로 들고 있습니다.
     private var currentBannerId: Int?
+    /// 홈이 처음 보이는 때인지. 첫 진입에서는 받은 목록의 첫 배너를 그대로 보여 줍니다.
+    private var hasAppearedOnce = false
 
     private let backgroundDimView = UIView()
     /// 다중 선택 모드에서 탭바 대신 노출되는 하단바
@@ -70,6 +72,14 @@ final class HomeViewController: UIViewController, ItemDetailDelegate {
         // 로그인 직후처럼 포그라운드 전환 없이 들어오는 경우를 위해 여기서도 연결합니다.
         // 이미 연결 중이면 아무 일도 하지 않습니다.
         EventStreamManager.shared.start()
+
+        // 홈이 다시 보일 때마다 다음 배너로 넘깁니다.
+        // 탭 전환, 상세에서 되돌아오기, 띄워 둔 화면 닫기가 모두 여기로 들어옵니다.
+        guard hasAppearedOnce else {
+            hasAppearedOnce = true
+            return
+        }
+        showNextBannerIfNeeded()
     }
 
     private func setupNotifications() {
@@ -137,7 +147,7 @@ final class HomeViewController: UIViewController, ItemDetailDelegate {
         AnalyticsManager.shared.log(.bannerShown(bannerId: banner.id))
     }
 
-    /// 위시리스트 탭으로 돌아오거나 목록을 새로고침할 때마다 다음 배너로 넘깁니다. 자동 롤링은 없습니다.
+    /// 홈이 다시 보이거나 목록을 새로고침할 때마다 다음 배너로 넘깁니다. 자동 롤링은 없습니다.
     ///
     /// 마지막 다음은 처음으로 돌아가고, 배너가 하나뿐이면 그대로 둡니다.
     func showNextBannerIfNeeded() {

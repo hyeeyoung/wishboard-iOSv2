@@ -15,9 +15,6 @@ class TabBarViewController: UITabBarController {
         $0.backgroundColor = .gray_100
     }
     
-    /// 같은 탭을 다시 눌렀을 때는 '복귀'가 아니므로 배너를 넘기지 않기 위해 들고 있습니다.
-    private var lastSelectedIndex = 0
-
     let wishListVC = HomeViewController()
     let folderVC = FolderViewController()
     let addVC = UIViewController()
@@ -76,7 +73,6 @@ class TabBarViewController: UITabBarController {
             guard let self = self else { return }
 
             self.selectedIndex = 0
-            self.syncLastSelectedIndex()
             NotificationCenter.default.post(name: .ItemUpdated, object: nil)
 
             self.wishListVC.showItemDetail(for: addedItem)
@@ -85,10 +81,6 @@ class TabBarViewController: UITabBarController {
         present(addViewController, animated: true)
     }
 
-    /// 코드에서 탭을 바꾼 경우, 다음 사용자 탭 전환 판정이 어긋나지 않게 맞춰 둡니다.
-    func syncLastSelectedIndex() {
-        lastSelectedIndex = selectedIndex
-    }
     
     private func setDelegates() {
         self.delegate = self
@@ -102,19 +94,6 @@ class TabBarViewController: UITabBarController {
 }
 
 extension TabBarViewController: UITabBarControllerDelegate {
-    // 다른 탭에 갔다가 위시리스트 탭으로 돌아올 때마다 배너를 다음 것으로 넘깁니다. (자동 롤링 없음)
-    func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController) {
-        let index = tabBarController.selectedIndex
-        defer { lastSelectedIndex = index }
-
-        // 같은 탭을 다시 누른 경우는 최상단 이동이지 복귀가 아닙니다.
-        guard lastSelectedIndex != index else { return }
-
-        guard let nav = viewController as? UINavigationController,
-              let homeVC = nav.viewControllers.first as? HomeViewController else { return }
-        homeVC.showNextBannerIfNeeded()
-    }
-
     // 탭바 아이템 선택 감지
     func tabBarController(_ tabBarController: UITabBarController, shouldSelect viewController: UIViewController) -> Bool {
         guard let viewControllers = self.viewControllers else { return true }
