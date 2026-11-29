@@ -43,6 +43,7 @@ public enum AnalyticsEvent {
     // Banner
     case bannerShown(bannerId: Int)    // 홈 상단 배너가 화면에 뜬 순간
     case bannerTapped(bannerId: Int)   // 홈 상단 배너를 탭한 순간
+    case bannerDismissed(bannerId: Int) // 홈 상단 배너의 X 를 눌러 닫은 순간
 
     var name: String {
         switch self {
@@ -53,6 +54,7 @@ public enum AnalyticsEvent {
         case .shareExtensionOpened: return "share_extension_opened"
         case .bannerShown:          return "banner_shown"
         case .bannerTapped:         return "banner_tapped"
+        case .bannerDismissed:      return "banner_dismissed"
         case .itemAdded:            return "item_added"
         case .itemDeleted:          return "item_deleted"
         case .itemsBulkDeleted:     return "items_bulk_deleted"
@@ -74,7 +76,7 @@ public enum AnalyticsEvent {
             return ["provider": p.rawValue]
         case .itemAdded(let source):
             return ["source": source.rawValue]
-        case .bannerShown(let bannerId), .bannerTapped(let bannerId):
+        case .bannerShown(let bannerId), .bannerTapped(let bannerId), .bannerDismissed(let bannerId):
             // 어드민에서 배너별로 집계할 수 있게 id 를 담습니다.
             return ["banner_id": bannerId]
         case .itemParsed(let source):

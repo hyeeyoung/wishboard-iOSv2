@@ -15,6 +15,9 @@ class TabBarViewController: UITabBarController {
         $0.backgroundColor = .gray_100
     }
     
+    /// 같은 탭을 다시 눌렀을 때는 '복귀'가 아니므로 배너를 넘기지 않기 위해 들고 있습니다.
+    private var lastSelectedIndex = 0
+
     let wishListVC = HomeViewController()
     let folderVC = FolderViewController()
     let addVC = UIViewController()
@@ -69,8 +72,14 @@ class TabBarViewController: UITabBarController {
 }
 
 extension TabBarViewController: UITabBarControllerDelegate {
-    // 홈 탭으로 들어올 때마다 배너를 다음 것으로 넘깁니다. (자동 롤링 없음)
+    // 다른 탭에 갔다가 위시리스트 탭으로 돌아올 때마다 배너를 다음 것으로 넘깁니다. (자동 롤링 없음)
     func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController) {
+        let index = tabBarController.selectedIndex
+        defer { lastSelectedIndex = index }
+
+        // 같은 탭을 다시 누른 경우는 최상단 이동이지 복귀가 아닙니다.
+        guard lastSelectedIndex != index else { return }
+
         guard let nav = viewController as? UINavigationController,
               let homeVC = nav.viewControllers.first as? HomeViewController else { return }
         homeVC.showNextBannerIfNeeded()

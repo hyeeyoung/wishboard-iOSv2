@@ -20,11 +20,10 @@ final class HomeViewController: UIViewController, ItemDetailDelegate {
     private let viewModel = HomeViewModel()
     private let selectionViewModel = ItemSelectionViewModel()
 
-    /// 이벤트 영역 > x버튼
-    /// 서버에서 받은 배너 중 실제로 보여 줄 것들. 받은 순서를 그대로 지킵니다.
-    private var visibleBanners: [BannerEvent] = []
-    /// 지금 보여 주는 배너의 위치. 탭 전환·새로고침마다 다음으로 넘어갑니다.
-    private var bannerIndex = 0
+    /// 서버가 보낸 홈 상단 배너 목록. 배열 순서가 곧 노출 순서라 앱이 다시 정렬하지 않습니다.
+    private var banners: [BannerEvent] = []
+    /// 지금 보여 주는 배너. 목록이 바뀌어도 같은 배너가 남아 있으면 그대로 두려고 id 로 들고 있습니다.
+    private var currentBannerId: Int?
 
     private let backgroundDimView = UIView()
     /// 다중 선택 모드에서 탭바 대신 노출되는 하단바
@@ -95,9 +94,13 @@ final class HomeViewController: UIViewController, ItemDetailDelegate {
         homeView.eventBannerView.onClose = { [weak self] in
             guard let self, let banner = self.currentBanner else { return }
 
-            // 닫기는 앱이 로컬에서만 처리합니다. 서버로 보내지 않습니다.
-            BannerDismissStore.markDismissed(banner.id)
-            self.applyBanners(EventStreamManager.shared.banners)
+            AnalyticsManager.shared.log(.bannerDismissed(bannerId: banner.id))
+
+            // X 는 이 배너 하나가 아니라 배너 영역 전체를 닫습니다. 앱을 다시 켤 때까지 유지됩니다.
+            // 메모리에만 두므로 기기에도, 서버에도 남기지 않습니다.
+            BannerSessionState.dismiss()
+            self.currentBannerId = nil
+            self.homeView.hideEventBanner()
 
             SnackBar.shared.show(type: .hideEventBanner)
         }
@@ -109,32 +112,43 @@ final class HomeViewController: UIViewController, ItemDetailDelegate {
     }
 
     private var currentBanner: BannerEvent? {
-        guard !visibleBanners.isEmpty else { return nil }
-        return visibleBanners[bannerIndex % visibleBanners.count]
+        guard let id = currentBannerId else { return nil }
+        return banners.first { $0.id == id }
     }
 
-    /// 받은 목록으로 통째로 바꿉니다. 서버가 이미 걸러 보내므로 앱은 닫기 기록만 뺍니다.
-    private func applyBanners(_ banners: [BannerEvent]) {
-        let dismissed = BannerDismissStore.dismissedIds()
-        visibleBanners = banners
-            .filter { $0.isHomeTop }
-            .filter { !dismissed.contains($0.id) }
+    /// 받은 목록으로 통째로 바꿉니다. 변경분이 아니라 지금 보여 줄 전체 목록입니다.
+    ///
+    /// 노출 대상은 서버가 이미 걸러서 보내므로 앱은 위치(`HOME_TOP`)만 추려 씁니다.
+    private func applyBanners(_ received: [BannerEvent]) {
+        banners = received.filter { $0.isHomeTop }
 
-        guard let banner = currentBanner else {
+        guard !BannerSessionState.isDismissed, !banners.isEmpty else {
+            currentBannerId = nil
             homeView.hideEventBanner()
             return
         }
 
+        // 보여 주던 배너가 새 목록에도 있으면 그대로 둡니다. 다음 탭 전환부터 새 순서를 따릅니다.
+        show(currentBanner ?? banners[0])
+    }
+
+    private func show(_ banner: BannerEvent) {
+        currentBannerId = banner.id
         homeView.eventBannerView.configure(with: banner)
         homeView.showEventBanner()
         AnalyticsManager.shared.log(.bannerShown(bannerId: banner.id))
     }
 
-    /// 탭을 전환하거나 새로고침할 때 다음 배너로 넘깁니다. 자동 롤링은 없습니다.
+    /// 위시리스트 탭으로 돌아올 때마다 다음 배너로 넘깁니다. 자동 롤링은 없습니다.
+    ///
+    /// 마지막 다음은 처음으로 돌아가고, 배너가 하나뿐이면 그대로 둡니다.
     func showNextBannerIfNeeded() {
-        guard visibleBanners.count > 1 else { return }
-        bannerIndex += 1
-        applyBanners(EventStreamManager.shared.banners)
+        guard !BannerSessionState.isDismissed, banners.count > 1 else { return }
+
+        let index = currentBanner.flatMap { current in
+            banners.firstIndex { $0.id == current.id }
+        } ?? 0
+        show(banners[(index + 1) % banners.count])
     }
 
     private func handleBannerTap(_ banner: BannerEvent) {
@@ -170,7 +184,6 @@ final class HomeViewController: UIViewController, ItemDetailDelegate {
             .removeDuplicates()
             .receive(on: RunLoop.main)
             .sink { [weak self] banners in
-                self?.bannerIndex = 0
                 self?.applyBanners(banners)
             }
             .store(in: &cancellables)
@@ -187,8 +200,6 @@ final class HomeViewController: UIViewController, ItemDetailDelegate {
         // 당겨서 새로고침은 자체 인디케이터가 있어, 로딩뷰를 띄우지 않는 경로로 조회합니다.
         homeView.refreshAction = { [weak self] in
             self?.viewModel.refresh()
-            // 새로고침할 때도 배너를 다음 것으로 넘깁니다.
-            self?.showNextBannerIfNeeded()
         }
 
         // '전체 선택' 상태는 선택 개수가 그대로여도 바뀔 수 있어 함께 관찰합니다.

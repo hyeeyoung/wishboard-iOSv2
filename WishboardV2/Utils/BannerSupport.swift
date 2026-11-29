@@ -44,30 +44,15 @@ extension UIColor {
     }
 }
 
-/// 사용자가 닫은 배너를 기억합니다.
+/// 홈 배너의 이번 앱 세션 상태.
 ///
-/// 서버에 보내지 않고 기기에만 남기며, 앱을 지우면 함께 사라집니다.
-/// 같은 배너를 다시 띄우고 싶을 때 서버는 새 id 로 등록하므로 여기에 걸리지 않습니다.
-enum BannerDismissStore {
+/// X 를 누르면 그 배너 하나가 아니라 **배너 영역 전체**를 숨기고, 앱을 다시 켤 때까지 유지합니다.
+/// 기기에 저장하지 않으므로 앱을 새로 시작하면 다시 처음부터 보입니다.
+enum BannerSessionState {
 
-    private static let key = "dismissedBannerIds"
+    private(set) static var isDismissed = false
 
-    /// 기록이 무한정 늘지 않도록 최근 것만 남깁니다.
-    private static let limit = 200
-
-    static func dismissedIds() -> Set<Int> {
-        let ids = UserDefaults.standard.array(forKey: key) as? [Int] ?? []
-        return Set(ids)
-    }
-
-    static func markDismissed(_ id: Int) {
-        var ids = UserDefaults.standard.array(forKey: key) as? [Int] ?? []
-        guard !ids.contains(id) else { return }
-
-        ids.append(id)
-        if ids.count > limit {
-            ids.removeFirst(ids.count - limit)
-        }
-        UserDefaults.standard.set(ids, forKey: key)
+    static func dismiss() {
+        isDismissed = true
     }
 }
