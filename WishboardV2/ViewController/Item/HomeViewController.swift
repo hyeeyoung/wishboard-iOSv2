@@ -101,8 +101,6 @@ final class HomeViewController: UIViewController, ItemDetailDelegate {
             BannerSessionState.dismiss()
             self.currentBannerId = nil
             self.homeView.hideEventBanner()
-
-            SnackBar.shared.show(type: .hideEventBanner)
         }
 
         homeView.eventBannerView.onTap = { [weak self] in
@@ -139,7 +137,7 @@ final class HomeViewController: UIViewController, ItemDetailDelegate {
         AnalyticsManager.shared.log(.bannerShown(bannerId: banner.id))
     }
 
-    /// 위시리스트 탭으로 돌아올 때마다 다음 배너로 넘깁니다. 자동 롤링은 없습니다.
+    /// 위시리스트 탭으로 돌아오거나 목록을 새로고침할 때마다 다음 배너로 넘깁니다. 자동 롤링은 없습니다.
     ///
     /// 마지막 다음은 처음으로 돌아가고, 배너가 하나뿐이면 그대로 둡니다.
     func showNextBannerIfNeeded() {
@@ -208,6 +206,8 @@ final class HomeViewController: UIViewController, ItemDetailDelegate {
         // 당겨서 새로고침은 자체 인디케이터가 있어, 로딩뷰를 띄우지 않는 경로로 조회합니다.
         homeView.refreshAction = { [weak self] in
             self?.viewModel.refresh()
+            // 새로고침할 때도 다음 배너로 넘깁니다.
+            self?.showNextBannerIfNeeded()
         }
 
         // '전체 선택' 상태는 선택 개수가 그대로여도 바뀔 수 있어 함께 관찰합니다.
