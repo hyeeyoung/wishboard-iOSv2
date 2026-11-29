@@ -131,7 +131,7 @@ enum DeeplinkRouter {
 
         case .bulkRegister:
             // 로그인 토큰을 주입하는 전용 웹뷰입니다. 주소도 이 화면이 직접 들고 있습니다.
-            let bulkRegister = WishboardWebViewController()
+            let bulkRegister = BulkRegisterWebViewController()
             bulkRegister.modalPresentationStyle = .fullScreen
             tabBar.present(bulkRegister, animated: true)
 

@@ -117,7 +117,7 @@ extension MypageViewController: MypageViewDelegate {
             break
         case 2:
             // 위시리스트 한 번에 등록하기
-            let webVC = WishboardWebViewController()
+            let webVC = BulkRegisterWebViewController()
             webVC.modalPresentationStyle = .fullScreen
             present(webVC, animated: true)
         case 3:

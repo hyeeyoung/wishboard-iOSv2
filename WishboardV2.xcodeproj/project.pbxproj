@@ -178,7 +178,7 @@
 		23AA00062D99000600A0EB42 /* LoadingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23AA00022D99000200A0EB42 /* LoadingView.swift */; };
 		23F3FFC72C790297003C7DA9 /* loading_horizontal_black.json in Resources */ = {isa = PBXBuildFile; fileRef = 23F3FFC52C790297003C7DA9 /* loading_horizontal_black.json */; };
 		30EFB95419F517C75D6229E4 /* ItemSelectionFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = B64917113960340291378C2B /* ItemSelectionFlow.swift */; };
-		5063165F0DC44F60910E46E8 /* WishboardWebViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1013F656332484F87BA49CE /* WishboardWebViewController.swift */; };
+		5063165F0DC44F60910E46E8 /* BulkRegisterWebViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1013F656332484F87BA49CE /* BulkRegisterWebViewController.swift */; };
 		6A5D72834918C8BEC60EFA7B /* ItemDragSelectionController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 721C6C4FA95ED20EDBC702A8 /* ItemDragSelectionController.swift */; };
 		ABA02E876FCAF0121D93AD5C /* ItemSelectionViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F16DF78A977F21589344BD66 /* ItemSelectionViewModel.swift */; };
 		B44DF1797D100830997D2ECA /* ItemSelectionToolBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CFCBF1403B1F78CAF16F520 /* ItemSelectionToolBar.swift */; };
@@ -414,7 +414,7 @@
 		2E88ABE02AD132C040362931 /* ItemSelectionBottomBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemSelectionBottomBar.swift; sourceTree = "<group>"; };
 		6CFCBF1403B1F78CAF16F520 /* ItemSelectionToolBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemSelectionToolBar.swift; sourceTree = "<group>"; };
 		721C6C4FA95ED20EDBC702A8 /* ItemDragSelectionController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemDragSelectionController.swift; sourceTree = "<group>"; };
-		A1013F656332484F87BA49CE /* WishboardWebViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WishboardWebViewController.swift; sourceTree = "<group>"; };
+		A1013F656332484F87BA49CE /* BulkRegisterWebViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BulkRegisterWebViewController.swift; sourceTree = "<group>"; };
 		B64917113960340291378C2B /* ItemSelectionFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemSelectionFlow.swift; sourceTree = "<group>"; };
 		C93A6DDE7D4D452A9AF58005 /* HomeEventBannerView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeEventBannerView.swift; sourceTree = "<group>"; };
 		F16DF78A977F21589344BD66 /* ItemSelectionViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemSelectionViewModel.swift; sourceTree = "<group>"; };
@@ -577,7 +577,7 @@
 		2371406B304B0D5500D39ABE /* WebView */ = {
 			isa = PBXGroup;
 			children = (
-				A1013F656332484F87BA49CE /* WishboardWebViewController.swift */,
+				A1013F656332484F87BA49CE /* BulkRegisterWebViewController.swift */,
 			);
 			path = WebView;
 			sourceTree = "<group>";
@@ -1411,7 +1411,7 @@
 				23CB0DD12C79E26F0053EB40 /* MyPageView.swift in Sources */,
 				230C8CEC2E3F09CA0053F68D /* ImageCollectionCell.swift in Sources */,
 				230C8D022E4F0A0B0053F68D /* ImageDetailViewController.swift in Sources */,
-				5063165F0DC44F60910E46E8 /* WishboardWebViewController.swift in Sources */,
+				5063165F0DC44F60910E46E8 /* BulkRegisterWebViewController.swift in Sources */,
 				2385951A2C71C13F00B85CBC /* FolderCollectionViewCell.swift in Sources */,
 				23B3A0CD2C7F521F006D0561 /* CartViewController.swift in Sources */,
 				2337C8682C70FDB400E2A67B /* ItemDetailViewModel.swift in Sources */,
