@@ -28,11 +28,17 @@ public final class EventStreamManager {
     private static let maxRetryDelay: TimeInterval = 5
     /// 연속 실패가 이어질 때의 최대 대기
     private static let maxBackoffDelay: TimeInterval = 60
+    /// 서버는 이벤트가 없어도 30초마다 heartbeat 를 보냅니다.
+    /// 이보다 한참 지나도 아무것도 오지 않으면 끊긴 줄 모르고 붙어 있는 상태로 보고 다시 붙습니다.
+    private static let staleInterval: TimeInterval = 90
 
     private var client: EventStreamClient?
     /// 다음 재연결까지의 대기 시간. 첫 이벤트를 받으면 초기화합니다.
     private var backoffDelay: TimeInterval = 0
     private var retryWorkItem: DispatchWorkItem?
+    /// 마지막으로 서버에서 무언가 받은 시각
+    private var lastDataAt = Date()
+    private var watchdog: DispatchSourceTimer?
     /// 연결을 유지해야 하는 상태인지. `stop()` 이후의 콜백으로 되살아나지 않게 합니다.
     private var isActive = false
 
@@ -53,6 +59,7 @@ public final class EventStreamManager {
             self.isActive = true
             self.backoffDelay = 0
             self.connect()
+            self.startWatchdog()
         }
     }
 
@@ -62,6 +69,7 @@ public final class EventStreamManager {
             guard let self = self else { return }
             self.isActive = false
             self.cancelPendingRetry()
+            self.stopWatchdog()
             self.closeCurrentConnection()
 
             // 끊긴 뒤 옛 배너가 남아 있지 않게 비웁니다.
@@ -76,8 +84,12 @@ public final class EventStreamManager {
     private func connect() {
         // 옛 연결을 먼저 닫습니다. 남겨 두면 그쪽의 REPLACED 를 보고 다시 붙는 루프가 생깁니다.
         closeCurrentConnection()
+        lastDataAt = Date()
 
         let client = EventStreamClient()
+        client.onData = { [weak self] in
+            self?.queue.async { self?.lastDataAt = Date() }
+        }
         client.onEvent = { [weak self] event in
             self?.queue.async { self?.handle(event: event) }
         }
@@ -97,6 +109,33 @@ public final class EventStreamManager {
     private func cancelPendingRetry() {
         retryWorkItem?.cancel()
         retryWorkItem = nil
+    }
+
+    // MARK: - 끊긴 연결 감시
+
+    /// heartbeat 조차 끊긴 연결을 가려냅니다.
+    ///
+    /// 모바일 환경에서는 TCP 가 조용히 죽어도 `URLSession` 이 한동안 오류를 주지 않습니다.
+    /// 그 사이 앱은 연결돼 있다고 믿고 새 배너·알림을 받지 못합니다.
+    private func startWatchdog() {
+        stopWatchdog()
+
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(deadline: .now() + 30, repeating: 30)
+        timer.setEventHandler { [weak self] in
+            guard let self = self, self.isActive else { return }
+            guard Date().timeIntervalSince(self.lastDataAt) > EventStreamManager.staleInterval else { return }
+
+            // 옛 연결은 connect() 가 먼저 닫습니다.
+            self.connect()
+        }
+        timer.resume()
+        watchdog = timer
+    }
+
+    private func stopWatchdog() {
+        watchdog?.cancel()
+        watchdog = nil
     }
 
     // MARK: - 이벤트
@@ -122,7 +161,16 @@ public final class EventStreamManager {
 
         case .banners:
             // 변경분이 아니라 전체 목록입니다. 받은 것으로 통째로 바꿉니다.
-            guard let banners = try? JSONDecoder().decode([BannerEvent].self, from: data) else { return }
+            guard let banners = try? JSONDecoder().decode([BannerEvent].self, from: data) else {
+                #if DEBUG
+                print("🎏 banners 해석 실패: \(event.data)")
+                #endif
+                return
+            }
+
+            #if DEBUG
+            print("🎏 banners 수신 \(banners.count)건: \(banners.map { $0.id })")
+            #endif
 
             DispatchQueue.main.async { [weak self] in
                 self?.banners = banners
@@ -171,8 +219,9 @@ public final class EventStreamManager {
     private func handleFailure(_ failure: EventStreamFailure) {
         guard failure.statusCode == 401 else {
             // 400·403·404 는 다시 시도해도 같아 연결을 포기하고,
-            // 503 등 일시적인 실패는 간격을 늘려 가며 다시 붙습니다.
-            if failure.statusCode == 503 {
+            // 5xx 는 서버 쪽 일시적인 문제라 간격을 늘려 가며 다시 붙습니다.
+            // 500·502·504 에서 포기해 버리면, 포그라운드인 채로 더 이상 아무 이벤트도 받지 못합니다.
+            if failure.statusCode >= 500 {
                 scheduleReconnect()
             } else {
                 isActive = false
@@ -253,6 +302,7 @@ public final class EventStreamManager {
     private func signOut(with snackBarType: SnackBarType) {
         isActive = false
         cancelPendingRetry()
+        stopWatchdog()
         closeCurrentConnection()
 
         UserManager.removeUserData()

@@ -18,6 +18,9 @@ final class EventStreamClient: NSObject {
     private static let timeout: TimeInterval = 120
 
     var onEvent: ((SSEParser.Event) -> Void)?
+    /// 이벤트가 아니어도(heartbeat 포함) 바이트가 들어올 때마다 알립니다.
+    /// 끊긴 줄 모르고 붙어 있는 연결을 가려내는 데 씁니다.
+    var onData: (() -> Void)?
     /// 연결이 끝났을 때. 스트림이 열리기 전 실패면 `EventStreamFailure` 가 담깁니다.
     var onClose: ((Error?) -> Void)?
 
@@ -53,6 +56,7 @@ final class EventStreamClient: NSObject {
     func cancel() {
         isCancelled = true
         onEvent = nil
+        onData = nil
         onClose = nil
         task?.cancel()
         session?.invalidateAndCancel()
@@ -108,6 +112,8 @@ extension EventStreamClient: URLSessionDataDelegate {
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         guard !isCancelled else { return }
+
+        onData?()
 
         guard failureStatusCode == nil else {
             failureBody.append(data)
