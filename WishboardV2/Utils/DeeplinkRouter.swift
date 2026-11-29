@@ -149,9 +149,6 @@ enum DeeplinkRouter {
               let nav = controllers[tab.rawValue] as? UINavigationController else { return nil }
 
         tabBar.selectedIndex = tab.rawValue
-        // 코드로 탭을 바꾼 것은 사용자의 탭 전환이 아니므로, 다음 전환 판정이 어긋나지 않게 맞춰 둡니다.
-        tabBar.syncLastSelectedIndex()
-
         nav.popToRootViewController(animated: false)
         return nav
     }
