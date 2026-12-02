@@ -58,9 +58,10 @@ class SplashViewController: UIViewController {
                 let usecase = GetVersionUseCase(repository: VersionRepository())
                 let response = try await usecase.execute()
 
-                // 0. 점검 안내가 있으면 버전 비교보다 먼저 막습니다.
-                //    진행 중(ACTIVE)·예약(SCHEDULED)을 가리지 않고, 안내가 내려오면 진입을 막습니다.
-                if let maintenance = response.maintenance {
+                // 0. 점검이 진행 중이면 버전 비교보다 먼저 막습니다.
+                //    점검 중에는 이 API 만 열려 있고 다른 앱 API 는 503 이라, 들어가도 아무것도 못 합니다.
+                //    예약(SCHEDULED)은 아직 시작 전이므로 그대로 통과시킵니다.
+                if let maintenance = response.maintenance, maintenance.isActive {
                     self.showMaintenanceAlert(maintenance)
                     return
                 }
@@ -160,7 +161,7 @@ class SplashViewController: UIViewController {
             let usecase = GetVersionUseCase(repository: VersionRepository())
 
             guard let response = try? await usecase.execute(),
-                  response.maintenance == nil else {
+                  response.maintenance?.isActive != true else {
                 self.terminateApp()
                 return
             }

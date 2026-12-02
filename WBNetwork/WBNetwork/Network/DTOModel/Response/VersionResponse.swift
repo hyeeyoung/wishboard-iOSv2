@@ -20,9 +20,7 @@ public struct VersionResponse: Decodable {
 /// 점검 중에도 버전 조회 API 는 열려 있어, 앱은 이 값으로 점검 화면을 띄울지 정합니다.
 /// 점검이 진행 중이면 다른 앱 API 는 503 을 돌려줍니다.
 public struct MaintenanceResponse: Decodable {
-    /// `ACTIVE`(진행 중, 다른 앱 API 가 503) 또는 `SCHEDULED`(예약, 아직 시작 전).
-    ///
-    /// 앱은 둘을 가리지 않고 안내가 내려오면 진입을 막으므로, 지금은 참고용입니다.
+    /// `ACTIVE`(진행 중) 또는 `SCHEDULED`(예약).
     public let status: String?
     /// 어드민이 쓴 안내 문구
     public let message: String?
@@ -30,6 +28,14 @@ public struct MaintenanceResponse: Decodable {
     public let startAt: String?
     /// 예상 종료 시각. 이 시각이 지나도 어드민이 끝내기 전까지 점검은 이어집니다.
     public let endAt: String?
+
+    /// 지금 점검이 진행 중인지.
+    ///
+    /// 예약(`SCHEDULED`)은 아직 시작 전이라 앱을 막지 않습니다. 시작 시각이 되면 서버가 `ACTIVE` 로 바꿔 줍니다.
+    /// 모르는 값은 진행 중으로 보지 않습니다.
+    public var isActive: Bool {
+        status?.uppercased() == MaintenanceStatus.active.rawValue
+    }
 
     /// `endAt` 을 날짜로 읽습니다. 형식이 다르면 nil 입니다.
     public var endAtDate: Date? {
@@ -45,4 +51,12 @@ public struct MaintenanceResponse: Decodable {
         formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
         return formatter
     }()
+}
+
+/// 점검 상태
+public enum MaintenanceStatus: String {
+    /// 진행 중. 다른 앱 API 는 503 입니다.
+    case active = "ACTIVE"
+    /// 예약. 아직 시작 전이라 앱은 정상 동작합니다.
+    case scheduled = "SCHEDULED"
 }
