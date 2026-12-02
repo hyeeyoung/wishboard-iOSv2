@@ -130,7 +130,15 @@ final class HomeViewController: UIViewController, ItemDetailDelegate {
     private func applyBanners(_ received: [BannerEvent]) {
         banners = received.filter { $0.isHomeTop }
 
+        #if DEBUG
+        print("🎏 [홈] 적용: 받음 \(received.count)건 → HOME_TOP \(banners.count)건 \(banners.map { $0.id })"
+              + " · 현재 \(currentBannerId.map(String.init) ?? "없음") · 세션닫힘 \(BannerSessionState.isDismissed)")
+        #endif
+
         guard !BannerSessionState.isDismissed, !banners.isEmpty else {
+            #if DEBUG
+            print("🎏 [홈] 배너 숨김")
+            #endif
             currentBannerId = nil
             homeView.hideEventBanner()
             return
@@ -141,6 +149,10 @@ final class HomeViewController: UIViewController, ItemDetailDelegate {
     }
 
     private func show(_ banner: BannerEvent) {
+        #if DEBUG
+        print("🎏 [홈] 노출: id \(banner.id) · \(banner.text ?? "")")
+        #endif
+
         currentBannerId = banner.id
         homeView.eventBannerView.configure(with: banner)
         homeView.showEventBanner()
@@ -196,9 +208,10 @@ final class HomeViewController: UIViewController, ItemDetailDelegate {
 
     private func setupBindings() {
         // 배너도 같은 연결로 내려옵니다. 받을 때마다 통째로 교체합니다.
+        // RunLoop.main 은 스크롤 중(tracking 모드)에는 전달을 미룹니다. 배너 갱신이 늦지 않게 둡니다.
         EventStreamManager.shared.$banners
             .removeDuplicates()
-            .receive(on: RunLoop.main)
+            .receive(on: DispatchQueue.main)
             .sink { [weak self] banners in
                 self?.applyBanners(banners)
             }
@@ -207,7 +220,7 @@ final class HomeViewController: UIViewController, ItemDetailDelegate {
         // 실시간으로 내려오는 안읽은 알림 개수를 상단바 뱃지에 반영합니다.
         EventStreamManager.shared.$unreadCount
             .removeDuplicates()
-            .receive(on: RunLoop.main)
+            .receive(on: DispatchQueue.main)
             .sink { [weak self] count in
                 self?.homeView.updateAlarmBadge(count: count)
             }

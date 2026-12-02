@@ -122,7 +122,16 @@ public final class EventStreamManager {
 
         case .banners:
             // 변경분이 아니라 전체 목록입니다. 받은 것으로 통째로 바꿉니다.
-            guard let banners = try? JSONDecoder().decode([BannerEvent].self, from: data) else { return }
+            guard let banners = try? JSONDecoder().decode([BannerEvent].self, from: data) else {
+                #if DEBUG
+                print("🎏 banners 해석 실패: \(event.data)")
+                #endif
+                return
+            }
+
+            #if DEBUG
+            print("🎏 banners 수신 \(banners.count)건: \(banners.map { $0.id }) · \(Date())")
+            #endif
 
             DispatchQueue.main.async { [weak self] in
                 self?.banners = banners
@@ -136,6 +145,10 @@ public final class EventStreamManager {
 
     /// 서버가 연결을 닫겠다고 알려 온 경우
     private func handleReconnect(reason: ReconnectReason) {
+        #if DEBUG
+        print("🔌 reconnect 안내: \(reason) · 재연결 \(reason.shouldReconnect)")
+        #endif
+
         // 이어서 올 종료 콜백으로 또 재연결하지 않도록 지금 연결을 끊어 둡니다.
         closeCurrentConnection()
 
@@ -169,10 +182,15 @@ public final class EventStreamManager {
 
     /// 스트림이 열리기 전에 실패한 경우
     private func handleFailure(_ failure: EventStreamFailure) {
+        #if DEBUG
+        print("🔌 SSE 연결 실패: \(failure.statusCode) \(failure.code ?? "-")")
+        #endif
+
         guard failure.statusCode == 401 else {
             // 400·403·404 는 다시 시도해도 같아 연결을 포기하고,
-            // 503 등 일시적인 실패는 간격을 늘려 가며 다시 붙습니다.
-            if failure.statusCode == 503 {
+            // 5xx 는 서버 쪽 일시적인 문제라 간격을 늘려 가며 다시 붙습니다.
+            // 500·502·504 에서 포기해 버리면, 포그라운드인 채로 더 이상 아무 이벤트도 받지 못합니다.
+            if failure.statusCode >= 500 {
                 scheduleReconnect()
             } else {
                 isActive = false
@@ -199,6 +217,9 @@ public final class EventStreamManager {
     /// 1~5초 사이로 흩뜨려 붙되, 연속 실패하면 간격을 늘립니다. (최대 60초)
     private func scheduleReconnect() {
         cancelPendingRetry()
+        #if DEBUG
+        print("🔌 재연결 예약")
+        #endif
 
         let delay: TimeInterval
         if backoffDelay == 0 {
