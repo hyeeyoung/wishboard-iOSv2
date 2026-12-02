@@ -57,7 +57,14 @@ class SplashViewController: UIViewController {
             do {
                 let usecase = GetVersionUseCase(repository: VersionRepository())
                 let response = try await usecase.execute()
-                
+
+                // 0. 점검 중이면 버전 비교보다 먼저 막습니다.
+                //    점검 중에는 이 API 만 열려 있고 다른 앱 API 는 503 이라, 들어가도 아무것도 못 합니다.
+                if let maintenance = response.maintenance, maintenance.isActive {
+                    self.showMaintenanceAlert(maintenance)
+                    return
+                }
+
                 // 1. 서버로부터 받은 데이터 (API 응답)
                 guard let minVersion = response.minVersion,
                       let recommendedVersion = response.recommendedVersion,
@@ -116,6 +123,53 @@ class SplashViewController: UIViewController {
         alert.modalPresentationStyle = .overFullScreen
         self.present(alert, animated: true, completion: nil)
     }
+
+    /// 서버 점검 안내 알럿
+    ///
+    /// 제목은 고정이고, 본문은 어드민이 쓴 문구와 예상 종료 시각으로 만듭니다.
+    private func showMaintenanceAlert(_ maintenance: MaintenanceResponse) {
+        let alert = AlertViewController(
+            alertType: .custom(
+                title: "서버 점검 중이에요",
+                message: maintenanceMessage(maintenance),
+                buttonTitles: ["확인"],
+                buttonColors: [.green_700]
+            )
+        )
+        alert.buttonHandlers = [
+            { _ in
+                // 점검이 끝났는지 다시 확인합니다. 아직이면 같은 안내가 다시 뜹니다.
+                self.checkAppVersion()
+            }
+        ]
+        alert.modalTransitionStyle = .crossDissolve
+        alert.modalPresentationStyle = .overFullScreen
+        self.present(alert, animated: true, completion: nil)
+    }
+
+    /// `{안내 문구} {예상 종료 시각}에 끝날 예정이에요.`
+    ///
+    /// 문구나 종료 시각이 비어 있어도 안내가 어색해지지 않게, 있는 것만 씁니다.
+    private func maintenanceMessage(_ maintenance: MaintenanceResponse) -> String {
+        let notice = maintenance.message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let endAt = maintenance.endAtDate.map { SplashViewController.endAtFormatter.string(from: $0) }
+
+        switch (notice.isEmpty, endAt) {
+        case (false, .some(let time)): return "\(notice) \(time)에 끝날 예정이에요."
+        case (false, .none):           return notice
+        case (true, .some(let time)):  return "\(time)에 끝날 예정이에요."
+        case (true, .none):            return "잠시 후 다시 이용해 주세요."
+        }
+    }
+
+    /// 종료 시각은 서버가 준 `Asia/Seoul` 기준 그대로 보여 줍니다.
+    private static let endAtFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "ko_KR")
+        formatter.timeZone = TimeZone(identifier: "Asia/Seoul")
+        formatter.dateFormat = "yyyy.MM.dd HH:mm"
+        return formatter
+    }()
 
     // 5. 화면 이동 함수 (알럿창 이벤트 완료 후)
     private func moveToNextScreen() {
