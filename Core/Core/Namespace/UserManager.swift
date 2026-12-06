@@ -49,6 +49,10 @@ public class UserManager {
 
     @UserDefault(key: UserDefaultKey.gridColumnType, defaultValue: 2, storage: sharedDefaults)
     public static var gridColumnType: Int
+
+    /// 서버가 내려주는 유저 ID. 믹스패널 사용자 식별에 씁니다.
+    @UserDefault(key: UserDefaultKey.userId, defaultValue: nil, storage: sharedDefaults)
+    public static var userId: Int?
     
     /// 예전 버전이 평문으로 저장해 두던 비밀번호 키. 지우기 위해서만 남겨 둡니다.
     private static let legacyPasswordKey = "password"
@@ -60,6 +64,7 @@ public class UserManager {
         sharedDefaults.removeObject(forKey: UserDefaultKey.email)
         // 계정을 바꿔 로그인했을 때 이전 사용자의 닉네임이 보이지 않도록 함께 지웁니다.
         sharedDefaults.removeObject(forKey: UserDefaultKey.tempNickname)
+        sharedDefaults.removeObject(forKey: UserDefaultKey.userId)
         sharedDefaults.removeObject(forKey: legacyPasswordKey)
         sharedDefaults.set(false, forKey: UserDefaultKey.isFirstLogin)
     }
@@ -82,4 +87,5 @@ public struct UserDefaultKey {
     public static let isFirstLogin = "isFirstLogin"
     public static let tempNickname = "tempNickname"
     public static let gridColumnType = "gridColumnType"
+    public static let userId = "userId"
 }

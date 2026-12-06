@@ -75,22 +75,24 @@ final class AddViewModel {
         var parsed = ParsedItemInfo(name: response?.itemName,
                                     price: response?.itemPrice,
                                     imageUrl: response?.itemImageUrl)
-        guard parsed.isEmpty else { return parsed }
+        // 제목·이미지·가격이 **다 찰 때까지** 다음 수단을 이어 씁니다.
+        // 하나라도 비어 있으면 더 시도합니다. 하나만 건지고 멈추면 나머지는 시도조차 못 해 보고 실패로 남습니다.
+        guard parsed.hasMissingField else { return parsed }
 
         parsed.fill(with: await LinkMetadataLoader.load(from: link))
-        guard parsed.isEmpty else {
-            print("✅ LinkPresentation 으로 보완했습니다.")
+        guard parsed.hasMissingField else {
+            print("✅ LinkPresentation 으로 다 채웠습니다.")
             return parsed
         }
 
-        print("⚠️ LinkPresentation 실패. 페이지 head 를 직접 읽어 봅니다.")
+        print("⚠️ 아직 빈 항목이 있어 페이지 head 를 직접 읽어 봅니다.")
         parsed.merge(await HTMLMetadataLoader.load(from: link))
-        guard parsed.isEmpty else {
-            print("✅ HTML 에서 보완했습니다.")
+        guard parsed.hasMissingField else {
+            print("✅ HTML 에서 다 채웠습니다.")
             return parsed
         }
 
-        print("⚠️ HTML 읽기도 실패. 숨긴 웹뷰로 다시 시도합니다.")
+        print("⚠️ 아직 빈 항목이 있어 숨긴 웹뷰로 다시 시도합니다.")
         parsed.merge(await WebViewMetadataLoader.load(from: link, in: hostView))
         return parsed
     }

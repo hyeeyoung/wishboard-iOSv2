@@ -28,6 +28,12 @@ class ShareViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
 
+        // 익스텐션은 앱과 다른 프로세스라 믹스패널도 여기서 따로 켭니다.
+        MixpanelTracker.shared.initialize()
+        if let userId = UserManager.userId {
+            MixpanelTracker.shared.identify(userId: userId)
+        }
+
         AnalyticsManager.shared.log(.shareExtensionOpened)
 
         // 익스텐션 프로세스는 재사용될 수 있어, 이전 실행의 점검 상태를 지우고 시작합니다.
@@ -94,6 +100,12 @@ class ShareViewController: UIViewController {
                     self?.link = url
                     guard let self = self else { return }
                     let parsed = try await self.viewModel.fetchItem(link: url, hostView: self.view)
+
+                    // 상품명·이미지·가격 중 하나라도 못 가져왔으면 적재합니다.
+                    let missing = parsed.missingFields
+                    if !missing.isEmpty {
+                        MixpanelTracker.shared.track(.itemParsingFailed(missing: missing, link: url))
+                    }
 
                     // 서버도 링크 미리보기도 아무것도 못 가져온 경우에만 스낵바 노출
                     guard !parsed.isEmpty else {

@@ -7,7 +7,8 @@ import PackageDescription
 let package = Package(
     name: "ApplicationLibrary",
     platforms: [
-        .iOS(.v13)
+        // 믹스패널 SDK 가 iOS 15 이상을 요구합니다. 앱 배포 타깃은 17.2 라 영향이 없습니다.
+        .iOS(.v15)
     ],
     products: [
         .library(
@@ -21,11 +22,13 @@ let package = Package(
         .package(url: "https://github.com/airbnb/lottie-spm.git", from: "4.5.0"),
         .package(url: "https://github.com/onevcat/Kingfisher.git", from: "8.0.0"),
         .package(url: "https://github.com/guoyingtao/Mantis.git", from: "2.28.0"),
+        .package(url: "https://github.com/mixpanel/mixpanel-swift.git", from: "7.1.0"),
     ],
     targets: [
         .target(
             name: "ApplicationLibrary",
             dependencies: ["SnapKit", "Then", "Kingfisher", "Mantis",
+                           .product(name: "Mixpanel", package: "mixpanel-swift"),
                            .product(name: "FirebaseMessaging", package: "firebase-ios-sdk"),
                            .product(name: "FirebaseAnalytics", package: "firebase-ios-sdk"),
                            .product(name: "FirebaseCrashlytics", package: "firebase-ios-sdk"),

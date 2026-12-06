@@ -10,6 +10,8 @@ import FirebaseMessaging
 import Firebase
 import UserNotifications
 import Core
+import WBNetwork
+import ApplicationLibrary
 
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterDelegate, MessagingDelegate {
@@ -20,6 +22,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
         UserManager.purgeLegacyCredentials()
 
         FirebaseApp.configure()
+
+        // 믹스패널
+        MixpanelTracker.shared.initialize()
+        identifyMixpanelUser()
+
         Messaging.messaging().delegate = self
         UNUserNotificationCenter.current().delegate = self
 
@@ -74,6 +81,32 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
     }
 
 
+}
+
+// MARK: - 믹스패널 사용자 식별
+
+extension AppDelegate {
+
+    /// 믹스패널에 사용자를 식별시킵니다.
+    ///
+    /// 유저 ID 는 로그인·회원가입 응답에서 받아 둡니다. 다만 이미 로그인한 채로 이 버전을 받은 사용자는
+    /// 그 경로를 다시 타지 않아 ID 가 없으므로, 그때 한 번만 유저 정보 조회로 채웁니다.
+    /// 조회에 실패하면 다음 실행에서 다시 시도합니다.
+    func identifyMixpanelUser() {
+        if let userId = UserManager.userId {
+            MixpanelTracker.shared.identify(userId: userId)
+            return
+        }
+
+        guard UserManager.accessToken != nil, UserManager.refreshToken != nil else { return }
+
+        _Concurrency.Task {
+            guard let info = try? await GetUserInfoUseCase().execute(),
+                  let userId = info.id else { return }
+            UserManager.userId = userId
+            MixpanelTracker.shared.identify(userId: userId)
+        }
+    }
 }
 
 // MARK: - FCM Messaging

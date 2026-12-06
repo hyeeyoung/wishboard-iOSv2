@@ -9,6 +9,7 @@ import Combine
 import Foundation
 import Core
 import WBNetwork
+import ApplicationLibrary
 
 class MypageViewModel {
     
@@ -44,7 +45,13 @@ class MypageViewModel {
             do {
                 let usecase = GetUserInfoUseCase()
                 let data = try await usecase.execute()
-                
+
+                // 로그인 응답에 유저 ID 가 아직 없을 수 있어, 여기서도 받아 둡니다.
+                if let userId = data.id, UserManager.userId != userId {
+                    UserManager.userId = userId
+                    MixpanelTracker.shared.identify(userId: userId)
+                }
+
                 DispatchQueue.main.async {
                     
                     let nickname = data.nickname

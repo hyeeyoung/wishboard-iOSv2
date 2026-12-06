@@ -82,6 +82,8 @@ class PasswordInputViewModel {
             UserManager.accessToken = accessToken
             UserManager.refreshToken = refreshToken
             UserManager.tempNickname = tempNickname
+            // 믹스패널 사용자 식별용. 아직 안 내려오면 유저 정보 조회에서 채웁니다.
+            UserManager.userId = response.userId
             
         } catch {
             throw error
@@ -109,6 +111,8 @@ class PasswordInputViewModel {
             UserManager.accessToken = accessToken
             UserManager.refreshToken = refreshToken
             UserManager.tempNickname = tempNickname
+            // 믹스패널 사용자 식별용. 아직 안 내려오면 유저 정보 조회에서 채웁니다.
+            UserManager.userId = response.userId
             
             // 첫 로그인 유무 저장
             UserManager.isFirstLogin = true
