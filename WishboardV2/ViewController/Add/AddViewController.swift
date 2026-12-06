@@ -1032,22 +1032,31 @@ extension AddViewController {
             return
         }
 
-        URLSession.shared.dataTask(with: url) { data, response, error in
-            if let error = error {
-                print("❌ 이미지 다운로드 실패: \(error.localizedDescription)")
-                completion(nil)
+        // http 주소면 https 로 먼저 받아 보고, 그쪽이 안 되면 원래 주소로 다시 받습니다.
+        if let secureURL = url.upgradedToHTTPS {
+            downloadImage(from: secureURL, fallback: url, completion: completion)
+        } else {
+            downloadImage(from: url, fallback: nil, completion: completion)
+        }
+    }
+
+    /// - Parameter fallback: 실패했을 때 한 번 더 시도할 주소. 없으면 거기서 끝냅니다.
+    private func downloadImage(from url: URL, fallback: URL?, completion: @escaping (UIImage?) -> Void) {
+        URLSession.shared.dataTask(with: url) { [weak self] data, _, error in
+            if let data = data, let image = UIImage(data: data) {
+                DispatchQueue.main.async { completion(image) }
                 return
             }
 
-            guard let data = data, let image = UIImage(data: data) else {
-                print("❌ 유효하지 않은 이미지 데이터")
-                completion(nil)
+            if let fallback = fallback {
+                print("⚠️ https 로 못 받아 원래 주소로 다시 받습니다: \(fallback.absoluteString)")
+                self?.downloadImage(from: fallback, fallback: nil, completion: completion)
                 return
             }
 
-            DispatchQueue.main.async {
-                completion(image)
-            }
+            print("❌ 이미지 다운로드 실패: \(error?.localizedDescription ?? "유효하지 않은 이미지 데이터")")
+            // 호출한 쪽이 화면을 건드리므로 결과는 늘 메인에서 돌려줍니다.
+            DispatchQueue.main.async { completion(nil) }
         }.resume()
     }
 }

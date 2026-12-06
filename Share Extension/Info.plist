@@ -10,6 +10,11 @@
 	<false/>
 	<key>NSAppTransportSecurity</key>
 	<dict>
+		<!-- 상품 이미지는 쇼핑몰이 주는 주소를 그대로 받는데, 아직 http 로만 주는 곳이 있습니다.
+		     이미지 로더가 https 로 먼저 받아 보고 안 될 때만 평문으로 내려가며,
+		     앱 자체 API 는 https 로 고정돼 있어 평문으로 나가지 않습니다. -->
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
 		<key>NSAllowsArbitraryLoadsInWebContent</key>
 		<true/>
 	</dict>
