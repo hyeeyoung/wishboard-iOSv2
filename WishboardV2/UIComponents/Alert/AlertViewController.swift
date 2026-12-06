@@ -286,7 +286,7 @@ extension AlertViewController {
         return alert
     }
 
-    /// 본문 + (있으면) `⏳ 점검 종료 시간 : 12월 7일 오전 6시`
+    /// 본문 + (있으면) `⏳ 예상 종료 시간 : 12월 7일 오전 6시`
     ///
     /// 본문은 SuitD2, 시각만 SuitH4(굵게) 입니다.
     static func maintenanceMessage(endAt: Date?) -> NSAttributedString {
@@ -343,7 +343,7 @@ extension AlertViewController {
     private enum MaintenanceText {
         static let title = "서비스 점검 안내"
         static let body = "더 나은 서비스 경험을\n제공하기 위해 점검 중이에요!\n보다 안정적인 위시보드로 돌아올게요"
-        static let endAtLabel = "⏳ 점검 종료 시간 : "
+        static let endAtLabel = "⏳ 예상 종료 시간 : "
         static let quitButton = "앱 종료"
     }
 }

@@ -45,11 +45,11 @@ class ShareViewController: UIViewController {
         shareView.showLoading()
         shareView.updateCompleteButtonState()
 
-        // 먼저 점검 중인지 확인하고, 점검 중이면 토스트만 띄우고 조회하지 않습니다.
+        // 점검 중이거나 강제 업데이트 대상이면 토스트만 띄우고 조회하지 않습니다.
         Task { @MainActor [weak self] in
             guard let self = self else { return }
-            if await self.isUnderMaintenance() {
-                self.showMaintenanceToast()
+            if let reason = await self.blockReason() {
+                self.showBlockToast(reason)
                 self.shareView.hideLoading()
                 self.shareView.hideLoading()
                 self.shareView.updateCompleteButtonState()
@@ -114,20 +114,45 @@ class ShareViewController: UIViewController {
         }
     }
 
-    // MARK: - Maintenance
+    // MARK: - 점검 / 업데이트 확인
 
-    /// 앱 진입과 같은 버전 조회 API 로 점검 진행 여부를 봅니다.
+    /// 링크 공유를 막아야 하는 사유
+    private enum ShareBlockReason {
+        /// 서비스 점검 중
+        case maintenance
+        /// 최소 지원 버전 미만이라 앱부터 업데이트해야 함
+        case forceUpdate
+    }
+
+    /// 앱 진입과 같은 버전 조회 API 로 점검·강제 업데이트 여부를 봅니다.
     ///
-    /// 조회에 실패하면 점검인지 알 수 없으니 평소처럼 진행합니다. 진행 중 점검이면 이후 503 응답으로 다시 알게 됩니다.
-    private func isUnderMaintenance() async -> Bool {
+    /// 조회에 실패하면 알 수 없으니 평소처럼 진행합니다. 진행 중 점검이면 이후 503 응답으로 다시 알게 됩니다.
+    /// 권장 업데이트는 공유를 막지 않으므로 보지 않습니다.
+    private func blockReason() async -> ShareBlockReason? {
         let usecase = GetVersionUseCase(repository: VersionRepository())
-        guard let response = try? await usecase.execute(),
-              let maintenance = response.maintenance,
-              maintenance.isActive else {
-            return false
+        guard let response = try? await usecase.execute() else { return nil }
+
+        if let maintenance = response.maintenance, maintenance.isActive {
+            MaintenanceState.isActive = true
+            return .maintenance
         }
-        MaintenanceState.isActive = true
-        return true
+
+        // 버전을 못 읽으면 비교하지 않습니다. 빈 문자열은 어떤 버전보다도 낮게 비교돼, 늘 업데이트로 보일 수 있습니다.
+        let currentVersion = Bundle.appVersion
+        if !currentVersion.isEmpty,
+           let minVersion = response.minVersion,
+           currentVersion.compare(minVersion, options: .numeric) == .orderedAscending {
+            return .forceUpdate
+        }
+        return nil
+    }
+
+    /// 사유에 맞는 토스트
+    private func showBlockToast(_ reason: ShareBlockReason) {
+        switch reason {
+        case .maintenance: showMaintenanceToast()
+        case .forceUpdate: SnackBar(in: self).show(type: .appUpdateRequired)
+        }
     }
 
     /// 점검 토스트

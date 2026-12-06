@@ -40,6 +40,7 @@ public enum SnackBarType {
     case nonExistAccount
     case logout
     case serviceMaintenance
+    case appUpdateRequired
     
     public var message: String {
         switch self {
@@ -75,6 +76,7 @@ public enum SnackBarType {
         case .nonExistAccount: return "앗, 가입되지 않은 계정이에요!\n회원가입 후 이용해주세요."
         case .logout: return "로그아웃 되었어요."
         case .serviceMaintenance: return "현재 서비스 점검 중이에요. 잠시 후 다시 이용해주세요!"
+        case .appUpdateRequired: return "앱 업데이트 후 이용해주세요!"
         }
     }
 }
