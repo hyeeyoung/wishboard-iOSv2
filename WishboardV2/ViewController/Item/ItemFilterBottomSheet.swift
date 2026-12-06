@@ -272,12 +272,14 @@ extension ItemFilterBottomSheetViewController: UITableViewDataSource, UITableVie
     }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        guard let cell = tableView.dequeueReusableCell(
+        // dequeue 로 받은 셀만 돌려줍니다. 직접 만든 셀은 UIKit 검증에서 걸려 크래시가 납니다.
+        let dequeued = tableView.dequeueReusableCell(
             withIdentifier: ItemFilterCell.reuseIdentifier,
             for: indexPath
-        ) as? ItemFilterCell,
-              indexPath.row < filters.count else {
-            return UITableViewCell()
+        )
+        guard let cell = dequeued as? ItemFilterCell,
+              filters.indices.contains(indexPath.row) else {
+            return dequeued
         }
 
         let filter = filters[indexPath.row]

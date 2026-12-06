@@ -91,8 +91,11 @@ extension AlarmListViewController: UITableViewDataSource {
     }
     
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        guard let cell = tableView.dequeueReusableCell(withIdentifier: "NoticeTableViewCell", for: indexPath) as? NoticeTableViewCell else {
-            return UITableViewCell()
+        // dequeue 로 받은 셀만 돌려줍니다. 직접 만든 셀은 UIKit 검증에서 걸려 크래시가 납니다.
+        let dequeued = tableView.dequeueReusableCell(withIdentifier: "NoticeTableViewCell", for: indexPath)
+        guard let cell = dequeued as? NoticeTableViewCell,
+              viewModel.noticeItems.indices.contains(indexPath.row) else {
+            return dequeued
         }
         let item = viewModel.noticeItems[indexPath.row]
         cell.configure(with: item)
@@ -103,7 +106,8 @@ extension AlarmListViewController: UITableViewDataSource {
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         UIDevice.vibrate()
         tableView.deselectRow(at: indexPath, animated: true)
-        
+
+        guard viewModel.noticeItems.indices.contains(indexPath.row) else { return }
         let item = viewModel.noticeItems[indexPath.row]
         // 알림 읽음 처리
         viewModel.updateReadState(item)

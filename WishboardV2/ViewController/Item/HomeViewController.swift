@@ -572,7 +572,8 @@ extension HomeViewController {
 
 extension HomeViewController: UICollectionViewDelegate {
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
-        guard indexPath.section == 1 else { return }
+        guard indexPath.section == 1,
+              viewModel.displayedItems.indices.contains(indexPath.row) else { return }
         let item = viewModel.displayedItems[indexPath.row]
 
         // 다중 선택 모드에서는 셀 전체가 선택 토글 영역이 됩니다.

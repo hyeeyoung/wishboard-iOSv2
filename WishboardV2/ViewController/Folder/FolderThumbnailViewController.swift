@@ -162,12 +162,14 @@ extension FolderThumbnailViewController: UICollectionViewDelegate, UICollectionV
     }
 
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
-        guard let cell = collectionView.dequeueReusableCell(
+        // dequeue 로 받은 셀만 돌려줍니다. 직접 만든 셀은 UIKit 검증에서 걸려 크래시가 납니다.
+        let dequeued = collectionView.dequeueReusableCell(
             withReuseIdentifier: FolderThumbnailImageCell.reuseIdentifier,
             for: indexPath
-        ) as? FolderThumbnailImageCell,
-              indexPath.item < viewModel.images.count else {
-            return UICollectionViewCell()
+        )
+        guard let cell = dequeued as? FolderThumbnailImageCell,
+              viewModel.images.indices.contains(indexPath.item) else {
+            return dequeued
         }
 
         let image = viewModel.images[indexPath.item]

@@ -128,11 +128,14 @@ extension ImageDetailViewController: UICollectionViewDataSource, UICollectionVie
     }
 
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
-        guard let cell = collectionView.dequeueReusableCell(
+        // dequeue 로 받은 셀만 돌려줍니다. 직접 만든 셀은 UIKit 검증에서 걸려 크래시가 납니다.
+        let dequeued = collectionView.dequeueReusableCell(
             withReuseIdentifier: "ImageDetailCell",
             for: indexPath
-        ) as? ImageDetailCell else {
-            return UICollectionViewCell()
+        )
+        guard let cell = dequeued as? ImageDetailCell,
+              imageUrls.indices.contains(indexPath.item) else {
+            return dequeued
         }
         cell.configure(url: imageUrls[indexPath.item])
         return cell

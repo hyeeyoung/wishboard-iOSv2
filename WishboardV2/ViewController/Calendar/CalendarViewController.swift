@@ -197,8 +197,11 @@ extension CalendarViewController: UICollectionViewDataSource, UICollectionViewDe
     }
 
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
-        guard let cell = collectionView.dequeueReusableCell(withReuseIdentifier: CalendarCell.identifier, for: indexPath) as? CalendarCell else {
-            return UICollectionViewCell()
+        // dequeue 로 받은 셀만 돌려줍니다. 직접 만든 셀은 UIKit 검증에서 걸려 크래시가 납니다.
+        let dequeued = collectionView.dequeueReusableCell(withReuseIdentifier: CalendarCell.identifier, for: indexPath)
+        guard let cell = dequeued as? CalendarCell,
+              viewModel.days.indices.contains(indexPath.item) else {
+            return dequeued
         }
 
         if let date = viewModel.days[indexPath.item] {
@@ -217,7 +220,8 @@ extension CalendarViewController: UICollectionViewDataSource, UICollectionViewDe
     }
     
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
-        guard let selectedDate = viewModel.days[indexPath.item] else { return }
+        guard viewModel.days.indices.contains(indexPath.item),
+              let selectedDate = viewModel.days[indexPath.item] else { return }
         
         // 현재 달이 아니라면 날짜 선택X
         let isCurrentMonth = Calendar.current.isDate(selectedDate, equalTo: viewModel.currentMonth, toGranularity: .month)
@@ -254,11 +258,12 @@ extension CalendarViewController: UITableViewDataSource, UITableViewDelegate {
     }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        guard indexPath.row < viewModel.selectedAlarms.count else {
-            print("Index out of range: selectedAlarms 배열에 접근할 수 없음")
-            return UITableViewCell() // 빈 셀 반환
+        // dequeue 로 받은 셀만 돌려줍니다. 직접 만든 셀은 UIKit 검증에서 걸려 크래시가 납니다.
+        let dequeued = tableView.dequeueReusableCell(withIdentifier: NoticeTableViewCell.reuseIdentifier, for: indexPath)
+        guard let cell = dequeued as? NoticeTableViewCell,
+              viewModel.selectedAlarms.indices.contains(indexPath.row) else {
+            return dequeued
         }
-        guard let cell = tableView.dequeueReusableCell(withIdentifier: NoticeTableViewCell.reuseIdentifier, for: indexPath) as? NoticeTableViewCell else { return UITableViewCell() }
         cell.configureCalendarAlarm(with: viewModel.selectedAlarms[indexPath.row])
         
         DispatchQueue.main.async {
@@ -274,6 +279,7 @@ extension CalendarViewController: UITableViewDataSource, UITableViewDelegate {
     
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         UIDevice.vibrate()
+        guard viewModel.selectedAlarms.indices.contains(indexPath.row) else { return }
         let item = viewModel.selectedAlarms[indexPath.row]
         let detailViewController = ItemDetailViewController(id: item.id)
         navigationController?.pushViewController(detailViewController, animated: true)
