@@ -111,8 +111,25 @@ public final class MixpanelTracker {
         #if DEBUG
         print("믹스패널 사용자 식별: user_id=\(userId)")
         #endif
-        Mixpanel.mainInstance().identify(distinctId: String(userId))
-        Mixpanel.mainInstance().registerSuperPropertiesOnce(["user_id": userId])
+
+        let instance = Mixpanel.mainInstance()
+
+        // 이 프로세스가 **다른 계정**으로 식별돼 있으면 먼저 비웁니다.
+        //
+        // 링크 공유 익스텐션은 앱과 다른 프로세스라 자체 저장소를 쓰고, 로그아웃 때의 reset 이 닿지 않습니다.
+        // 그대로 두면 계정을 바꿔도 `registerSuperPropertiesOnce` 가 기존 값을 덮지 않아
+        // 이전 사용자의 `user_id` 가 그대로 붙습니다.
+        //
+        // 숫자일 때만 봅니다. 한 번도 식별한 적 없으면 distinctId 가 UUID 라,
+        // 여기서 reset 하면 로그인 전 이벤트와 로그인 후 사용자가 이어지지 않습니다.
+        let newDistinctId = String(userId)
+        let currentDistinctId = instance.distinctId
+        if currentDistinctId != newDistinctId, Int(currentDistinctId) != nil {
+            instance.reset()
+        }
+
+        instance.identify(distinctId: newDistinctId)
+        instance.registerSuperPropertiesOnce(["user_id": userId])
     }
 
     /// 로그아웃·탈퇴 시. 식별 정보와 슈퍼 프로퍼티를 비웁니다.
