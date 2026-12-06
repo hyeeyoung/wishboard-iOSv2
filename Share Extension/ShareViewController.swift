@@ -21,12 +21,17 @@ class ShareViewController: UIViewController {
     private let backgroundDimView = UIView()
     
     private var link: String?
+    /// 점검 토스트를 마지막으로 띄운 시각
+    private var lastMaintenanceToastAt: Date?
     private var cancellables = Set<AnyCancellable>()
 
     override func viewDidLoad() {
         super.viewDidLoad()
 
         AnalyticsManager.shared.log(.shareExtensionOpened)
+
+        // 익스텐션 프로세스는 재사용될 수 있어, 이전 실행의 점검 상태를 지우고 시작합니다.
+        MaintenanceState.isActive = false
 
         setUpShareView()
         setupBackgroundDimView()
@@ -40,6 +45,22 @@ class ShareViewController: UIViewController {
         shareView.showLoading()
         shareView.updateCompleteButtonState()
 
+        // 점검 중이거나 강제 업데이트 대상이면 토스트만 띄우고 조회하지 않습니다.
+        Task { @MainActor [weak self] in
+            guard let self = self else { return }
+            if let reason = await self.blockReason() {
+                self.showBlockToast(reason)
+                self.shareView.hideLoading()
+                self.shareView.hideLoading()
+                self.shareView.updateCompleteButtonState()
+                return
+            }
+            self.fetchShareData()
+        }
+    }
+
+    /// 폴더 리스트와 공유된 링크의 아이템 정보를 가져옵니다.
+    private func fetchShareData() {
         Task { @MainActor [weak self] in
             defer {
                 self?.shareView.hideLoading()
@@ -92,6 +113,63 @@ class ShareViewController: UIViewController {
             }
         }
     }
+
+    // MARK: - 점검 / 업데이트 확인
+
+    /// 링크 공유를 막아야 하는 사유
+    private enum ShareBlockReason {
+        /// 서비스 점검 중
+        case maintenance
+        /// 최소 지원 버전 미만이라 앱부터 업데이트해야 함
+        case forceUpdate
+    }
+
+    /// 앱 진입과 같은 버전 조회 API 로 점검·강제 업데이트 여부를 봅니다.
+    ///
+    /// 조회에 실패하면 알 수 없으니 평소처럼 진행합니다. 진행 중 점검이면 이후 503 응답으로 다시 알게 됩니다.
+    /// 권장 업데이트는 공유를 막지 않으므로 보지 않습니다.
+    private func blockReason() async -> ShareBlockReason? {
+        let usecase = GetVersionUseCase(repository: VersionRepository())
+        guard let response = try? await usecase.execute() else { return nil }
+
+        if let maintenance = response.maintenance, maintenance.isActive {
+            MaintenanceState.isActive = true
+            return .maintenance
+        }
+
+        // 버전을 못 읽으면 비교하지 않습니다. 빈 문자열은 어떤 버전보다도 낮게 비교돼, 늘 업데이트로 보일 수 있습니다.
+        let currentVersion = Bundle.appVersion
+        if !currentVersion.isEmpty,
+           let minVersion = response.minVersion,
+           currentVersion.compare(minVersion, options: .numeric) == .orderedAscending {
+            return .forceUpdate
+        }
+        return nil
+    }
+
+    /// 사유에 맞는 토스트
+    private func showBlockToast(_ reason: ShareBlockReason) {
+        switch reason {
+        case .maintenance: showMaintenanceToast()
+        case .forceUpdate: SnackBar(in: self).show(type: .appUpdateRequired)
+        }
+    }
+
+    /// 점검 토스트
+    ///
+    /// 폴더·파싱 API 가 동시에 503 을 받아 겹쳐 뜨지 않도록, 떠 있는 동안(약 3.5초)은 다시 띄우지 않습니다.
+    private func showMaintenanceToast() {
+        if let last = lastMaintenanceToastAt, Date().timeIntervalSince(last) < 3.5 { return }
+        lastMaintenanceToastAt = Date()
+        SnackBar(in: self).show(type: .serviceMaintenance)
+    }
+
+    /// 사용 중 점검이 시작됨 (API 503 + `X-Maintenance-Mode: true`)
+    @objc private func didReceiveMaintenance() {
+        DispatchQueue.main.async { [weak self] in
+            self?.showMaintenanceToast()
+        }
+    }
     
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         super.touchesBegan(touches, with: event)
@@ -114,6 +192,7 @@ class ShareViewController: UIViewController {
     private func setUpObservers() {
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillShow), name: UIResponder.keyboardWillShowNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillHide), name: UIResponder.keyboardWillHideNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(didReceiveMaintenance), name: .ServiceMaintenance, object: nil)
     }
     
     private func setupBindings() {
