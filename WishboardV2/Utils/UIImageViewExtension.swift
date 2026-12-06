@@ -9,6 +9,22 @@ import Foundation
 import UIKit
 import Kingfisher
 
+extension URL {
+
+    /// 평문(`http`) 주소를 `https` 로 바꾼 주소. 이미 https 거나 바꿀 수 없으면 `nil` 입니다.
+    ///
+    /// 상품 이미지는 쇼핑몰이 준 주소를 그대로 받는데 아직 http 로만 주는 곳이 있습니다.
+    /// 그런 곳도 대개 https 를 함께 지원하므로, https 로 먼저 받아 보고 안 될 때만 원래 주소로 내려갑니다.
+    public var upgradedToHTTPS: URL? {
+        guard scheme?.lowercased() == "http",
+              var components = URLComponents(url: self, resolvingAgainstBaseURL: false) else {
+            return nil
+        }
+        components.scheme = "https"
+        return components.url
+    }
+}
+
 extension UIImageView {
     
     public func loadImage(from url: URL, placeholder: UIImage? = nil) {
@@ -22,14 +38,22 @@ extension UIImageView {
         let processor = DownsamplingImageProcessor(size: downsamplingTargetSize)
             |> TintImageProcessor(tint: .black_05)
 
+        var options: KingfisherOptionsInfo = [
+            .transition(.fade(0.2)),  // 페이드 인 애니메이션 적용
+            .processor(processor),    // 축소 후 dimmedView 추가
+            .scaleFactor(UIScreen.main.scale),
+        ]
+
+        // http 주소면 https 로 먼저 받아 보고, 그쪽이 안 되면 Kingfisher 가 원래 주소로 다시 받습니다.
+        let secureURL = url.upgradedToHTTPS
+        if secureURL != nil {
+            options.append(.alternativeSources([.network(url)]))
+        }
+
         self.kf.setImage(
-            with: url,
+            with: secureURL ?? url,
             placeholder: placeholder,
-            options: [
-                .transition(.fade(0.2)),  // 페이드 인 애니메이션 적용
-                .processor(processor),    // 축소 후 dimmedView 추가
-                .scaleFactor(UIScreen.main.scale),
-            ]
+            options: options
         )
     }
 
