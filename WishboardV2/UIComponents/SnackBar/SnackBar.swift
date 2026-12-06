@@ -8,6 +8,7 @@
 import Foundation
 import UIKit
 import Core
+import WBNetwork
 
 final class SnackBar {
     
@@ -54,6 +55,9 @@ final class SnackBar {
     
     // MARK: Methods
     func show(type: SnackBarType) {
+        // 점검 중에는 API 가 모두 503 이라 화면마다 오류 스낵바가 뜹니다. 점검 안내만 남기고 막습니다.
+        if MaintenanceState.isActive, SnackBar.hiddenDuringMaintenance.contains(type) { return }
+
         // 이미 스낵바가 띄워져있다면 return
         if backgroundView.alpha == 1.0 { return }
         
@@ -68,6 +72,9 @@ final class SnackBar {
             performAnimation()
         }
     }
+
+    /// 점검 중에 띄우지 않는 오류 스낵바
+    private static let hiddenDuringMaintenance: [SnackBarType] = [.errorMessage, .failShoppingLink]
 
     /// 스낵바 UI 설정
     private func setupUI() {

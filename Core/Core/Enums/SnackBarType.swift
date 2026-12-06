@@ -39,6 +39,7 @@ public enum SnackBarType {
     case invalidFcmToken
     case nonExistAccount
     case logout
+    case serviceMaintenance
     
     public var message: String {
         switch self {
@@ -73,6 +74,7 @@ public enum SnackBarType {
         case .invalidFcmToken: return "앗, 알림 설정이 만료되었습니다.\n다시 로그인해 주세요."
         case .nonExistAccount: return "앗, 가입되지 않은 계정이에요!\n회원가입 후 이용해주세요."
         case .logout: return "로그아웃 되었어요."
+        case .serviceMaintenance: return "현재 서비스 점검 중이에요. 잠시 후 다시 이용해주세요!"
         }
     }
 }

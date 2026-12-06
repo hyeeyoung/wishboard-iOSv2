@@ -16,4 +16,6 @@ extension Foundation.Notification.Name {
     public static let SignOutAndShowToast = Foundation.Notification.Name("SignOutAndShowToast")
     public static let RefreshTokenFailed = Foundation.Notification.Name("RefreshTokenFailed")
     public static let LogoutByDeviceOverFlow = Foundation.Notification.Name("LogoutByDeviceOverFlow")
+    /// 사용 중 점검이 시작됨 (API 503 + `X-Maintenance-Mode: true`). userInfo["MaintenanceNotice"] 에 값이 담깁니다.
+    public static let ServiceMaintenance = Foundation.Notification.Name("ServiceMaintenance")
 }

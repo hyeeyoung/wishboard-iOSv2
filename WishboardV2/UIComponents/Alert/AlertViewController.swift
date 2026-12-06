@@ -10,6 +10,7 @@ import UIKit
 import SnapKit
 import Then
 import Core
+import WBNetwork
 
 final class AlertViewController: UIViewController {
 
@@ -65,6 +66,8 @@ final class AlertViewController: UIViewController {
     var alertType: AlertType
     var customTitle: String?
     var customMessage: String?
+    /// 본문 일부만 굵게 하는 등 서식이 필요할 때. 있으면 `customMessage` 보다 먼저 씁니다.
+    var customAttributedMessage: NSAttributedString?
     var customButtonTitles: [String] = []
     var customButtonColors: [UIColor] = []
     var buttonHandlers: [(UIButton) -> Void] = []
@@ -97,7 +100,11 @@ final class AlertViewController: UIViewController {
         alertView.addSubview(separatorLine)
         
         titleLabel.text = customTitle ?? alertType.title
-        messageLabel.text = customMessage ?? alertType.message
+        if let attributedMessage = customAttributedMessage {
+            messageLabel.attributedText = attributedMessage
+        } else {
+            messageLabel.text = customMessage ?? alertType.message
+        }
         
         // Email TextField는 회원탈퇴일 경우에만 표시
         emailTextField.attributedPlaceholder = NSAttributedString(
@@ -244,5 +251,99 @@ final class AlertViewController: UIViewController {
             self.backgroundView.alpha = 0.0
             self.dismiss(animated: false, completion: completion)
         })
+    }
+}
+
+// MARK: - 서비스 점검 알럿
+extension AlertViewController {
+
+    /// 지금 떠 있는 점검 알럿. 여러 API 가 한꺼번에 503 을 받아도 한 번만 띄우려고 둡니다.
+    private(set) static weak var presentedMaintenanceAlert: AlertViewController?
+
+    /// 서비스 점검 알럿
+    ///
+    /// 문구는 앱에 고정이고, 예상 종료 시각만 서버 값으로 채웁니다. 종료 시각이 없으면 그 줄을 뺍니다.
+    /// 버튼은 '앱 종료' 하나입니다.
+    static func maintenance(_ notice: MaintenanceNotice) -> AlertViewController {
+        let alert = AlertViewController(
+            alertType: .custom(
+                title: MaintenanceText.title,
+                message: MaintenanceText.body,
+                buttonTitles: [MaintenanceText.quitButton],
+                buttonColors: [.pink_700]
+            )
+        )
+        alert.customAttributedMessage = maintenanceMessage(endAt: notice.endAt)
+        alert.buttonHandlers = [
+            { _ in
+                // 홈으로 내리는 방법은 비공개 API 라, 심사를 생각해 쓰지 않습니다.
+                exit(0)
+            }
+        ]
+        alert.modalTransitionStyle = .crossDissolve
+        alert.modalPresentationStyle = .overFullScreen
+        presentedMaintenanceAlert = alert
+        return alert
+    }
+
+    /// 본문 + (있으면) `⏳ 점검 종료 시간 : 12월 7일 오전 6시`
+    ///
+    /// 본문은 SuitD2, 시각만 SuitH4(굵게) 입니다.
+    static func maintenanceMessage(endAt: Date?) -> NSAttributedString {
+        let regular = TypoStyle.SuitD2
+        let bold = TypoStyle.SuitH4
+
+        let paragraphStyle = NSMutableParagraphStyle()
+        paragraphStyle.minimumLineHeight = regular.labelDescription.multiLineHeight
+        paragraphStyle.maximumLineHeight = regular.labelDescription.multiLineHeight
+        paragraphStyle.alignment = .center
+
+        func attributes(_ style: TypoStyle) -> [NSAttributedString.Key: Any] {
+            let lineHeight = regular.labelDescription.multiLineHeight
+            return [
+                .font: style.font,
+                .foregroundColor: UIColor.gray_300,
+                .paragraphStyle: paragraphStyle,
+                .baselineOffset: (lineHeight - style.font.lineHeight) / 4
+            ]
+        }
+
+        let message = NSMutableAttributedString(string: MaintenanceText.body, attributes: attributes(regular))
+
+        if let endAt = endAt {
+            message.append(NSAttributedString(string: "\n\n\(MaintenanceText.endAtLabel)", attributes: attributes(regular)))
+            message.append(NSAttributedString(string: formatEndAt(endAt), attributes: attributes(bold)))
+        }
+        return message
+    }
+
+    /// `12월 7일 오전 6시`. 분이 0 이 아니면 `12월 7일 오전 6시 30분`.
+    ///
+    /// 기기 시간대와 상관없이 서버 기준인 `Asia/Seoul` 로 보여 줍니다.
+    static func formatEndAt(_ date: Date) -> String {
+        let minute = endAtCalendar.component(.minute, from: date)
+        let base = endAtFormatter.string(from: date)
+        return minute == 0 ? base : "\(base) \(minute)분"
+    }
+
+    private static let endAtCalendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Seoul") ?? .current
+        return calendar
+    }()
+
+    private static let endAtFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "ko_KR")
+        formatter.timeZone = TimeZone(identifier: "Asia/Seoul")
+        formatter.dateFormat = "M월 d일 a h시"
+        return formatter
+    }()
+
+    private enum MaintenanceText {
+        static let title = "서비스 점검 안내"
+        static let body = "더 나은 서비스 경험을\n제공하기 위해 점검 중이에요!\n보다 안정적인 위시보드로 돌아올게요"
+        static let endAtLabel = "⏳ 점검 종료 시간 : "
+        static let quitButton = "앱 종료"
     }
 }

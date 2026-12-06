@@ -25,6 +25,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         NotificationCenter.default.addObserver(self, selector: #selector(NetworkErrorEvent), name: .ReceivedNetworkError, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(showSnackBar), name: .ShowSnackBar, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(signOutAndShowToast), name: .SignOutAndShowToast, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(showMaintenanceAlert), name: .ServiceMaintenance, object: nil)
         
         // MARK: Navigation controller
         guard let windowScene = (scene as? UIWindowScene) else { return }
@@ -101,6 +102,30 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
     }
     
+    /// 사용 중 점검 시작 (API 503 + `X-Maintenance-Mode: true`) 시 점검 알럿 노출
+    ///
+    /// 여러 API 가 한꺼번에 503 을 받으므로, 이미 떠 있으면 다시 띄우지 않습니다.
+    @objc private func showMaintenanceAlert(_ notification: Foundation.Notification) {
+        guard let notice = notification.userInfo?["MaintenanceNotice"] as? MaintenanceNotice else { return }
+        DispatchQueue.main.async {
+            guard AlertViewController.presentedMaintenanceAlert == nil,
+                  let topViewController = self.topViewController() else { return }
+
+            EventStreamManager.shared.stop()
+            topViewController.view.endEditing(true)
+            topViewController.present(AlertViewController.maintenance(notice), animated: true)
+        }
+    }
+
+    /// 지금 맨 위에 떠 있는 화면. 알럿은 여기에 띄웁니다.
+    private func topViewController() -> UIViewController? {
+        var top = window?.rootViewController
+        while let presented = top?.presentedViewController, !presented.isBeingDismissed {
+            top = presented
+        }
+        return top
+    }
+
     /// 메인 화면 이동
     private func setRootTabBar() {
         let tabBarController = TabBarViewController()
