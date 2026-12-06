@@ -77,6 +77,8 @@ final class LoginViewModel {
             self.saveToken(tokenData)
             // save Temp NickName
             UserManager.tempNickname = data.temporaryNickname ?? ""
+            // 믹스패널 사용자 식별용. 아직 안 내려오면 유저 정보 조회에서 채웁니다.
+            UserManager.userId = data.userId
             
         } catch {
             throw error

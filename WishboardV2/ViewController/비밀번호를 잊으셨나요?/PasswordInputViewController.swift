@@ -141,6 +141,9 @@ final class PasswordInputViewController: UIViewController {
                 let _ = try await self.viewModel.register(email: self.email)
                 print("회원가입 성공")
                 AnalyticsManager.shared.log(.signupSucceeded(provider: .email))
+                if let userId = UserManager.userId {
+                    MixpanelTracker.shared.identify(userId: userId)
+                }
                 
                 // 화면 이동
                 self.navigationController?.popToRootViewController(animated: false)

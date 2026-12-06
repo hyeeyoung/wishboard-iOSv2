@@ -547,6 +547,12 @@ final class AddViewController: UIViewController {
                 // 응답을 기다리는 동안 시트를 닫았다면 반영하지 않습니다.
                 guard !_Concurrency.Task.isCancelled else { return }
 
+                // 상품명·이미지·가격 중 하나라도 못 가져왔으면 적재합니다.
+                let missing = parsedItem.missingFields
+                if !missing.isEmpty {
+                    MixpanelTracker.shared.track(.itemParsingFailed(missing: missing, link: link))
+                }
+
                 // 서버도 링크 미리보기도 아무것도 못 가져온 경우에만 토스트를 띄웁니다.
                 guard !parsedItem.isEmpty else {
                     self.viewModel.selectedLink = link

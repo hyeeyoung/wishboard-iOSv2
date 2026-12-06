@@ -8,6 +8,7 @@
 import UIKit
 import LinkPresentation
 import UniformTypeIdentifiers
+import ApplicationLibrary
 
 /// 애플 LinkPresentation 으로 가져온 링크 미리보기 정보
 public struct LinkMetadata {
@@ -100,6 +101,24 @@ public struct ParsedItemInfo {
             && (price?.isEmpty ?? true)
             && (imageUrl?.isEmpty ?? true)
             && image == nil
+    }
+
+    /// 파싱이 채우지 못한 항목. 하나라도 있으면 '파싱 실패' 로 봅니다.
+    ///
+    /// 셋 다 못 가져온 경우(`isEmpty`)만이 아니라, 가격만 빠진 경우도 실패로 집계합니다.
+    public var missingFields: [ItemParsingMissingField] {
+        var missing: [ItemParsingMissingField] = []
+        if name?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true {
+            missing.append(.productName)
+        }
+        // 이미지는 서버가 준 주소이거나 링크 미리보기로 직접 받은 이미지입니다. 둘 다 없을 때만 빈 것으로 봅니다.
+        if (imageUrl?.isEmpty ?? true), image == nil {
+            missing.append(.productImage)
+        }
+        if price?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true {
+            missing.append(.productPrice)
+        }
+        return missing
     }
 
     /// 비어 있는 값만 다른 파싱 결과로 채웁니다.

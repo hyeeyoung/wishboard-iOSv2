@@ -93,6 +93,9 @@ final class LoginViewController: UIViewController, ToolBarDelegate {
 
                 loginView.loginButton.stopAnimation()
                 AnalyticsManager.shared.log(.loginSucceeded(provider: .email))
+                if let userId = UserManager.userId {
+                    MixpanelTracker.shared.identify(userId: userId)
+                }
                 self.moveToMain()
             } catch {
                 if let moyaError = error as? MoyaError, let response = moyaError.response {

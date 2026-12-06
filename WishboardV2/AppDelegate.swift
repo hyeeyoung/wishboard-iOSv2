@@ -10,6 +10,7 @@ import FirebaseMessaging
 import Firebase
 import UserNotifications
 import Core
+import ApplicationLibrary
 
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterDelegate, MessagingDelegate {
@@ -20,6 +21,12 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
         UserManager.purgeLegacyCredentials()
 
         FirebaseApp.configure()
+
+        // 믹스패널. 이미 로그인된 상태로 앱을 켠 경우에도 사용자를 다시 식별해 둡니다.
+        MixpanelTracker.shared.initialize()
+        if let userId = UserManager.userId {
+            MixpanelTracker.shared.identify(userId: userId)
+        }
         Messaging.messaging().delegate = self
         UNUserNotificationCenter.current().delegate = self
 
