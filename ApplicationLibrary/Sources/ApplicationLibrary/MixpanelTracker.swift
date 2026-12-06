@@ -26,6 +26,15 @@ public enum MixpanelToken {
         #endif
     }
 
+    /// 지금 빌드가 어느 프로젝트로 보내는지. 로그에서 구분하려고 둡니다.
+    public static var projectName: String {
+        #if DEBUG
+        return "Wishboard (Dev)"
+        #else
+        return "Wishboard (Prod)"
+        #endif
+    }
+
     /// Wishboard (Dev) 프로젝트 토큰
     private static let dev = "a129869f803cb658233275d03ad393c2"
     /// Wishboard (Prod) 프로젝트 토큰
@@ -92,14 +101,22 @@ public final class MixpanelTracker {
 
         let token = MixpanelToken.current
         guard !token.isEmpty else {
-            #if DEBUG
-            print("⚠️ 믹스패널 토큰이 비어 있어 적재하지 않습니다.")
-            #endif
+            debugLog("토큰이 비어 있어 적재하지 않습니다.")
             return
         }
 
         Mixpanel.initialize(token: token, trackAutomaticEvents: true)
         isEnabled = true
+
+        // SDK 자체의 상세 로그(큐 적재·전송·응답)가 필요하면 아래 줄의 주석을 푸세요. 꽤 시끄럽습니다.
+        // Mixpanel.mainInstance().loggingEnabled = true
+
+        debugLog("""
+            초기화 완료
+              프로젝트  : \(MixpanelToken.projectName)
+              토큰     : \(MixpanelTracker.masked(token))
+              distinctId: \(Mixpanel.mainInstance().distinctId)
+            """)
     }
 
     /// 로그인·회원가입 성공 시. 서버 유저 ID 로 사용자를 식별합니다.
@@ -107,9 +124,6 @@ public final class MixpanelTracker {
     /// 슈퍼 프로퍼티로도 심어 두면 이후 모든 이벤트에 `user_id` 가 자동으로 붙습니다.
     public func identify(userId: Int) {
         guard isEnabled else { return }
-        #if DEBUG
-        print("믹스패널 사용자 식별: user_id=\(userId)")
-        #endif
 
         let instance = Mixpanel.mainInstance()
 
@@ -123,22 +137,81 @@ public final class MixpanelTracker {
         // 여기서 reset 하면 로그인 전 이벤트와 로그인 후 사용자가 이어지지 않습니다.
         let newDistinctId = String(userId)
         let currentDistinctId = instance.distinctId
-        if currentDistinctId != newDistinctId, Int(currentDistinctId) != nil {
+        let switchedAccount = currentDistinctId != newDistinctId && Int(currentDistinctId) != nil
+        if switchedAccount {
             instance.reset()
         }
 
         instance.identify(distinctId: newDistinctId)
         instance.registerSuperPropertiesOnce(["user_id": userId])
+
+        debugLog("""
+            사용자 식별
+              user_id   : \(userId)
+              distinctId: \(currentDistinctId) → \(instance.distinctId)
+              계정 전환  : \(switchedAccount ? "예 (이전 식별 정보를 비웠습니다)" : "아니오")
+            """)
     }
 
     /// 로그아웃·탈퇴 시. 식별 정보와 슈퍼 프로퍼티를 비웁니다.
     public func reset() {
         guard isEnabled else { return }
+        let before = Mixpanel.mainInstance().distinctId
         Mixpanel.mainInstance().reset()
+        debugLog("식별 정보 초기화 (distinctId: \(before) → \(Mixpanel.mainInstance().distinctId))")
     }
 
     public func track(_ event: MixpanelEvent) {
         guard isEnabled else { return }
+
         Mixpanel.mainInstance().track(event: event.name, properties: event.properties)
+
+        #if DEBUG
+        logPayload(of: event)
+        // 기본 전송 주기가 60초라 바로 대시보드에 안 뜹니다. 디버그에서는 바로 보내 확인을 쉽게 합니다.
+        Mixpanel.mainInstance().flush()
+        #endif
     }
+}
+
+// MARK: - 디버그 로그
+
+extension MixpanelTracker {
+
+    /// 디버그 빌드에서만 찍습니다. 릴리즈에서는 아무 일도 하지 않습니다.
+    func debugLog(_ message: String) {
+        #if DEBUG
+        print("[Mixpanel] \(message)")
+        #endif
+    }
+
+    /// 토큰은 앞뒤 네 자리만 남깁니다. 어느 프로젝트인지 구분하는 용도라 전체를 찍을 이유가 없습니다.
+    static func masked(_ token: String) -> String {
+        guard token.count > 8 else { return String(repeating: "*", count: token.count) }
+        return "\(token.prefix(4))…\(token.suffix(4))"
+    }
+
+    #if DEBUG
+    /// 실제로 서버에 나가는 모양 그대로 찍습니다.
+    ///
+    /// 슈퍼 프로퍼티(`user_id`)는 전송 시점에 SDK 가 합쳐 주므로, 로그에서도 합쳐야 실제와 같아집니다.
+    /// 키를 정렬해 안드로이드가 공유한 예시와 같은 순서로 보이게 합니다.
+    func logPayload(of event: MixpanelEvent) {
+        var properties = Mixpanel.mainInstance().currentSuperProperties()
+        for (key, value) in event.properties ?? [:] {
+            properties[key] = value
+        }
+        let payload: [String: Any] = ["event": event.name, "properties": properties]
+
+        guard JSONSerialization.isValidJSONObject(payload),
+              let data = try? JSONSerialization.data(withJSONObject: payload,
+                                                     options: [.prettyPrinted, .sortedKeys]),
+              let json = String(data: data, encoding: .utf8) else {
+            // JSON 으로 못 만드는 값이 섞였을 때를 위한 대비책
+            debugLog("이벤트 전송 \(payload)")
+            return
+        }
+        debugLog("이벤트 전송\n\(json)")
+    }
+    #endif
 }
