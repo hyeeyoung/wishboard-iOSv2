@@ -39,15 +39,17 @@ final class ShareViewModel {
             var parsed = ParsedItemInfo(name: data?.itemName,
                                         price: data?.itemPrice,
                                         imageUrl: data?.itemImageUrl)
-            if parsed.isEmpty {
+            // 제목·이미지·가격이 **다 찰 때까지** 다음 수단을 이어 씁니다.
+            // 하나라도 비어 있으면 더 시도합니다. 하나만 건지고 멈추면 나머지는 시도조차 못 해 보고 실패로 남습니다.
+            if parsed.hasMissingField {
                 parsed.fill(with: await LinkMetadataLoader.load(from: link))
             }
-            if parsed.isEmpty {
-                print("⚠️ LinkPresentation 실패. 페이지 head 를 직접 읽어 봅니다.")
+            if parsed.hasMissingField {
+                print("⚠️ 아직 빈 항목이 있어 페이지 head 를 직접 읽어 봅니다.")
                 parsed.merge(await HTMLMetadataLoader.load(from: link))
             }
-            if parsed.isEmpty {
-                print("⚠️ HTML 읽기도 실패. 숨긴 웹뷰로 다시 시도합니다.")
+            if parsed.hasMissingField {
+                print("⚠️ 아직 빈 항목이 있어 숨긴 웹뷰로 다시 시도합니다.")
                 parsed.merge(await WebViewMetadataLoader.load(
                     from: link,
                     in: hostView,

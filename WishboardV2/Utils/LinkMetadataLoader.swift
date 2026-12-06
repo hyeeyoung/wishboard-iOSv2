@@ -103,21 +103,33 @@ public struct ParsedItemInfo {
             && image == nil
     }
 
-    /// 파싱이 채우지 못한 항목. 하나라도 있으면 '파싱 실패' 로 봅니다.
+    public var isMissingName: Bool {
+        name?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true
+    }
+
+    /// 이미지는 서버가 준 주소이거나 링크 미리보기로 직접 받은 이미지입니다. 둘 다 없을 때만 빈 것으로 봅니다.
+    public var isMissingImage: Bool {
+        (imageUrl?.isEmpty ?? true) && image == nil
+    }
+
+    public var isMissingPrice: Bool {
+        price?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true
+    }
+
+    /// 아직 못 채운 항목이 남았는지. 다음 파싱 수단을 더 써 볼지 판단하는 데 씁니다.
     ///
-    /// 셋 다 못 가져온 경우(`isEmpty`)만이 아니라, 가격만 빠진 경우도 실패로 집계합니다.
+    /// `isEmpty` 와 다릅니다. `isEmpty` 는 셋 다 비었을 때만 참이라,
+    /// 제목 하나만 건져도 나머지 둘을 포기하게 됩니다.
+    public var hasMissingField: Bool {
+        isMissingName || isMissingImage || isMissingPrice
+    }
+
+    /// 파싱이 끝까지 채우지 못한 항목. 믹스패널 적재에 씁니다.
     public var missingFields: [ItemParsingMissingField] {
         var missing: [ItemParsingMissingField] = []
-        if name?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true {
-            missing.append(.productName)
-        }
-        // 이미지는 서버가 준 주소이거나 링크 미리보기로 직접 받은 이미지입니다. 둘 다 없을 때만 빈 것으로 봅니다.
-        if (imageUrl?.isEmpty ?? true), image == nil {
-            missing.append(.productImage)
-        }
-        if price?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true {
-            missing.append(.productPrice)
-        }
+        if isMissingName { missing.append(.productName) }
+        if isMissingImage { missing.append(.productImage) }
+        if isMissingPrice { missing.append(.productPrice) }
         return missing
     }
 
