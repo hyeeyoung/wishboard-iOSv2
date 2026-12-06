@@ -89,7 +89,12 @@ extension MypageView: UITableViewDataSource, UITableViewDelegate {
     }
     
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        let cell = tableView.dequeueReusableCell(withIdentifier: SettingTableViewCell.identifier, for: indexPath) as! SettingTableViewCell
+        // dequeue 로 받은 셀만 돌려줍니다. 직접 만든 셀은 UIKit 검증에서 걸려 크래시가 납니다.
+        let dequeued = tableView.dequeueReusableCell(withIdentifier: SettingTableViewCell.identifier, for: indexPath)
+        guard let cell = dequeued as? SettingTableViewCell,
+              settings.indices.contains(indexPath.row) else {
+            return dequeued
+        }
         let setting = settings[indexPath.row]
         cell.configure(with: setting)
         

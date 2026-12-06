@@ -66,7 +66,7 @@ final class FolderViewController: UIViewController, ItemDetailDelegate {
         folderView.collectionView.dataSource = self
         
         viewModel.$folders
-            .receive(on: RunLoop.main)
+            .receive(on: DispatchQueue.main)
             .sink { [weak self] folders in
                 self?.folderView.refreshControl.endRefreshing()
                 self?.folderView.emptyLabel.isHidden = !(folders.isEmpty)
@@ -79,7 +79,7 @@ final class FolderViewController: UIViewController, ItemDetailDelegate {
         // 폴더 리스트 조회 동안 로딩뷰 노출
         viewModel.$isInitialLoading
             .removeDuplicates()
-            .receive(on: RunLoop.main)
+            .receive(on: DispatchQueue.main)
             .sink { [weak self] isLoading in
                 self?.folderView.setLoading(isLoading)
             }
@@ -291,25 +291,27 @@ extension FolderViewController: UICollectionViewDelegate, UICollectionViewDataSo
     }
     
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
-        guard let cell = collectionView.dequeueReusableCell(withReuseIdentifier: FolderCollectionViewCell.reuseIdentifier, for: indexPath) as? FolderCollectionViewCell else {
-            return UICollectionViewCell()
+        // dequeue 로 받은 셀만 돌려줍니다. 직접 만든 셀은 UIKit 검증에서 걸려 크래시가 납니다.
+        // 프리페치는 목록이 줄어든 뒤에도 옛 인덱스로 셀을 요청할 수 있어, 범위를 벗어나면 빈 셀로 둡니다.
+        let dequeued = collectionView.dequeueReusableCell(withReuseIdentifier: FolderCollectionViewCell.reuseIdentifier, for: indexPath)
+        guard let cell = dequeued as? FolderCollectionViewCell,
+              viewModel.folders.indices.contains(indexPath.row) else {
+            return dequeued
         }
-        guard indexPath.row < viewModel.folders.count else {
-            return UICollectionViewCell()
-        }
-        
+
         let folder = viewModel.folders[indexPath.row]
         cell.configure(with: folder)
-        
+
         // etc 버튼 액션 설정
         cell.etcButtonAction = { [weak self] in
             self?.presentActionSheet(for: folder)
         }
-        
+
         return cell
     }
     
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
+        guard viewModel.folders.indices.contains(indexPath.item) else { return }
         let item = viewModel.folders[indexPath.item]
         guard let folderId = item.id else {return}
         UIDevice.vibrate()

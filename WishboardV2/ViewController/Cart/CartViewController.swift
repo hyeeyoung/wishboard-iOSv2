@@ -79,8 +79,11 @@ extension CartViewController: UITableViewDataSource {
     }
     
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        guard let cell = tableView.dequeueReusableCell(withIdentifier: "CartItemTableViewCell", for: indexPath) as? CartItemTableViewCell else {
-            return UITableViewCell()
+        // dequeue 로 받은 셀만 돌려줍니다. 직접 만든 셀은 UIKit 검증에서 걸려 크래시가 납니다.
+        let dequeued = tableView.dequeueReusableCell(withIdentifier: "CartItemTableViewCell", for: indexPath)
+        guard let cell = dequeued as? CartItemTableViewCell,
+              viewModel.cartItems.indices.contains(indexPath.row) else {
+            return dequeued
         }
         let cartItem = viewModel.cartItems[indexPath.row]
         cell.configure(with: cartItem)

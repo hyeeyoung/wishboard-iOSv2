@@ -324,12 +324,17 @@ extension AddView: UICollectionViewDataSource, UICollectionViewDelegate {
         
         if indexPath.item == 0 {
             // 카메라 버튼 셀
-            let cell = collectionView.dequeueReusableCell(withReuseIdentifier: NewCameraCell.identifier, for: indexPath) as! NewCameraCell
+            let dequeued = collectionView.dequeueReusableCell(withReuseIdentifier: NewCameraCell.identifier, for: indexPath)
+            guard let cell = dequeued as? NewCameraCell else { return dequeued }
             cell.configure(self.selectedImages.count)
             return cell
         } else {
             // 기존 폴더 셀
-            let cell = collectionView.dequeueReusableCell(withReuseIdentifier: SelectedImageCell.identifier, for: indexPath) as! SelectedImageCell
+            let dequeued = collectionView.dequeueReusableCell(withReuseIdentifier: SelectedImageCell.identifier, for: indexPath)
+            guard let cell = dequeued as? SelectedImageCell,
+                  selectedImages.indices.contains(indexPath.item - 1) else {
+                return dequeued
+            }
             let image = selectedImages[indexPath.item - 1]
             // 0번은 카메라 셀이므로, 이미지 배열의 첫 번째는 1번 셀입니다.
             cell.configure(with: image, isThumbnail: indexPath.item == AddView.thumbnailItem)

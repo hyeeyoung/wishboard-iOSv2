@@ -46,36 +46,45 @@ final class FolderViewModel {
             hasMore = true
         }
 
+        let requestPage = page
+
         _Concurrency.Task {
             do {
                 let usecase = GetFoldersUseCase()
-                let response = try await usecase.execute(page: page, size: pageSize)
+                let response = try await usecase.execute(page: requestPage, size: pageSize)
+                let received = response.data?.content ?? []
+                let isLast = response.data?.last ?? true
 
-                if reset { folders.removeAll() }
+                // 컬렉션뷰가 메인에서 읽는 배열이라, 변경도 메인에서만 합니다.
+                // 백그라운드에서 비우거나 채우면 셀을 그리는 도중 개수가 어긋나 크래시가 납니다.
+                await MainActor.run {
+                    if reset { self.folders.removeAll() }
+                    self.folders.append(contentsOf: received)
 
-                if let itemDatas = response.data?.content {
-                    folders.append(contentsOf: itemDatas)
+                    // 다음 페이지 여부 및 page 증가
+                    self.hasMore = !isLast
+                    if self.hasMore {
+                        self.page += 1
+                    }
+
+                    self.finishLoading()
                 }
-
-                // 다음 페이지 여부 및 page 증가
-                hasMore = !(response.data?.last ?? true)
-                if hasMore {
-                    page += 1
-                }
-
-                isLoading = false
-                isRefreshing = false
-                isInitialLoading = false
-                hasLoadedOnce = true
             } catch {
-                if reset { folders = [] }
-                isLoading = false
-                isRefreshing = false
-                isInitialLoading = false
-                hasLoadedOnce = true
-                // 필요하면 에러 상태 @Published 추가해서 바인딩
+                await MainActor.run {
+                    if reset { self.folders = [] }
+                    self.finishLoading()
+                    // 필요하면 에러 상태 @Published 추가해서 바인딩
+                }
             }
         }
+    }
+
+    /// 조회가 끝난 뒤의 공통 상태 정리. 메인에서만 부릅니다.
+    private func finishLoading() {
+        isLoading = false
+        isRefreshing = false
+        isInitialLoading = false
+        hasLoadedOnce = true
     }
 
     /// 풀-투-리프레시에서 호출
@@ -124,8 +133,8 @@ final class FolderViewModel {
             let usecase = AddFolderNameUseCase()
             let _ = try await usecase.execute(folderName: name)
             
-            self.fetchFolders(reset: true)
             DispatchQueue.main.async {
+                self.fetchFolders(reset: true)
                 SnackBar.shared.show(type: .addFolder)
             }
         } catch {

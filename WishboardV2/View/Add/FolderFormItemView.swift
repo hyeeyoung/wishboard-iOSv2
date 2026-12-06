@@ -144,14 +144,19 @@ extension FolderFormItemView: UICollectionViewDataSource, UICollectionViewDelega
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
         if indexPath.item == 0 {
             // 새폴더 버튼 셀
-            let cell = collectionView.dequeueReusableCell(withReuseIdentifier: NewFolderCell.identifier, for: indexPath) as! NewFolderCell
+            let dequeued = collectionView.dequeueReusableCell(withReuseIdentifier: NewFolderCell.identifier, for: indexPath)
+            guard let cell = dequeued as? NewFolderCell else { return dequeued }
             cell.onTap = { [weak self] in
                 self?.onNewFolderTap?()
             }
             return cell
         } else {
             // 기존 폴더 셀
-            let cell = collectionView.dequeueReusableCell(withReuseIdentifier: FolderCell.identifier, for: indexPath) as! FolderCell
+            let dequeued = collectionView.dequeueReusableCell(withReuseIdentifier: FolderCell.identifier, for: indexPath)
+            guard let cell = dequeued as? FolderCell,
+                  folders.indices.contains(indexPath.item - 1) else {
+                return dequeued
+            }
             let item = folders[indexPath.item - 1]   // 첫 인덱스에 있는 버튼 때문에 -1 해줘야 함
             if let cellTitle = item.folderName {
                 cell.configure(with: cellTitle)
@@ -179,7 +184,7 @@ extension FolderFormItemView: UICollectionViewDataSource, UICollectionViewDelega
 
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         // 첫 칸은 '새 폴더' 버튼입니다. 목록의 첫 폴더는 item 1 이라 함께 걸러내면 안 됩니다.
-        guard indexPath.item > 0 else { return }
+        guard indexPath.item > 0, folders.indices.contains(indexPath.item - 1) else { return }
         guard let selectedId = folders[indexPath.item - 1].id else { return }
 
         selectedFolderId = selectedId
