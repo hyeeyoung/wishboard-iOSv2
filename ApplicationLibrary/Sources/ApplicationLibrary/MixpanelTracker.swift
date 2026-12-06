@@ -26,11 +26,10 @@ public enum MixpanelToken {
         #endif
     }
 
-    // TODO: 믹스패널 프로젝트 토큰을 넣어 주세요.
-    //       Wishboard (Dev) / Wishboard (Prod) 프로젝트의 Project Token 입니다.
-    //       비어 있는 동안에는 아무것도 적재하지 않습니다.
-    private static let dev = ""
-    private static let prod = ""
+    /// Wishboard (Dev) 프로젝트 토큰
+    private static let dev = "a129869f803cb658233275d03ad393c2"
+    /// Wishboard (Prod) 프로젝트 토큰
+    private static let prod = "81b82b139ac4885cda4bd93fff465971"
 }
 
 // MARK: - 이벤트
