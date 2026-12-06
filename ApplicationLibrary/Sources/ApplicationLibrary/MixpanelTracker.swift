@@ -108,6 +108,9 @@ public final class MixpanelTracker {
     /// 슈퍼 프로퍼티로도 심어 두면 이후 모든 이벤트에 `user_id` 가 자동으로 붙습니다.
     public func identify(userId: Int) {
         guard isEnabled else { return }
+        #if DEBUG
+        print("믹스패널 사용자 식별: user_id=\(userId)")
+        #endif
         Mixpanel.mainInstance().identify(distinctId: String(userId))
         Mixpanel.mainInstance().registerSuperPropertiesOnce(["user_id": userId])
     }
