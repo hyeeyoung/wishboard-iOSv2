@@ -252,11 +252,30 @@ class ShareViewController: UIViewController {
         }
         
         folderSheetView.onActionButtonTap = { [weak self] folderName, folder in
-            self?.dismissKeyboard()
-            // 추가된 폴더는 뷰모델이 알려 주고, 뷰가 그 폴더를 골라 보여 줍니다.
-            self?.viewModel.addFolder(name: folderName)
-            self?.hideBottomSheet()
-            SnackBar(in: self).show(type: .addFolder)
+            guard let self = self else { return }
+
+            // 결과를 보고 안내합니다. 기다리지 않고 '추가되었어요' 를 띄우면,
+            // 같은 이름이라 실패했을 때도 성공했다고 알리게 됩니다.
+            Task { @MainActor in
+                self.folderSheetView.actionButton.startAnimation()
+                do {
+                    try await self.viewModel.addFolder(name: folderName)
+                    self.dismissKeyboard()
+                    self.folderSheetView.actionButton.stopAnimation()
+                    self.hideBottomSheet()
+                    // 추가된 폴더는 뷰모델이 알려 주고, 뷰가 그 폴더를 골라 보여 줍니다.
+                    SnackBar(in: self).show(type: .addFolder)
+                } catch {
+                    self.folderSheetView.actionButton.stopAnimation()
+                    if error.httpStatusCode == 409 {
+                        // 이름만 고치면 되므로 시트를 열어 둔 채 입력란에 알려 줍니다.
+                        self.folderSheetView.displayErrorMessage("동일 이름의 폴더가 있어요!")
+                    } else {
+                        self.hideBottomSheet()
+                        SnackBar(in: self).show(type: .errorMessage)
+                    }
+                }
+            }
         }
         
         alarmSheetView.snp.makeConstraints { make in

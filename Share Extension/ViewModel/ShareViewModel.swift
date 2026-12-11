@@ -89,21 +89,17 @@ final class ShareViewModel {
     }
     
     /// 폴더 추가
-    func addFolder(name: String) {
-        Task {
-            do {
-                let usecase = AddFolderNameUseCase()
-                // 추가 응답이 생성된 폴더를 돌려줍니다. 목록에서 몇 번째인지 추측할 필요가 없습니다.
-                let created = try await usecase.execute(folderName: name)
+    ///
+    /// 실패 종류에 따라 화면이 다르게 안내해야 해서 그대로 던집니다.
+    func addFolder(name: String) async throws {
+        let usecase = AddFolderNameUseCase()
+        // 추가 응답이 생성된 폴더를 돌려줍니다. 목록에서 몇 번째인지 추측할 필요가 없습니다.
+        let created = try await usecase.execute(folderName: name)
 
-                try await self.fetchFolders()
+        try await self.fetchFolders()
 
-                // 목록이 먼저 반영돼야 뷰가 그 폴더를 찾을 수 있어, 순서를 지킵니다.
-                await MainActor.run { self.addedFolderId = created.id }
-            } catch {
-                print("❌ 폴더 추가 실패: \(error.localizedDescription)")
-            }
-        }
+        // 목록이 먼저 반영돼야 뷰가 그 폴더를 찾을 수 있어, 순서를 지킵니다.
+        await MainActor.run { self.addedFolderId = created.id }
     }
     
     /// 아이템 추가
