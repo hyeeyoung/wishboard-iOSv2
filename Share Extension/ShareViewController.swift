@@ -253,9 +253,7 @@ class ShareViewController: UIViewController {
         
         folderSheetView.onActionButtonTap = { [weak self] folderName, folder in
             self?.dismissKeyboard()
-            // 새 폴더 추가 시에는 체크표시 (요구사항)
-            self?.shareView.newFolderAdded = true
-            // 새 폴더 추가
+            // 추가된 폴더는 뷰모델이 알려 주고, 뷰가 그 폴더를 골라 보여 줍니다.
             self?.viewModel.addFolder(name: folderName)
             self?.hideBottomSheet()
             SnackBar(in: self).show(type: .addFolder)

@@ -117,7 +117,6 @@ final class ShareView: UIView, LoadingPresentable {
             }
         }
     }
-    public var newFolderAdded: Bool = false
     
     //MARK: - Life Cycles
     
@@ -298,13 +297,18 @@ final class ShareView: UIView, LoadingPresentable {
         // 폴더 바인딩
         viewModel.$folders
             .receive(on: RunLoop.main)
-            .sink { [weak self] folders in
-                guard let self = self else {return}
-                // 새 폴더 추가 시, 자동선택 처리 (요구사항)
-                if folders.count > 0, self.newFolderAdded {
-                    self.selectedFolderId = folders[0].id
-                }
-                self.folderCollectionView.reloadData()
+            .sink { [weak self] _ in
+                self?.folderCollectionView.reloadData()
+            }
+            .store(in: &cancellables)
+
+        // 새로 추가한 폴더를 골라 주고, 가로 목록에서 보이도록 스크롤합니다.
+        // 목록 바인딩과 같은 스케줄러를 써야 '목록 갱신 → 선택' 순서가 유지됩니다.
+        viewModel.$addedFolderId
+            .compactMap { $0 }
+            .receive(on: RunLoop.main)
+            .sink { [weak self] folderId in
+                self?.focusFolder(id: folderId)
             }
             .store(in: &cancellables)
         
@@ -324,6 +328,24 @@ final class ShareView: UIView, LoadingPresentable {
     }
     
     private var cancellables = Set<AnyCancellable>()
+
+    /// 폴더를 선택 상태로 만들고, 가로 목록에서 보이도록 스크롤합니다.
+    ///
+    /// 폴더가 많으면 새로 만든 폴더가 화면 밖에 놓입니다. 선택만 하면 사용자는 아무 변화도 못 봅니다.
+    private func focusFolder(id: Int) {
+        selectedFolderId = id
+
+        guard let index = viewModel?.folders.firstIndex(where: { $0.id == id }) else { return }
+
+        // `selectedFolderId` 의 reloadData 가 끝나고 레이아웃이 잡힌 뒤에 스크롤해야 먹습니다.
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self,
+                  index < self.folderCollectionView.numberOfItems(inSection: 0) else { return }
+            self.folderCollectionView.scrollToItem(at: IndexPath(item: index, section: 0),
+                                                   at: .centeredHorizontally,
+                                                   animated: true)
+        }
+    }
     
     // UI Methods
     /// 서버가 준 이미지 주소, 또는 링크 미리보기로 이미 받아 둔 이미지를 보여 줍니다.
