@@ -17,6 +17,12 @@ final class ShareViewModel {
     @Published var isLogined: Bool = true
     @Published var item: ParsedItemInfo?
     @Published var folders: [FolderListResponse] = []
+
+    /// 방금 추가한 폴더의 id.
+    ///
+    /// 목록을 다시 받은 **뒤에** 채웁니다. 뷰는 이 값으로 해당 폴더를 골라 보여 줍니다.
+    @Published var addedFolderId: Int?
+
     @Published var selectedAlarmType: String? = nil
     @Published var selectedAlarmDate: String? = nil
     @Published var selectedAlarm: String? = nil
@@ -74,25 +80,26 @@ final class ShareViewModel {
         do {
             let usecase = GetFolderListUseCase()
             let response = try await usecase.execute(order: .recent_item)
-            
-            folders = response
+
+            // 컬렉션뷰가 메인에서 읽는 배열이라 변경도 메인에서만 합니다.
+            await MainActor.run { self.folders = response }
         } catch {
             throw error
         }
     }
     
     /// 폴더 추가
-    func addFolder(name: String) {
-        Task {
-            do {
-                let usecase = AddFolderNameUseCase()
-                let _ = try await usecase.execute(folderName: name)
-                
-                try await self.fetchFolders()
-            } catch {
-                throw error
-            }
-        }
+    ///
+    /// 실패 종류에 따라 화면이 다르게 안내해야 해서 그대로 던집니다.
+    func addFolder(name: String) async throws {
+        let usecase = AddFolderNameUseCase()
+        // 추가 응답이 생성된 폴더를 돌려줍니다. 목록에서 몇 번째인지 추측할 필요가 없습니다.
+        let created = try await usecase.execute(folderName: name)
+
+        try await self.fetchFolders()
+
+        // 목록이 먼저 반영돼야 뷰가 그 폴더를 찾을 수 있어, 순서를 지킵니다.
+        await MainActor.run { self.addedFolderId = created.id }
     }
     
     /// 아이템 추가

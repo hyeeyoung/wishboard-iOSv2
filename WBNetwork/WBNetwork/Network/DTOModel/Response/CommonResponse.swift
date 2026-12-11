@@ -6,6 +6,17 @@
 //
 
 import Foundation
+import Moya
+
+public extension Error {
+    /// 네트워크 에러의 HTTP 상태 코드.
+    ///
+    /// 호출하는 쪽이 Moya 를 직접 import 하지 않고도 상태 코드로 분기할 수 있게 둡니다.
+    /// 링크 공유 익스텐션처럼 Moya 를 링크하지 않는 타깃에서 필요합니다.
+    var httpStatusCode: Int? {
+        (self as? MoyaError)?.response?.statusCode
+    }
+}
 
 /// 공통 에러 처리
 public struct APIError: Error, Decodable {
