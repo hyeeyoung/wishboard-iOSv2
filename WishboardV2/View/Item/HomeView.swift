@@ -242,9 +242,19 @@ final class HomeView: UIView, LoadingPresentable {
         setEventBannerVisible(false)
     }
 
+    /// 배너가 생기고 사라질 때 보던 위치를 지킵니다.
+    ///
+    /// 배너는 섹션 0 헤더의 높이를 `eventBannerHeight` 만큼 늘렸다 줄입니다.
+    /// 여기서 맨 위로 보내면, 홈이 화면에 없는 동안 배너가 바뀌어도 목록이 처음으로 돌아갑니다.
+    /// 앱을 백그라운드로 보냈다 오면 SSE 가 끊겼다 붙으면서 배너가 사라졌다 다시 뜨므로,
+    /// 아이템 상세에 들어가 있는 사이에 그 일이 일어나면 돌아왔을 때 목록이 맨 위로 튑니다.
     private func setEventBannerVisible(_ isVisible: Bool) {
         isBannerVisible = isVisible
         updateLoadingContainerTopInset()
+
+        let previousOffsetY = collectionView.contentOffset.y
+        // 이미 맨 위를 보고 있었다면 그대로 맨 위에 둡니다. 보정하면 배너를 지나쳐 내려갑니다.
+        let wasAtTop = previousOffsetY <= -collectionView.adjustedContentInset.top + 0.5
 
         collectionView.setCollectionViewLayout(
             HomeView.makeLayout(
@@ -255,14 +265,24 @@ final class HomeView: UIView, LoadingPresentable {
             animated: false
         )
 
+        collectionView.reloadData()
         collectionView.layoutIfNeeded()
 
-        collectionView.setContentOffset(
-            CGPoint(x: 0, y: 0),
-            animated: false
-        )
+        let minOffsetY = -collectionView.adjustedContentInset.top
+        guard !wasAtTop else {
+            collectionView.setContentOffset(CGPoint(x: 0, y: minOffsetY), animated: false)
+            return
+        }
 
-        collectionView.reloadData()
+        // 늘거나 준 헤더 높이만큼만 옮겨, 보고 있던 아이템이 제자리에 남게 합니다.
+        let delta = isVisible ? HomeView.eventBannerHeight : -HomeView.eventBannerHeight
+        let visibleHeight = collectionView.bounds.height
+            - collectionView.adjustedContentInset.top
+            - collectionView.adjustedContentInset.bottom
+        let maxOffsetY = max(minOffsetY, collectionView.contentSize.height - visibleHeight)
+        let targetY = min(max(previousOffsetY + delta, minOffsetY), maxOffsetY)
+
+        collectionView.setContentOffset(CGPoint(x: 0, y: targetY), animated: false)
     }
 
     private func setupRefreshControl() {
