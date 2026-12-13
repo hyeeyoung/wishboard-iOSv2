@@ -586,7 +586,6 @@ extension HomeViewController: UICollectionViewDelegate {
         // 연타로 상세 화면이 중복으로 쌓이지 않게 막습니다.
         guard canPushDetail else { return }
 
-        UIDevice.vibrate()
         showItemDetail(for: item)
     }
 
@@ -604,14 +603,12 @@ extension HomeViewController: UICollectionViewDelegate {
 
 extension HomeViewController: HomeToolBarDelegate {
     func alarmNaviItemTap() {
-        UIDevice.vibrate()
         let nextVC = AlarmListViewController()
         nextVC.hidesBottomBarWhenPushed = true
         navigationController?.pushViewController(nextVC, animated: true)
     }
 
     func itemSelectNaviItemTap() {
-        UIDevice.vibrate()
         enterSelectionMode()
     }
 }

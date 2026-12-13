@@ -85,12 +85,10 @@ final class FolderDetailViewController: UIViewController, ToolBarDelegate {
     }
 
     func leftNaviItemTap() {
-        UIDevice.vibrate()
         navigationController?.popViewController(animated: true)
     }
 
     func itemSelectNaviItemTap() {
-        UIDevice.vibrate()
         enterSelectionMode()
     }
 
@@ -314,7 +312,6 @@ extension FolderDetailViewController: UICollectionViewDelegate {
         }
 
         if let itemIdx = item.id, canPushDetail {
-            UIDevice.vibrate()
             let detailViewController = ItemDetailViewController(id: itemIdx)
             navigationController?.pushViewController(detailViewController, animated: true)
         }

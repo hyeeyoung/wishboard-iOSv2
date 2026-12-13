@@ -171,7 +171,6 @@ final class ItemSelectionBottomBar: UIView {
     // MARK: - Button Actions
 
     @objc private func selectAllButtonTapped() {
-        UIDevice.vibrate()
         if showsDeselectAll {
             delegate?.selectionBarDidTapDeselectAll()
         } else {

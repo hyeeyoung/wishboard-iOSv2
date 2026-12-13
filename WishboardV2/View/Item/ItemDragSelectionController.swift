@@ -125,7 +125,6 @@ final class ItemDragSelectionController: NSObject {
             isLongPressDragging = true
             beginDrag(at: indexPath, point: point)
             // 드래그 선택이 시작됐음을 알립니다.
-            UIDevice.vibrate()
 
         case .changed:
             guard isLongPressDragging else { return }

@@ -161,7 +161,6 @@ final class FolderViewController: UIViewController, ItemDetailDelegate {
     /// 폴더 대표 사진 변경 화면으로 이동
     private func moveToFolderThumbnail(for folder: FolderListResponse) {
         guard let folderId = folder.id else { return }
-        UIDevice.vibrate()
         
         let vc = FolderThumbnailViewController(folderId: folderId,
                                                folderTitle: folder.folderName ?? "")
@@ -314,7 +313,6 @@ extension FolderViewController: UICollectionViewDelegate, UICollectionViewDataSo
         guard viewModel.folders.indices.contains(indexPath.item) else { return }
         let item = viewModel.folders[indexPath.item]
         guard let folderId = item.id else {return}
-        UIDevice.vibrate()
         
         let folderTitle = item.folderName ?? ""
         let folderDetailVC = FolderDetailViewController(folderId: String(folderId), folderTitle: folderTitle)
@@ -332,13 +330,11 @@ extension FolderViewController: UICollectionViewDelegate, UICollectionViewDataSo
 extension FolderViewController: FolderToolBarDelegate {
     /// 폴더 추가
     func addFolderNaviItemTap() {
-        UIDevice.vibrate()
         showBottomSheet()
     }
     
     /// 폴더 재정렬
     func reorderFolderNaviItemTap() {
-        UIDevice.vibrate()
         
         let vc = FolderReorderViewController()
         vc.modalPresentationStyle = .fullScreen

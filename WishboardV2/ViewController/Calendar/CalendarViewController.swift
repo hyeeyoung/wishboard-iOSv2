@@ -151,7 +151,6 @@ final class CalendarViewController: UIViewController {
     }
     
     @objc private func quitCalenderView() {
-        UIDevice.vibrate()
         self.dismiss(animated: true)
     }
     
@@ -227,7 +226,6 @@ extension CalendarViewController: UICollectionViewDataSource, UICollectionViewDe
         let isCurrentMonth = Calendar.current.isDate(selectedDate, equalTo: viewModel.currentMonth, toGranularity: .month)
         if !isCurrentMonth { return }
         
-        UIDevice.vibrate()
         let previousSelectedIndex = viewModel.days.firstIndex(where: {
             if let selected = viewModel.selectedDate {
                 return Calendar.current.isDate(selected, inSameDayAs: $0 ?? Date())
@@ -278,7 +276,6 @@ extension CalendarViewController: UITableViewDataSource, UITableViewDelegate {
     }
     
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
-        UIDevice.vibrate()
         guard viewModel.selectedAlarms.indices.contains(indexPath.row) else { return }
         let item = viewModel.selectedAlarms[indexPath.row]
         let detailViewController = ItemDetailViewController(id: item.id)

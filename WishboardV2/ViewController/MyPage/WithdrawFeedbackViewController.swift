@@ -97,7 +97,6 @@ final class WithdrawFeedbackViewController: UIViewController, ToolBarDelegate {
 
     // MARK: - Actions
     func leftNaviItemTap() {
-        UIDevice.vibrate()
         navigationController?.popViewController(animated: true)
     }
 
@@ -108,7 +107,6 @@ final class WithdrawFeedbackViewController: UIViewController, ToolBarDelegate {
         guard !isWithdrawing else { return }
         guard let reason = withdrawFeedbackView.selectedReason else { return }
 
-        UIDevice.vibrate()
         view.endEditing(true)
         isWithdrawing = true
 

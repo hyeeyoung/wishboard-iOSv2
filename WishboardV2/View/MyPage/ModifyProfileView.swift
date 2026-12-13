@@ -182,7 +182,6 @@ final class ModifyProfileView: UIView {
     }
     
     @objc private func actionButtonTapped() {
-        UIDevice.vibrate()
         var inputData: (UIImage?, String?) = (self.profileImgView.image, self.nameTextField.text)
         self.completeAction?(inputData.0, inputData.1)
     }

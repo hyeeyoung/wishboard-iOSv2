@@ -140,7 +140,6 @@ final class ClipboardLinkToast {
     // MARK: - Action
 
     @objc private func actionTapped() {
-        UIDevice.vibrate()
 
         let action = onAction
         onAction = nil

@@ -168,7 +168,6 @@ extension FolderSelectBottomSheet: UITableViewDelegate, UITableViewDataSource {
     }
     
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
-        UIDevice.vibrate()
         
         guard indexPath.item < folders.count else { return }
         let folderItem = folders[indexPath.item]

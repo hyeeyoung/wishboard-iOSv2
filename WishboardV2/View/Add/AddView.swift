@@ -273,7 +273,6 @@ final class AddView: UIView, LoadingPresentable {
             // 이동하는 동안만 클리핑을 끄고 맨 앞으로 올립니다.
             collectionView.clipsToBounds = false
             contentView.bringSubviewToFront(collectionView)
-            UIDevice.vibrate()
 
         case .changed:
             guard isInteractiveMoving else { return }

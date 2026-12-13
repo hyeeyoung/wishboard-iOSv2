@@ -127,7 +127,6 @@ final class FolderThumbnailViewController: UIViewController, AddToolBarDelegate 
 
     /// 뒤로가기
     func leftItemTap() {
-        UIDevice.vibrate()
         navigationController?.popViewController(animated: true)
     }
 
@@ -136,7 +135,6 @@ final class FolderThumbnailViewController: UIViewController, AddToolBarDelegate 
     /// 고른 이미지가 있으면 대표 사진으로 지정하고, 선택을 해제한 상태라면 기본 대표 사진으로 되돌립니다.
     func rightItemTap() {
         guard !isSaving else { return }
-        UIDevice.vibrate()
         isSaving = true
 
         _Concurrency.Task {
@@ -183,7 +181,6 @@ extension FolderThumbnailViewController: UICollectionViewDelegate, UICollectionV
         guard indexPath.item < viewModel.images.count,
               let itemImageId = viewModel.images[indexPath.item].itemImageId else { return }
 
-        UIDevice.vibrate()
         // 한 장은 반드시 골라야 하므로, 같은 이미지를 다시 눌러도 해제되지 않습니다.
         viewModel.select(itemImageId: itemImageId)
     }

@@ -61,7 +61,6 @@ final class WebViewController: UIViewController, WKUIDelegate {
     }
     // MARK: - Actions
     @objc func goBackButtonDidTap() {
-        UIDevice.vibrate()
         self.navigationController?.popViewController(animated: true)
     }
     

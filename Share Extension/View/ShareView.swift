@@ -423,7 +423,6 @@ extension ShareView: UICollectionViewDataSource, UICollectionViewDelegate {
     }
     
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
-        UIDevice.vibrate()
         self.endEditing(true)
         
         guard viewModel?.folders.indices.contains(indexPath.item) == true,

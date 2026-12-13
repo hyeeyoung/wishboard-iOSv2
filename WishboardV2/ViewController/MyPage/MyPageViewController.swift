@@ -82,7 +82,6 @@ class MypageViewController: UIViewController {
     }
     
     func didTapEditProfile() {
-        UIDevice.vibrate()
         // 프로필 편집 화면으로 이동
         let profileImgUrl = self.viewModel.user.profileImageUrl
         let nickname = self.viewModel.user.nickname
@@ -182,7 +181,6 @@ extension MypageViewController: MypageViewDelegate {
     ///
     /// 예전에는 여기서 이메일 입력 알럿을 거쳤지만, 지금은 탈퇴 사유를 받는 화면으로 대체했습니다.
     private func moveToWithdrawFeedback() {
-        UIDevice.vibrate()
         let vc = WithdrawFeedbackViewController()
         self.navigationController?.pushViewController(vc, animated: true)
     }
