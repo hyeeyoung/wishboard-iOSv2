@@ -62,7 +62,6 @@ final public class ItemSelectionToolBar: UIView {
 
     // MARK: - Button Actions
     @objc private func closeButtonTapped() {
-        UIDevice.vibrate()
         delegate?.selectionCloseButtonTap()
     }
 }

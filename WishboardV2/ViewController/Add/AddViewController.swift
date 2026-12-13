@@ -890,7 +890,6 @@ extension AddViewController: CropViewControllerDelegate {
 // MARK: - 상단바 Delegate
 extension AddViewController: AddToolBarDelegate {
     func leftItemTap() {
-        UIDevice.vibrate()
         // 아이템 파싱 중이었다면 그 결과가 반영되지 않도록 합니다.
         parsingTask?.cancel()
         clipboardLinkToast.dismiss()
@@ -898,7 +897,6 @@ extension AddViewController: AddToolBarDelegate {
     }
     
     func rightItemTap() {
-        UIDevice.vibrate()
         _Concurrency.Task {
             do {
                 self.view.endEditing(true)

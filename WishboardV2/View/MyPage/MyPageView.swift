@@ -140,7 +140,6 @@ extension MypageView: UITableViewDataSource, UITableViewDelegate {
     }
     
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
-        UIDevice.vibrate()
         delegate?.didSelectSetting(at: indexPath)
         tableView.deselectRow(at: indexPath, animated: true)
     }

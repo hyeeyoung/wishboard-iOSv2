@@ -7,14 +7,8 @@
 
 import Foundation
 import UIKit
-import AVFoundation
 
 extension UIDevice {
-    
-    /// 짧은 진동
-    public static func vibrate() {
-       AudioServicesPlaySystemSound(1519)
-   }
     
     /// Model Name
     public var modelName: String {

@@ -116,7 +116,6 @@ final class ImageDetailViewController: UIViewController {
     }
 
     @objc private func closeTapped() {
-        UIDevice.vibrate()
         dismiss(animated: true)
     }
 }

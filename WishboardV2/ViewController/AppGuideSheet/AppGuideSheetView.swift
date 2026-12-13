@@ -121,7 +121,6 @@ final class AppGuideSheetView: UIView {
     }
     
     @objc private func closeButtonTapped() {
-        UIDevice.vibrate()
         onTapped?()
     }
     

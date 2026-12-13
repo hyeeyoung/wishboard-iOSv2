@@ -205,7 +205,6 @@ final class HomeStickyHeaderView: UICollectionReusableView {
     }
 
     @objc private func filterChipTapped() {
-        UIDevice.vibrate()
         delegate?.didTapFilterChip()
     }
 

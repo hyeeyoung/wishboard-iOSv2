@@ -254,7 +254,6 @@ final class ItemFilterBottomSheetViewController: UIViewController {
     // MARK: - Actions
 
     @objc private func closeButtonTapped() {
-        UIDevice.vibrate()
         dismissSheet()
     }
 
@@ -295,7 +294,6 @@ extension ItemFilterBottomSheetViewController: UITableViewDataSource, UITableVie
         guard indexPath.row < filters.count else { return }
         let filter = filters[indexPath.row]
 
-        UIDevice.vibrate()
         selectedFilter = filter
         tableView.reloadData()
 

@@ -336,18 +336,15 @@ final class ItemDetailView: UIView, LoadingPresentable {
         let isCollected = !(button.isSelected)
         // QA 3.0.0: 낙관적 업데이트 적용
         configureCollectButton(isCollected: isCollected)
-        UIDevice.vibrate()
         self.collectButtonAction?(isCollected)
     }
     
     @objc private func actionButtonTapped() {
         guard let item = self.item, let url = item.itemUrl else { return }
-        UIDevice.vibrate()
         self.linkButtonAction?(url)
     }
     
     @objc private func folderListButtonTapped() {
-        UIDevice.vibrate()
         self.folderListButtonAction?()
     }
     
