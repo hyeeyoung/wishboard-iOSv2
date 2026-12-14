@@ -147,6 +147,13 @@ extension MypageViewController: MypageViewDelegate {
             // 회원탈퇴
             self.moveToWithdrawFeedback()
             break
+        #if DEBUG
+        case 11:
+            // 구독 결제 테스트 (디버그 빌드 전용)
+            let vc = SubscriptionTestViewController()
+            self.navigationController?.pushViewController(vc, animated: true)
+            break
+        #endif
         default:
             break
         }

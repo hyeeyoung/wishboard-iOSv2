@@ -22,7 +22,7 @@ class MypageViewModel {
     init() {
         // 초기 데이터 설정
         self.user = User(profileImageUrl: "", nickname: UserManager.tempNickname ?? "닉네임", email: "email@example.com", pushState: false)
-        self.settings = [
+        var settings: [Setting] = [
             Setting(title: "알림 설정", type: .switch(isOn: false, showDivider: false)),
             Setting(title: "비밀번호 변경", type: .normal(showDivider: true)),
             
@@ -37,6 +37,13 @@ class MypageViewModel {
             Setting(title: "로그아웃", type: .normal(showDivider: false)),
             Setting(title: "회원탈퇴", type: .normal(showDivider: false)),
         ]
+
+        // 인앱결제 연동 점검용 메뉴. 디버그 빌드에서만 보입니다.
+        #if DEBUG
+        settings.append(Setting(title: "구독 결제 테스트", type: .normal(showDivider: false)))
+        #endif
+
+        self.settings = settings
     }
     
     /// 유저 데이터 조회

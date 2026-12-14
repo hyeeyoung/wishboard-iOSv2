@@ -7,6 +7,12 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		CAFE9639C9C6798A58F4AEF6 /* SubscriptionTestStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAFE487D5E7BF9D0E1F5DAF1 /* SubscriptionTestStore.swift */; };
+		CAFE4645E04DB8C952C544DF /* SubscriptionTestFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAFEDDAB9C0690AC34C5806A /* SubscriptionTestFormatter.swift */; };
+		CAFEE65EF8B1D0A659BAF1B5 /* SubscriptionTestServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAFEBA198DCE3F9A2DC5E704 /* SubscriptionTestServer.swift */; };
+		CAFE2EC0D6B7289FB6326E46 /* SubscriptionTestViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAFE5DBBC51BA023CAD17783 /* SubscriptionTestViewModel.swift */; };
+		CAFE00531B85A1C67CA06571 /* SubscriptionTestView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAFE50A9D2723606575B969A /* SubscriptionTestView.swift */; };
+		CAFEF69B2F5D301EDC51C4A3 /* SubscriptionTestViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAFE26B0059450F37F2A16E3 /* SubscriptionTestViewController.swift */; };
 		0B9E8D03A658461CBF0D4B2D /* HomeEventBannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C93A6DDE7D4D452A9AF58005 /* HomeEventBannerView.swift */; };
 		10E097BED39EC183A8341039 /* ItemSelectionBottomBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E88ABE02AD132C040362931 /* ItemSelectionBottomBar.swift */; };
 		230C8CEC2E3F09CA0053F68D /* ImageCollectionCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 230C8CEB2E3F09CA0053F68D /* ImageCollectionCell.swift */; };
@@ -264,6 +270,13 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		CAFE487D5E7BF9D0E1F5DAF1 /* SubscriptionTestStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionTestStore.swift; sourceTree = "<group>"; };
+		CAFEDDAB9C0690AC34C5806A /* SubscriptionTestFormatter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionTestFormatter.swift; sourceTree = "<group>"; };
+		CAFEBA198DCE3F9A2DC5E704 /* SubscriptionTestServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionTestServer.swift; sourceTree = "<group>"; };
+		CAFE5DBBC51BA023CAD17783 /* SubscriptionTestViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionTestViewModel.swift; sourceTree = "<group>"; };
+		CAFE50A9D2723606575B969A /* SubscriptionTestView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionTestView.swift; sourceTree = "<group>"; };
+		CAFE26B0059450F37F2A16E3 /* SubscriptionTestViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionTestViewController.swift; sourceTree = "<group>"; };
+		CAFEDBA413EC7FD28A2B47E7 /* WishboardSubscription.storekit */ = {isa = PBXFileReference; lastKnownFileType = text; path = WishboardSubscription.storekit; sourceTree = "<group>"; };
 		230C8CEB2E3F09CA0053F68D /* ImageCollectionCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageCollectionCell.swift; sourceTree = "<group>"; };
 		230C8D012E4F0A0B0053F68D /* ImageDetailViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageDetailViewController.swift; sourceTree = "<group>"; };
 		230DE2982D6B06AA00B7BCE7 /* UIImageViewExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIImageViewExtension.swift; sourceTree = "<group>"; };
@@ -459,6 +472,16 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		CAFEC4BF08CD154C31FFEFDB /* Subscription */ = {
+			isa = PBXGroup;
+			children = (
+				CAFE487D5E7BF9D0E1F5DAF1 /* SubscriptionTestStore.swift */,
+				CAFEDDAB9C0690AC34C5806A /* SubscriptionTestFormatter.swift */,
+				CAFEBA198DCE3F9A2DC5E704 /* SubscriptionTestServer.swift */,
+			);
+			path = Subscription;
+			sourceTree = "<group>";
+		};
 		231F51BC2C708EAC00524968 /* Item */ = {
 			isa = PBXGroup;
 			children = (
@@ -489,6 +512,7 @@
 		231F85CC2D6B39EF0060F827 /* Utils */ = {
 			isa = PBXGroup;
 			children = (
+				CAFEC4BF08CD154C31FFEFDB /* Subscription */,
 				230DE2982D6B06AA00B7BCE7 /* UIImageViewExtension.swift */,
 				23AB1F000000000000000001 /* LinkMetadataLoader.swift */,
 				23AB1F000000000000000051 /* BannerSupport.swift */,
@@ -675,6 +699,7 @@
 		23974D342C5E4F8F006BBC97 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
+				CAFEDBA413EC7FD28A2B47E7 /* WishboardSubscription.storekit */,
 				23974D472C5E52A8006BBC97 /* Montserrat */,
 				23974D422C5E5042006BBC97 /* SUIT */,
 			);
@@ -849,6 +874,7 @@
 		23CB0DCC2C79E2530053EB40 /* MyPage */ = {
 			isa = PBXGroup;
 			children = (
+				CAFE26B0059450F37F2A16E3 /* SubscriptionTestViewController.swift */,
 				23CB0DCD2C79E2600053EB40 /* MyPageViewController.swift */,
 				23D5B65C2C7A297E00B73174 /* WebViewController.swift */,
 				23F0F5382C83FC24001ABAA9 /* ModiftyProfileViewController.swift */,
@@ -861,6 +887,7 @@
 		23CB0DCF2C79E2650053EB40 /* MyPage */ = {
 			isa = PBXGroup;
 			children = (
+				CAFE50A9D2723606575B969A /* SubscriptionTestView.swift */,
 				23CB0DD02C79E26F0053EB40 /* MyPageView.swift */,
 				23CB0DD32C79E2910053EB40 /* ProfileHeaderView.swift */,
 				23CB0DD72C79E43F0053EB40 /* SettingTableViewCell.swift */,
@@ -874,6 +901,7 @@
 		23CB0DD22C79E2800053EB40 /* MyPage */ = {
 			isa = PBXGroup;
 			children = (
+				CAFE5DBBC51BA023CAD17783 /* SubscriptionTestViewModel.swift */,
 				23CB0DD52C79E2A20053EB40 /* MyPageViewModel.swift */,
 				A1650007000000000000165W /* WithdrawFeedbackViewModel.swift */,
 				23F0F53A2C83FC5D001ABAA9 /* ModifyProfileViewModel.swift */,
@@ -1367,6 +1395,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				CAFE9639C9C6798A58F4AEF6 /* SubscriptionTestStore.swift in Sources */,
+				CAFE4645E04DB8C952C544DF /* SubscriptionTestFormatter.swift in Sources */,
+				CAFEE65EF8B1D0A659BAF1B5 /* SubscriptionTestServer.swift in Sources */,
+				CAFE2EC0D6B7289FB6326E46 /* SubscriptionTestViewModel.swift in Sources */,
+				CAFE00531B85A1C67CA06571 /* SubscriptionTestView.swift in Sources */,
+				CAFEF69B2F5D301EDC51C4A3 /* SubscriptionTestViewController.swift in Sources */,
 				30EFB95419F517C75D6229E4 /* ItemSelectionFlow.swift in Sources */,
 				6A5D72834918C8BEC60EFA7B /* ItemDragSelectionController.swift in Sources */,
 				10E097BED39EC183A8341039 /* ItemSelectionBottomBar.swift in Sources */,
