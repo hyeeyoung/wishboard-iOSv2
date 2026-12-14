@@ -21,13 +21,16 @@ enum SubscriptionTestServer {
         static let apiVersion = "subscriptionTest.apiVersion"
     }
 
+    /// 서버가 전달해 준 검증 엔드포인트.
+    /// 전체 경로는 /v2/user/membership/verify 이고, /v2 는 baseURL 에 이미 들어 있습니다.
     static var verifyPath: String {
-        get { UserDefaults.standard.string(forKey: Key.verifyPath) ?? "/subscriptions/verify" }
+        get { UserDefaults.standard.string(forKey: Key.verifyPath) ?? "/user/membership/verify" }
         set { UserDefaults.standard.set(newValue, forKey: Key.verifyPath) }
     }
 
+    /// 상태 조회 경로는 아직 못 받아서 같은 규칙으로 추측한 값입니다. 화면에서 고칠 수 있습니다.
     static var statusPath: String {
-        get { UserDefaults.standard.string(forKey: Key.statusPath) ?? "/subscriptions/me" }
+        get { UserDefaults.standard.string(forKey: Key.statusPath) ?? "/user/membership" }
         set { UserDefaults.standard.set(newValue, forKey: Key.statusPath) }
     }
 
@@ -112,8 +115,7 @@ enum SubscriptionTestServer {
 
     /// 임의의 경로를 직접 때려 보고 싶을 때 씁니다.
     static func send(method: String, path: String, body: [String: Any]?) async throws -> Response {
-        let normalized = path.hasPrefix("/") ? path : "/\(path)"
-        let urlString = baseURL + normalized
+        let urlString = baseURL + normalizedPath(path)
         guard let url = URL(string: urlString) else {
             throw ServerError.invalidURL(urlString)
         }
@@ -143,6 +145,18 @@ enum SubscriptionTestServer {
                         requestBody: requestBodyText,
                         statusCode: statusCode,
                         body: prettyPrinted(data))
+    }
+
+    /// 경로 앞의 슬래시를 맞추고, 실수로 적은 /v2 · /v3 접두사를 걷어냅니다.
+    ///
+    /// baseURL 이 이미 .../v2 로 끝나기 때문에 그대로 두면 /v2/v2/... 가 됩니다.
+    static func normalizedPath(_ path: String) -> String {
+        var trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.hasPrefix("/") { trimmed = "/" + trimmed }
+        for prefix in ["/v2", "/v3"] where trimmed == prefix || trimmed.hasPrefix(prefix + "/") {
+            trimmed = String(trimmed.dropFirst(prefix.count))
+        }
+        return trimmed.isEmpty ? "/" : trimmed
     }
 
     // MARK: - 로그 가공

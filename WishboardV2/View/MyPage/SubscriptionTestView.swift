@@ -73,7 +73,7 @@ final class SubscriptionTestView: UIView {
     let apiVersionControl = UISegmentedControl(items: ["v2", "v3"])
 
     let verifyPathField = UITextField().then {
-        $0.placeholder = "/subscriptions/verify"
+        $0.placeholder = "/user/membership/verify"
         $0.backgroundColor = .gray_50
         $0.font = UIFont.monospacedSystemFont(ofSize: 13, weight: .regular)
         $0.textColor = .gray_700
@@ -86,7 +86,7 @@ final class SubscriptionTestView: UIView {
     }
 
     let statusPathField = UITextField().then {
-        $0.placeholder = "/subscriptions/me"
+        $0.placeholder = "/user/membership"
         $0.backgroundColor = .gray_50
         $0.font = UIFont.monospacedSystemFont(ofSize: 13, weight: .regular)
         $0.textColor = .gray_700
@@ -257,7 +257,7 @@ final class SubscriptionTestView: UIView {
         addButton("JWS 클립보드 복사", action: .copyJWS)
         addButton("JWS 내용 펼쳐 보기", action: .decodeJWS)
 
-        addSection("⑥ 서버 설정", caption: "API 스펙이 바뀌면 여기서 경로만 고치면 됩니다. 기기에 저장됩니다.")
+        addSection("⑥ 서버 설정", caption: "경로를 고치면 기기에 저장됩니다. 앞의 /v2 는 빼고 적어 주세요 (붙여 적어도 걸러냅니다).")
         addServerSettings()
     }
 
