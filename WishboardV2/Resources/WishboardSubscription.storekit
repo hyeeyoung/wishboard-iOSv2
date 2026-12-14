@@ -1,0 +1,80 @@
+{
+  "appPolicies": {
+    "eula": "",
+    "policies": [
+      {
+        "locale": "ko_KR",
+        "policyText": "",
+        "policyURL": ""
+      }
+    ]
+  },
+  "identifier": "A1B2C3D4",
+  "nonRenewingSubscriptions": [],
+  "products": [],
+  "settings": {
+    "_billingIssueDuration": 0.0,
+    "_failTransactionsEnabled": false,
+    "_locale": "ko_KR",
+    "_storeKitErrors": [],
+    "_storefront": "KOR",
+    "_timeRate": 0
+  },
+  "subscriptionGroups": [
+    {
+      "id": "21481234",
+      "localizations": [],
+      "name": "Wishboard Membership",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "1900",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "68100001",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "광고 없이 아이템을 무제한으로 저장하세요.",
+              "displayName": "위시보드 플러스 (월간)",
+              "locale": "ko_KR"
+            }
+          ],
+          "productID": "wishboard.membership.plus.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Wishboard Plus Monthly",
+          "subscriptionGroupID": "21481234",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "19000",
+          "familyShareable": false,
+          "groupNumber": 2,
+          "internalID": "68100002",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "연간 결제로 2개월분을 아끼세요.",
+              "displayName": "위시보드 플러스 (연간)",
+              "locale": "ko_KR"
+            }
+          ],
+          "productID": "wishboard.membership.plus.yearly",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Wishboard Plus Yearly",
+          "subscriptionGroupID": "21481234",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 4,
+    "minor": 0
+  }
+}
