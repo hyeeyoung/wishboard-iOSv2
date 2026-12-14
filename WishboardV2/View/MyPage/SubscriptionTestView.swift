@@ -14,7 +14,8 @@ import Core
 /// 테스트 화면에서 누를 수 있는 동작들.
 enum SubscriptionTestAction {
     case loadProducts
-    case purchase
+    case purchaseMonthly
+    case purchaseYearly
     case sendToken
     case finishTransaction
     case serverStatus
@@ -235,13 +236,14 @@ final class SubscriptionTestView: UIView {
         addSection("① 애플 세팅 확인", caption: "여기서 상품이 0개면 결제 자체가 불가능합니다.")
         addButton("구독 상품 정보 불러오기", action: .loadProducts, style: .primary)
 
-        addSection("② 결제", caption: "구매 → 토큰 전송 → (서버 저장 확인) → 완료 처리 순서입니다.")
-        addButton("구독 구매", action: .purchase, style: .primary)
-        addButton("토큰 서버 전송", action: .sendToken, style: .primary)
+        addSection("② 결제", caption: "구매 → 구매 확인(verify) → 서버 200 확인 → 완료 처리 순서입니다.")
+        addButton("월간 구독 구매 (1,900원)", action: .purchaseMonthly, style: .primary)
+        addButton("연간 구독 구매 (19,000원)", action: .purchaseYearly, style: .primary)
+        addButton("구매 확인 — POST /user/membership/verify", action: .sendToken, style: .primary)
         addButton("거래 완료 처리 (finish)", action: .finishTransaction)
 
-        addSection("③ 상태 조회")
-        addButton("서버 구독 상태 조회", action: .serverStatus, style: .primary)
+        addSection("③ 상태 조회", caption: "서버 구독 상태는 GET /user 응답의 membership 필드입니다.")
+        addButton("서버 구독 상태 조회 — GET /user", action: .serverStatus, style: .primary)
         addButton("현재 구독 권한 (로컬)", action: .currentEntitlements)
         addButton("구독 상태 상세 (자동 갱신·유예 기간)", action: .subscriptionStatus)
         addButton("최신 거래 조회", action: .latestTransaction)
@@ -253,7 +255,7 @@ final class SubscriptionTestView: UIView {
         addButton("구독 관리 열기 (해지)", action: .manageSubscriptions)
         addButton("환불 요청", action: .refund)
 
-        addSection("⑤ JWS", caption: "서버 담당자가 직접 검증해 볼 수 있게 토큰을 넘겨 줍니다.")
+        addSection("⑤ JWS", caption: "서버는 transactionId 만 받습니다. 아래는 값 대조용 디버그 기능입니다.")
         addButton("JWS 클립보드 복사", action: .copyJWS)
         addButton("JWS 내용 펼쳐 보기", action: .decodeJWS)
 

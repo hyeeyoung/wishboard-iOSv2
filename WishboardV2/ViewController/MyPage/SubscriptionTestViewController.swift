@@ -94,8 +94,10 @@ final class SubscriptionTestViewController: UIViewController, ToolBarDelegate {
         switch action {
         case .loadProducts:
             viewModel.loadProducts()
-        case .purchase:
-            viewModel.purchase()
+        case .purchaseMonthly:
+            viewModel.purchase(productId: SubscriptionProduct.monthly)
+        case .purchaseYearly:
+            viewModel.purchase(productId: SubscriptionProduct.yearly)
         case .sendToken:
             viewModel.sendTokenToServer()
         case .finishTransaction:

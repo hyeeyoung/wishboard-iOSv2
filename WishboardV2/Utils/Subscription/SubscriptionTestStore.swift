@@ -11,12 +11,15 @@ import StoreKit
 import UIKit
 import Core
 
-/// 테스트 대상 구독 상품 ID.
+/// 테스트 대상 구독 상품 ID. iOS · Android 가 같은 ID 를 씁니다.
 ///
 /// App Store Connect 에 등록된 ID 와 한 글자라도 다르면 상품이 내려오지 않습니다.
 enum SubscriptionProduct {
-    static let plus = "wishboard.membership.plus"
-    static let all: [String] = [plus]
+    /// 월간 1,900원
+    static let monthly = "wishboard.membership.plus.monthly"
+    /// 연간 19,000원
+    static let yearly = "wishboard.membership.plus.yearly"
+    static let all: [String] = [monthly, yearly]
 }
 
 /// StoreKit 2 호출을 한곳에 모아 둔 테스트용 스토어.

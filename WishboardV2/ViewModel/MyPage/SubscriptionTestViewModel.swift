@@ -2,7 +2,7 @@
 //  SubscriptionTestViewModel.swift
 //  WishboardV2
 //
-//  구독 결제 테스트 화면의 동작을 모아 둔 뷰모델입니다.
+//  구독 결제 테스트 화면의 동작을 모아 둔 뷰모델입니다. 서버 v2.25.1 스펙 기준.
 //
 
 import Foundation
@@ -19,9 +19,12 @@ final class SubscriptionTestViewModel {
     @Published private(set) var summary: String = "상품을 먼저 불러와 주세요."
     @Published private(set) var isBusy: Bool = false
 
-    /// 가장 최근 결제/조회에서 얻은 JWS. 서버 전송과 복사에 씁니다.
+    /// 가장 최근 결제/조회에서 얻은 거래. 서버 전송과 완료 처리에 씁니다.
     private(set) var lastJWS: String?
     private(set) var lastTransaction: Transaction?
+
+    /// 서버가 마지막으로 알려 준 구독 등급.
+    private var serverMembership: SubscriptionTestServer.Membership?
 
     private var updatesTask: Task<Void, Never>?
     private let store = SubscriptionTestStore.shared
@@ -29,15 +32,10 @@ final class SubscriptionTestViewModel {
     // MARK: - Life cycle
 
     init() {
-        appendSectionBreak()
         log("구독 결제 테스트 화면입니다.")
-        log("상품 ID: \(SubscriptionProduct.plus)")
+        log("상품: \(SubscriptionProduct.monthly) / \(SubscriptionProduct.yearly)")
         log("서버: \(SubscriptionTestServer.baseURL)")
-        if let token = SubscriptionTestStore.appAccountToken() {
-            log("appAccountToken: \(token.uuidString) (userId \(UserManager.userId ?? -1))")
-        } else {
-            log("appAccountToken: 없음 (userId 미확보)")
-        }
+        log("verify: POST \(SubscriptionTestServer.verifyPath)  ·  상태: GET \(SubscriptionTestServer.statusPath)")
         startListeningForUpdates()
     }
 
@@ -46,7 +44,9 @@ final class SubscriptionTestViewModel {
     }
 
     /// 자동 갱신·환불이 발생하면 애플이 거래를 밀어 넣습니다.
-    /// 샌드박스에서 1개월 상품은 약 5분마다 갱신되므로 여기에 계속 찍힙니다.
+    ///
+    /// 샌드박스에서 월간 상품은 약 5분마다 갱신되므로 여기에 계속 찍힙니다.
+    /// 갱신·해지·환불은 스토어가 서버로 직접 알려 주므로 앱이 verify 를 다시 부를 필요는 없습니다.
     private func startListeningForUpdates() {
         updatesTask = store.startListeningForUpdates { [weak self] transaction, jws, isVerified in
             guard let self = self else { return }
@@ -56,7 +56,7 @@ final class SubscriptionTestViewModel {
                 self.appendSectionBreak()
                 self.log("🔔 Transaction.updates 수신 (자동 갱신 또는 환불)")
                 self.log(SubscriptionTestFormatter.describe(transaction, isVerified: isVerified))
-                self.log("→ '토큰 서버 전송' 을 눌러 이 거래를 서버에 반영할 수 있습니다.")
+                self.log("서버 웹훅으로도 같은 사건이 전달됩니다. '서버 구독 상태 조회' 로 대조해 보세요.")
             }
         }
     }
@@ -70,11 +70,12 @@ final class SubscriptionTestViewModel {
                 self.log("❌ 상품이 0개입니다.")
                 self.log("""
                     확인할 것:
-                    1) App Store Connect 의 상품 ID 가 '\(SubscriptionProduct.plus)' 와 정확히 같은지
-                    2) 구독 상품 상태가 '제출 준비' 이상인지 (메타데이터·가격 전부 입력)
-                    3) 유료 앱 계약(Paid Apps Agreement) 체결 및 세금/은행 정보 입력 여부
-                    4) 앱 번들 ID 가 상품이 속한 앱과 같은지
-                    5) Xcode 실행이라면 Scheme → Run → Options → StoreKit Configuration 설정
+                    1) App Store Connect 상품 ID 가 아래와 정확히 같은지
+                       \(SubscriptionProduct.monthly)
+                       \(SubscriptionProduct.yearly)
+                    2) 유료 앱 계약이 '활성' 상태인지 (세금·은행 정보 포함)
+                    3) 앱 번들 ID 가 상품이 속한 앱과 같은지
+                    4) Xcode 실행이라면 Scheme → Run → Options → StoreKit Configuration 설정
                     """)
                 await self.updateSummary()
                 return
@@ -84,6 +85,7 @@ final class SubscriptionTestViewModel {
                 if let eligible = await self.store.isEligibleForIntroOffer(product) {
                     self.log("첫 구독 할인 대상 : \(eligible ? "예" : "아니오")")
                 }
+                self.log("")
             }
             self.log("✅ 상품 \(products.count)개 확인")
             await self.updateSummary()
@@ -92,9 +94,9 @@ final class SubscriptionTestViewModel {
 
     // MARK: - 2. 구매
 
-    func purchase() {
-        run("구독 구매") {
-            guard let product = self.store.product(for: SubscriptionProduct.plus) else {
+    func purchase(productId: String) {
+        run("구독 구매 — \(productId)") {
+            guard let product = self.store.product(for: productId) else {
                 self.log("❌ 상품 정보가 없습니다. '구독 상품 정보 불러오기' 를 먼저 눌러 주세요.")
                 return
             }
@@ -105,16 +107,14 @@ final class SubscriptionTestViewModel {
                 self.lastTransaction = transaction
                 self.log("✅ 결제 완료")
                 self.log(SubscriptionTestFormatter.describe(transaction, isVerified: isVerified))
-                self.log("[JWS] \(SubscriptionTestFormatter.shorten(jws))")
                 if transaction.environment == .xcode {
                     self.log("""
-                        ⚠️ Xcode 로컬(.storekit) 환경입니다.
-                        애플 서버를 거치지 않아 서버로 웹훅이 가지 않고,
-                        이 JWS 는 애플 라이브러리 검증을 통과하지 못합니다.
-                        서버 연동 테스트는 TestFlight 또는 샌드박스 계정으로 해 주세요.
+                        ⚠️ Xcode 로컬(.storekit) 결제입니다.
+                        애플 서버에 기록이 없어서 서버 verify 는 반드시 400 이 납니다.
+                        서버 연동 테스트는 샌드박스 계정 또는 TestFlight 로 해 주세요.
                         """)
                 }
-                self.log("→ 다음 단계: '토큰 서버 전송'")
+                self.log("→ 다음 단계: '토큰 서버 전송' (transactionId \(transaction.id))")
             case .cancelled:
                 self.log("유저가 결제 시트를 닫았습니다.")
             case .pending:
@@ -127,32 +127,48 @@ final class SubscriptionTestViewModel {
         }
     }
 
-    // MARK: - 3. 토큰 서버 전송
+    // MARK: - 3. 구매 확인 (verify)
 
     func sendTokenToServer() {
-        run("토큰 서버 전송") {
-            guard let jws = self.lastJWS, let transaction = self.lastTransaction else {
-                self.log("❌ 보낼 토큰이 없습니다. 구매하거나 '현재 구독 권한(로컬)' 을 먼저 조회해 주세요.")
+        run("구매 확인 — POST \(SubscriptionTestServer.verifyPath)") {
+            guard let transaction = self.lastTransaction else {
+                self.log("❌ 보낼 거래가 없습니다. 구매하거나 '현재 구독 권한(로컬)' 을 먼저 조회해 주세요.")
                 return
             }
-            let response = try await SubscriptionTestServer.verify(
-                jws: jws,
-                transactionId: transaction.id,
-                originalTransactionId: transaction.originalID,
-                productId: transaction.productID,
-                environment: transaction.environment.rawValue
-            )
+            let response = try await SubscriptionTestServer.verify(transactionId: transaction.id)
             self.log(response.logText)
-            self.log(response.isSuccess ? "✅ 서버 전송 성공" : "❌ 서버가 \(response.statusCode) 로 응답했습니다.")
+
+            if response.isSuccess {
+                self.serverMembership = response.membership
+                self.log("✅ 구독 확인 성공 — \(response.membership?.summary ?? "등급 정보 없음")")
+                self.log("→ 서버가 200 을 줬으니 이제 '거래 완료 처리(finish)' 를 눌러 주세요.")
+            } else {
+                self.log("❌ 서버가 \(response.statusCode) 로 응답했습니다.")
+                if let hint = response.failureHint { self.log(hint) }
+                if let message = response.serverMessage { self.log("서버 메시지: \(message)") }
+            }
+            await self.updateSummary()
         }
     }
 
     // MARK: - 4. 서버 구독 상태 조회
 
     func fetchServerStatus() {
-        run("서버 구독 상태 조회") {
+        run("서버 구독 상태 조회 — GET \(SubscriptionTestServer.statusPath)") {
             let response = try await SubscriptionTestServer.status()
             self.log(response.logText)
+            if response.isSuccess {
+                self.serverMembership = response.membership
+                if let membership = response.membership {
+                    self.log("✅ 서버 기준 등급: \(membership.summary)")
+                    self.log("(expiresAt 은 한국 시간입니다)")
+                } else {
+                    self.log("⚠️ 응답에 membership 필드가 없습니다. 서버 배포 버전을 확인해 주세요.")
+                }
+            } else if let hint = response.failureHint {
+                self.log(hint)
+            }
+            await self.updateSummary()
         }
     }
 
@@ -164,6 +180,7 @@ final class SubscriptionTestViewModel {
             try await self.store.sync()
             self.log("동기화 완료. 권한을 다시 확인합니다.")
             await self.logCurrentEntitlements()
+            self.log("→ 복원된 거래가 있으면 '토큰 서버 전송' 으로 verify 를 다시 불러 주세요.")
             await self.updateSummary()
         }
     }
@@ -185,7 +202,7 @@ final class SubscriptionTestViewModel {
         }
         for entitlement in entitlements {
             log(SubscriptionTestFormatter.describe(entitlement.transaction, isVerified: entitlement.isVerified))
-            log("[JWS] \(SubscriptionTestFormatter.shorten(entitlement.jws))")
+            log("")
         }
         // 서버로 바로 보낼 수 있도록 가장 최근 것을 기억해 둡니다.
         if let latest = entitlements.last {
@@ -199,19 +216,21 @@ final class SubscriptionTestViewModel {
 
     func checkSubscriptionStatus() {
         run("구독 상태 상세 (자동 갱신·유예 기간)") {
-            guard let product = self.store.product(for: SubscriptionProduct.plus) else {
+            guard !self.store.products.isEmpty else {
                 self.log("❌ 상품 정보가 없습니다. '구독 상품 정보 불러오기' 를 먼저 눌러 주세요.")
                 return
             }
-            let statuses = try await self.store.subscriptionStatuses(for: product)
-            guard !statuses.isEmpty else {
-                self.log("구독 이력이 없습니다.")
-                return
+            for product in self.store.products {
+                let statuses = try await self.store.subscriptionStatuses(for: product)
+                guard !statuses.isEmpty else { continue }
+                self.log("=== \(product.id) ===")
+                for (index, status) in statuses.enumerated() {
+                    if statuses.count > 1 { self.log("--- \(index + 1)/\(statuses.count) ---") }
+                    self.log(SubscriptionTestFormatter.describe(status))
+                }
+                self.log("")
             }
-            for (index, status) in statuses.enumerated() {
-                self.log("--- 상태 \(index + 1)/\(statuses.count) ---")
-                self.log(SubscriptionTestFormatter.describe(status))
-            }
+            self.log("구독 이력이 없으면 아무것도 출력되지 않습니다.")
         }
     }
 
@@ -219,14 +238,16 @@ final class SubscriptionTestViewModel {
 
     func checkLatestTransaction() {
         run("최신 거래 조회") {
-            guard let latest = await self.store.latestTransaction(for: SubscriptionProduct.plus) else {
-                self.log("이 상품의 거래 이력이 없습니다.")
-                return
+            var found = false
+            for productId in SubscriptionProduct.all {
+                guard let latest = await self.store.latestTransaction(for: productId) else { continue }
+                found = true
+                self.lastJWS = latest.jws
+                self.lastTransaction = latest.transaction
+                self.log(SubscriptionTestFormatter.describe(latest.transaction, isVerified: latest.isVerified))
+                self.log("")
             }
-            self.lastJWS = latest.jws
-            self.lastTransaction = latest.transaction
-            self.log(SubscriptionTestFormatter.describe(latest.transaction, isVerified: latest.isVerified))
-            self.log("[JWS] \(SubscriptionTestFormatter.shorten(latest.jws))")
+            if !found { self.log("거래 이력이 없습니다.") }
         }
     }
 
@@ -250,7 +271,6 @@ final class SubscriptionTestViewModel {
         run("앱 영수증 (AppTransaction)") {
             let result = try await self.store.appTransaction()
             self.log(SubscriptionTestFormatter.describe(result.appTransaction))
-            self.log("[JWS] \(SubscriptionTestFormatter.shorten(result.jws))")
         }
     }
 
@@ -260,7 +280,7 @@ final class SubscriptionTestViewModel {
         run("구독 관리 시트 (해지)") {
             try await self.store.showManageSubscriptions(in: scene)
             self.log("시트를 닫았습니다. 해지했다면 '구독 상태 상세' 에서 '자동 갱신 예정: 아니오' 로 바뀝니다.")
-            self.log("※ 해지해도 남은 기간까지는 '구독 중' 으로 유지됩니다. 즉시 해지가 아닙니다.")
+            self.log("※ 해지해도 남은 기간까지는 구독이 유지됩니다. 만료되면 서버가 FREE 로 바꿔 줍니다.")
         }
     }
 
@@ -294,12 +314,13 @@ final class SubscriptionTestViewModel {
             }
             await self.store.finish(transaction)
             self.log("transaction \(transaction.id) 를 완료 처리했습니다.")
-            self.log("※ 서버 저장이 끝난 뒤에만 호출해야 합니다. 호출 전에는 앱 실행마다 같은 거래가 다시 들어옵니다.")
+            self.log("※ 서버가 200 을 준 뒤에만 호출해야 합니다. 그 전에는 앱 실행마다 같은 거래가 다시 들어옵니다.")
         }
     }
 
     // MARK: - 14. JWS 보조 기능
 
+    /// 서버는 JWS 를 받지 않지만, 값 대조용으로 남겨 둡니다.
     func copyJWS() -> Bool {
         guard let jws = lastJWS else {
             log("❌ 복사할 JWS 가 없습니다.")
@@ -316,7 +337,7 @@ final class SubscriptionTestViewModel {
             return
         }
         appendSectionBreak()
-        log("[JWS 디코드] 서명 검증 없이 내용만 펼쳐 봅니다.")
+        log("[JWS 디코드] 서명 검증 없이 내용만 펼쳐 봅니다. 서버가 조회하는 값과 대조용입니다.")
         log(SubscriptionTestFormatter.decodeJWSPayload(jws))
     }
 
@@ -358,49 +379,48 @@ final class SubscriptionTestViewModel {
                 self.log("❌ 실패: \(error.localizedDescription)")
                 self.log("(\(String(describing: error)))")
             }
-            let elapsed = Date().timeIntervalSince(startedAt)
-            self.log("⏱ \(String(format: "%.2f", elapsed))초")
+            self.log("⏱ \(String(format: "%.2f", Date().timeIntervalSince(startedAt)))초")
             self.isBusy = false
         }
     }
 
     @MainActor
     private func updateSummary() async {
-        var parts: [String] = []
-        parts.append("상품 \(store.products.count)개")
+        var parts: [String] = ["상품 \(store.products.count)개"]
 
         let entitlements = await store.currentEntitlements()
-        if let active = entitlements.first(where: { $0.transaction.productID == SubscriptionProduct.plus }) {
-            parts.append("구독 중")
+        if let active = entitlements.first(where: { SubscriptionProduct.all.contains($0.transaction.productID) }) {
+            parts.append("기기: 구독 중")
             parts.append("만료 \(SubscriptionTestFormatter.string(active.transaction.expirationDate))")
             parts.append(SubscriptionTestFormatter.describe(active.transaction.environment))
         } else {
-            parts.append("미구독")
+            parts.append("기기: 미구독")
+        }
+
+        if let membership = serverMembership {
+            parts.append("서버: \(membership.summary)")
         }
         summary = parts.joined(separator: " · ")
     }
 
     private func log(_ message: String) {
         let stamp = SubscriptionTestFormatter.dateFormatter.string(from: Date())
-        let line = "[\(stamp)] \(message)"
+        let line = message.isEmpty ? "" : "[\(stamp)] \(message)"
+        appendLine(line)
+    }
+
+    private func appendSectionBreak() {
+        guard !logText.isEmpty else { return }
+        appendLine(String(repeating: "─", count: 32))
+    }
+
+    private func appendLine(_ line: String) {
         if Thread.isMainThread {
             logText += (logText.isEmpty ? "" : "\n") + line
         } else {
             DispatchQueue.main.async { [weak self] in
                 guard let self = self else { return }
                 self.logText += (self.logText.isEmpty ? "" : "\n") + line
-            }
-        }
-    }
-
-    private func appendSectionBreak() {
-        guard !logText.isEmpty else { return }
-        if Thread.isMainThread {
-            logText += "\n" + String(repeating: "─", count: 32)
-        } else {
-            DispatchQueue.main.async { [weak self] in
-                guard let self = self else { return }
-                self.logText += "\n" + String(repeating: "─", count: 32)
             }
         }
     }
