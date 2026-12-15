@@ -114,7 +114,12 @@ final class SubscriptionTestViewModel {
                         서버 연동 테스트는 샌드박스 계정 또는 TestFlight 로 해 주세요.
                         """)
                 }
-                self.log("→ 다음 단계: '토큰 서버 전송' (transactionId \(transaction.id))")
+                self.log("→ 다음 단계: '구매 확인' (transactionId \(transaction.id))")
+                self.log("""
+                    ※ 이미 다른 요금제를 구독 중이었다면 스토어가 '변경' 으로 처리합니다.
+                    상위(월→연)로 바꾸면 즉시 적용되고 새 거래가 생기므로 그 거래로 verify 를 부르면 됩니다.
+                    하위(연→월)로 바꾸면 다음 갱신일에 적용되고, 이때는 verify 를 다시 부르지 않아도 됩니다.
+                    """)
             case .cancelled:
                 self.log("유저가 결제 시트를 닫았습니다.")
             case .pending:
@@ -140,8 +145,15 @@ final class SubscriptionTestViewModel {
 
             if response.isSuccess {
                 self.serverMembership = response.membership
-                self.log("✅ 구독 확인 성공 — \(response.membership?.summary ?? "등급 정보 없음")")
-                self.log("→ 서버가 200 을 줬으니 이제 '거래 완료 처리(finish)' 를 눌러 주세요.")
+                if let membership = response.membership, !membership.isPaid {
+                    // 200 인데 FREE 면 이미 만료된 구독입니다. 복원 흐름에서 자주 나옵니다.
+                    self.log("✅ 200 이지만 plan 이 FREE 입니다 — 이미 만료된 구독입니다.")
+                    self.log("실제 앱에서는 '복원할 구독이 없어요' 로 안내해야 합니다.")
+                } else {
+                    self.log("✅ 구독 확인 성공 — \(response.membership?.summary ?? "등급 정보 없음")")
+                    self.log("→ 서버가 200 을 줬으니 이제 '거래 완료 처리(finish)' 를 눌러 주세요.")
+                }
+                self.log("※ verify 는 여러 번 불러도 됩니다. 같은 구독이면 서버가 최신 상태로 갱신만 합니다.")
             } else {
                 self.log("❌ 서버가 \(response.statusCode) 로 응답했습니다.")
                 if let hint = response.failureHint { self.log(hint) }
@@ -179,8 +191,14 @@ final class SubscriptionTestViewModel {
             self.log("AppStore.sync() 호출 — 암호 입력을 요구할 수 있습니다.")
             try await self.store.sync()
             self.log("동기화 완료. 권한을 다시 확인합니다.")
-            await self.logCurrentEntitlements()
-            self.log("→ 복원된 거래가 있으면 '토큰 서버 전송' 으로 verify 를 다시 불러 주세요.")
+            let count = await self.logCurrentEntitlements()
+            if count == 0 {
+                // 스펙: 스토어에 구독이 없으면 verify 를 부르지 않고 안내만 합니다.
+                self.log("스토어에 구독이 없습니다. 이 경우 verify 를 부르지 않습니다.")
+                self.log("실제 앱에서는 '복원할 구독이 없어요' 로 안내합니다.")
+            } else {
+                self.log("→ '구매 확인' 을 눌러 verify 를 보내세요. 복원도 결제와 같은 API 를 씁니다.")
+            }
             await self.updateSummary()
         }
     }
@@ -194,11 +212,12 @@ final class SubscriptionTestViewModel {
         }
     }
 
-    private func logCurrentEntitlements() async {
+    @discardableResult
+    private func logCurrentEntitlements() async -> Int {
         let entitlements = await store.currentEntitlements()
         guard !entitlements.isEmpty else {
             log("유효한 구독 권한이 없습니다. (미구독 또는 만료)")
-            return
+            return 0
         }
         for entitlement in entitlements {
             log(SubscriptionTestFormatter.describe(entitlement.transaction, isVerified: entitlement.isVerified))
@@ -210,6 +229,7 @@ final class SubscriptionTestViewModel {
             lastTransaction = latest.transaction
         }
         log("✅ 권한 \(entitlements.count)건")
+        return entitlements.count
     }
 
     // MARK: - 7. 구독 상태 상세 (로컬)

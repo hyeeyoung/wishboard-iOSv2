@@ -236,10 +236,10 @@ final class SubscriptionTestView: UIView {
         addSection("① 애플 세팅 확인", caption: "여기서 상품이 0개면 결제 자체가 불가능합니다.")
         addButton("구독 상품 정보 불러오기", action: .loadProducts, style: .primary)
 
-        addSection("② 결제", caption: "구매 → 구매 확인(verify) → 서버 200 확인 → 완료 처리 순서입니다.")
+        addSection("② 결제", caption: "구매 → 구매 확인(verify) → 서버 200 확인 → 완료 처리 순서입니다. 구독 중에 다른 요금제를 사면 스토어가 변경으로 처리합니다.")
         addButton("월간 구독 구매 (1,900원)", action: .purchaseMonthly, style: .primary)
         addButton("연간 구독 구매 (19,000원)", action: .purchaseYearly, style: .primary)
-        addButton("구매 확인 — POST /user/membership/verify", action: .sendToken, style: .primary)
+        addButton("구매 확인 (결제·복원 공통) — POST verify", action: .sendToken, style: .primary)
         addButton("거래 완료 처리 (finish)", action: .finishTransaction)
 
         addSection("③ 상태 조회", caption: "서버 구독 상태는 GET /user 응답의 membership 필드입니다.")
@@ -250,7 +250,7 @@ final class SubscriptionTestView: UIView {
         addButton("전체 거래 내역", action: .allTransactions)
         addButton("앱 영수증 (AppTransaction)", action: .appTransaction)
 
-        addSection("④ 복원 · 해지 · 환불", caption: "해지는 애플 시트에서만 가능하고, 남은 기간까지는 구독이 유지됩니다.")
+        addSection("④ 복원 · 해지 · 환불", caption: "복원용 API 는 따로 없습니다. 복원한 거래를 결제 때와 같은 verify 로 보냅니다. 해지는 애플 시트에서만 가능하고 남은 기간까지는 유지됩니다.")
         addButton("구매 복원 (AppStore.sync)", action: .restore)
         addButton("구독 관리 열기 (해지)", action: .manageSubscriptions)
         addButton("환불 요청", action: .refund)
