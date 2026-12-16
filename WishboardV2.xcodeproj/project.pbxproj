@@ -276,7 +276,7 @@
 		CAFE5DBBC51BA023CAD17783 /* SubscriptionTestViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionTestViewModel.swift; sourceTree = "<group>"; };
 		CAFE50A9D2723606575B969A /* SubscriptionTestView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionTestView.swift; sourceTree = "<group>"; };
 		CAFE26B0059450F37F2A16E3 /* SubscriptionTestViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionTestViewController.swift; sourceTree = "<group>"; };
-		CAFEDBA413EC7FD28A2B47E7 /* WishboardSubscription.storekit */ = {isa = PBXFileReference; lastKnownFileType = text; path = WishboardSubscription.storekit; sourceTree = "<group>"; };
+		CAFEDBA413EC7FD28A2B47E7 /* WishboardSubscription.storekit */ = {isa = PBXFileReference; lastKnownFileType = file.storekit; path = WishboardSubscription.storekit; sourceTree = "<group>"; };
 		230C8CEB2E3F09CA0053F68D /* ImageCollectionCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageCollectionCell.swift; sourceTree = "<group>"; };
 		230C8D012E4F0A0B0053F68D /* ImageDetailViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageDetailViewController.swift; sourceTree = "<group>"; };
 		230DE2982D6B06AA00B7BCE7 /* UIImageViewExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIImageViewExtension.swift; sourceTree = "<group>"; };
