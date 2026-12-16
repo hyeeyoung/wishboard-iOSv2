@@ -22,4 +22,27 @@ extension UIViewController {
         return navigationController.topViewController === self
             && transitionCoordinator == nil
     }
+
+    /// 로그인·회원가입 성공 후 메인 화면으로 교체합니다.
+    ///
+    /// 예전에는 `popViewController` 로 자기 자신을 화면에서 떼어 낸 뒤 그 상태에서
+    /// `present` 를 불렀습니다. UIKit 이 "detached view controller 에서 present 하지 말라"
+    /// 고 경고했고, 안전 영역이 어긋나거나 루트 표시가 깨집니다. 앞으로는 예외가 됩니다.
+    /// 로그아웃이 온보딩으로 돌아갈 때와 똑같이 윈도우 루트를 바꿉니다.
+    func setRootToMain() {
+        guard let window = view.window ?? UIApplication.shared.connectedScenes
+            .compactMap({ $0 as? UIWindowScene })
+            .first(where: { $0.activationState == .foregroundActive })?
+            .windows.first(where: { $0.isKeyWindow }) else { return }
+
+        window.rootViewController = TabBarViewController()
+        window.makeKeyAndVisible()
+        UIView.transition(with: window,
+                          duration: 0.3,
+                          options: [.transitionCrossDissolve],
+                          animations: nil)
+
+        // 새 윈도우 루트에 다시 붙도록 스낵바를 갈아 끼웁니다.
+        SnackBar.shared = SnackBar()
+    }
 }
