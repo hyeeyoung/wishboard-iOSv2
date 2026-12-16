@@ -63,62 +63,46 @@ class PasswordInputViewModel {
     /// 이메일로 로그인하기
     /// 인증코드 검증
     public func loginWithoutPassword(verify: Bool, email: String) async throws {
-        do {
-            guard let fcmToken = UserDefaults.standard.string(forKey: "fcmToken") else {
-                print("기기에 파이어베이스 토큰 부재")
-                return
-            }
-            
-            let usecase = LoginWithoutPasswordUseCase(repository: AuthRepository())
-            let response = try await usecase.execute(verify: verify, email: email, fcmToken: fcmToken)
-            
-            let tokenData = response.token
-            let accessToken = tokenData?.accessToken
-            let refreshToken = tokenData?.refreshToken
-            let pushState = response.pushState
-            let tempNickname = response.temporaryNickname ?? ""
-            
-            // 기기에 토큰 정보 저장
-            UserManager.accessToken = accessToken
-            UserManager.refreshToken = refreshToken
-            UserManager.tempNickname = tempNickname
-            // 믹스패널 사용자 식별용. 아직 안 내려오면 유저 정보 조회에서 채웁니다.
-            UserManager.userId = response.userId
-            
-        } catch {
-            throw error
-        }
+        let usecase = LoginWithoutPasswordUseCase(repository: AuthRepository())
+        let response = try await usecase.execute(verify: verify,
+                                                 email: email,
+                                                 fcmToken: Self.fcmToken())
+        try saveSession(from: response)
     }
     
     /// 회원가입
     public func register(email: String) async throws {
-        do {
-            guard let fcmToken = UserDefaults.standard.string(forKey: "fcmToken") else {
-                print("기기에 파이어베이스 토큰 부재")
-                return
-            }
-            
-            let usecase = RegisterUseCase(repository: AuthRepository())
-            let response = try await usecase.execute(email: email, password: input, fcmToken: fcmToken)
-            
-            let tokenData = response.token
-            let accessToken = tokenData?.accessToken
-            let refreshToken = tokenData?.refreshToken
-            let pushState = response.pushState
-            let tempNickname = response.temporaryNickname ?? ""
-            
-            // 기기에 토큰 정보 저장
-            UserManager.accessToken = accessToken
-            UserManager.refreshToken = refreshToken
-            UserManager.tempNickname = tempNickname
-            // 믹스패널 사용자 식별용. 아직 안 내려오면 유저 정보 조회에서 채웁니다.
-            UserManager.userId = response.userId
-            
-            // 첫 로그인 유무 저장
-            UserManager.isFirstLogin = true
-            
-        } catch {
-            throw error
+        let usecase = RegisterUseCase(repository: AuthRepository())
+        let response = try await usecase.execute(email: email,
+                                                 password: input,
+                                                 fcmToken: Self.fcmToken())
+        try saveSession(from: response)
+        
+        // 첫 로그인 유무 저장
+        UserManager.isFirstLogin = true
+    }
+    
+    /// 로그인 응답의 토큰을 기기에 저장합니다.
+    ///
+    /// 토큰이 없으면 저장하지 않고 에러를 던집니다.
+    /// 예전에는 조용히 넘어가서, 토큰 없이 메인 화면까지 들어갔다가
+    /// 첫 API 호출에서 401 을 받고 '자동 로그인이 만료되었습니다' 로 튕겼습니다.
+    private func saveSession(from response: LoginResponse) throws {
+        guard let accessToken = response.token?.accessToken,
+              let refreshToken = response.token?.refreshToken else {
+            throw AuthSessionError.missingToken
         }
+        
+        UserManager.accessToken = accessToken
+        UserManager.refreshToken = refreshToken
+        UserManager.tempNickname = response.temporaryNickname ?? ""
+        // 믹스패널 사용자 식별용. 아직 안 내려오면 유저 정보 조회에서 채웁니다.
+        UserManager.userId = response.userId
+    }
+    
+    /// FCM 토큰은 아직 발급 전일 수 있습니다. 로그인을 막지 않도록 빈 문자열로 보냅니다.
+    /// (일반 로그인도 같은 방식입니다.)
+    private static func fcmToken() -> String {
+        UserDefaults.standard.string(forKey: "fcmToken") ?? ""
     }
 }

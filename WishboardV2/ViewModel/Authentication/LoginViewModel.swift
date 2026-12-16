@@ -60,44 +60,32 @@ final class LoginViewModel {
     
     // 로그인 처리
     func login() async throws {
-        do {
-            let email = self.email
-            let password = self.password
-            let fcmToken = UserDefaults.standard.string(forKey: "fcmToken") ?? ""
-            
-            let usecase = LoginUseCase()
-            let data = try await usecase.execute(email: email, password: password, fcmToken: fcmToken)
-            
-            guard let tokenData = data.token else {
-                print("no token data in login response")
-                return
-            }
-            
-            // save tokens
-            self.saveToken(tokenData)
-            // save Temp NickName
-            UserManager.tempNickname = data.temporaryNickname ?? ""
-            // 믹스패널 사용자 식별용. 아직 안 내려오면 유저 정보 조회에서 채웁니다.
-            UserManager.userId = data.userId
-            
-        } catch {
-            throw error
-        }
-    }
-    
-    /// 로그인 응답으로부터 accessToken/refreshToken 저장
-    private func saveToken(_ data: LoginRepsonseTokenData) {
-        guard let accessToken = data.accessToken else {
-            print("no accessToken in loginResponse")
-            return
-        }
-        guard let refreshToken = data.refreshToken else {
-            print("no refreshToken in loginResponse")
-            return
+        let fcmToken = UserDefaults.standard.string(forKey: "fcmToken") ?? ""
+        
+        let usecase = LoginUseCase()
+        let data = try await usecase.execute(email: self.email, password: self.password, fcmToken: fcmToken)
+        
+        // 토큰이 없으면 저장하지 않고 에러를 던집니다.
+        // 예전에는 조용히 넘어가서, 토큰 없이 메인 화면까지 들어갔다가
+        // 첫 API 호출에서 401 을 받고 '자동 로그인이 만료되었습니다' 로 튕겼습니다.
+        guard let accessToken = data.token?.accessToken,
+              let refreshToken = data.token?.refreshToken else {
+            throw AuthSessionError.missingToken
         }
         
         UserManager.accessToken = accessToken
         UserManager.refreshToken = refreshToken
-        print("login success! tokens saved!")
+        UserManager.tempNickname = data.temporaryNickname ?? ""
+        // 믹스패널 사용자 식별용. 아직 안 내려오면 유저 정보 조회에서 채웁니다.
+        UserManager.userId = data.userId
+    }
+}
+
+/// 로그인·회원가입 응답을 세션으로 저장하지 못한 경우.
+enum AuthSessionError: LocalizedError {
+    case missingToken
+    
+    var errorDescription: String? {
+        "로그인에 실패했습니다. 잠시 후 다시 시도해 주세요."
     }
 }

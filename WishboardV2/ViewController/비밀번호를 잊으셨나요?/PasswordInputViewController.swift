@@ -120,16 +120,16 @@ final class PasswordInputViewController: UIViewController {
                 self.present(tabBarController, animated: true, completion: nil)
                 
             } catch {
-                if let moyaError = error as? MoyaError, let response = moyaError.response {
-                    if response.statusCode == 404 {
-                        // 가입되지 않은 이메일(계정 탈퇴 포함) → 빨간 에러 문구 표시
-                        self.passwordInputView.errorLabel.text = ErrorMessage.nonExistAccount
-                        self.passwordInputView.errorLabel.isHidden = false
-                    } else {
-                        SnackBar.shared.show(type: .errorMessage)
-                    }
+                if let moyaError = error as? MoyaError, let response = moyaError.response,
+                   response.statusCode == 404 {
+                    // 가입되지 않은 이메일(계정 탈퇴 포함) → 빨간 에러 문구 표시
+                    self.passwordInputView.errorLabel.text = ErrorMessage.nonExistAccount
+                    self.passwordInputView.errorLabel.isHidden = false
+                } else {
+                    // 토큰 누락 등 Moya 가 아닌 실패도 반드시 알립니다. 조용히 넘어가면
+                    // 로그인된 줄 알고 메인까지 들어갔다가 튕깁니다.
+                    SnackBar.shared.show(type: .errorMessage)
                 }
-                throw error
             }
         }
     }
@@ -152,17 +152,13 @@ final class PasswordInputViewController: UIViewController {
                 self.present(tabBarController, animated: true, completion: nil)
                 
             } catch {
-                if let moyaError = error as? MoyaError, let response = moyaError.response {
-                    if response.statusCode == 409 {
-                        self.passwordInputView.errorLabel.text = ErrorMessage.existAccount
-                        self.passwordInputView.errorLabel.isHidden = false
-                        return
-                    } else {
-                        SnackBar.shared.show(type: .errorMessage)
-                    }
+                if let moyaError = error as? MoyaError, let response = moyaError.response,
+                   response.statusCode == 409 {
+                    self.passwordInputView.errorLabel.text = ErrorMessage.existAccount
+                    self.passwordInputView.errorLabel.isHidden = false
+                } else {
+                    SnackBar.shared.show(type: .errorMessage)
                 }
-
-                throw error
             }
         }
     }
