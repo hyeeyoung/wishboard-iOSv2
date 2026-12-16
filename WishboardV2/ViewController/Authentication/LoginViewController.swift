@@ -96,7 +96,7 @@ final class LoginViewController: UIViewController, ToolBarDelegate {
                 if let userId = UserManager.userId {
                     MixpanelTracker.shared.identify(userId: userId)
                 }
-                self.moveToMain()
+                self.setRootToMain()
             } catch {
                 // 어떤 실패든 버튼은 반드시 원래대로 돌려놓습니다.
                 // 예전에는 MoyaError 가 아니면 로딩이 멈추지 않아 화면이 굳었습니다.
@@ -125,16 +125,6 @@ final class LoginViewController: UIViewController, ToolBarDelegate {
         }
     }
     
-    /// 로그인 성공 후 메인 화면으로 전환
-    private func moveToMain() {
-        self.navigationController?.popViewController(animated: true)
-        
-        let tabBarController = TabBarViewController()
-        tabBarController.modalPresentationStyle = .fullScreen
-        self.present(tabBarController, animated: true, completion: nil)
-        
-        SnackBar.shared = SnackBar()
-    }
     
     @objc private func moveToEmailLogin() {
         let nextVC = EmailInputViewController(type: .emailLogin)

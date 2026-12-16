@@ -114,10 +114,7 @@ final class PasswordInputViewController: UIViewController {
                 print("이메일과 인증번호로 로그인 성공")
                 
                 // 화면 이동
-                self.navigationController?.popToRootViewController(animated: false)
-                let tabBarController = TabBarViewController()
-                tabBarController.modalPresentationStyle = .fullScreen
-                self.present(tabBarController, animated: true, completion: nil)
+                self.setRootToMain()
                 
             } catch {
                 if let moyaError = error as? MoyaError, let response = moyaError.response,
@@ -146,10 +143,7 @@ final class PasswordInputViewController: UIViewController {
                 }
                 
                 // 화면 이동
-                self.navigationController?.popToRootViewController(animated: false)
-                let tabBarController = TabBarViewController()
-                tabBarController.modalPresentationStyle = .fullScreen
-                self.present(tabBarController, animated: true, completion: nil)
+                self.setRootToMain()
                 
             } catch {
                 if let moyaError = error as? MoyaError, let response = moyaError.response,
