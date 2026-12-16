@@ -66,7 +66,7 @@ class PasswordInputViewModel {
         let usecase = LoginWithoutPasswordUseCase(repository: AuthRepository())
         let response = try await usecase.execute(verify: verify,
                                                  email: email,
-                                                 fcmToken: Self.fcmToken())
+                                                 fcmToken: await PushTokenProvider.current())
         try saveSession(from: response)
     }
     
@@ -75,7 +75,7 @@ class PasswordInputViewModel {
         let usecase = RegisterUseCase(repository: AuthRepository())
         let response = try await usecase.execute(email: email,
                                                  password: input,
-                                                 fcmToken: Self.fcmToken())
+                                                 fcmToken: await PushTokenProvider.current())
         try saveSession(from: response)
         
         // 첫 로그인 유무 저장
@@ -98,11 +98,5 @@ class PasswordInputViewModel {
         UserManager.tempNickname = response.temporaryNickname ?? ""
         // 믹스패널 사용자 식별용. 아직 안 내려오면 유저 정보 조회에서 채웁니다.
         UserManager.userId = response.userId
-    }
-    
-    /// FCM 토큰은 아직 발급 전일 수 있습니다. 로그인을 막지 않도록 빈 문자열로 보냅니다.
-    /// (일반 로그인도 같은 방식입니다.)
-    private static func fcmToken() -> String {
-        UserDefaults.standard.string(forKey: "fcmToken") ?? ""
     }
 }

@@ -7,6 +7,7 @@
 
 import Foundation
 import Combine
+import FirebaseMessaging
 import WBNetwork
 import Core
 
@@ -60,10 +61,10 @@ final class LoginViewModel {
     
     // 로그인 처리
     func login() async throws {
-        let fcmToken = UserDefaults.standard.string(forKey: "fcmToken") ?? ""
-        
         let usecase = LoginUseCase()
-        let data = try await usecase.execute(email: self.email, password: self.password, fcmToken: fcmToken)
+        let data = try await usecase.execute(email: self.email,
+                                             password: self.password,
+                                             fcmToken: await PushTokenProvider.current())
         
         // 토큰이 없으면 저장하지 않고 에러를 던집니다.
         // 예전에는 조용히 넘어가서, 토큰 없이 메인 화면까지 들어갔다가
@@ -87,5 +88,44 @@ enum AuthSessionError: LocalizedError {
     
     var errorDescription: String? {
         "로그인에 실패했습니다. 잠시 후 다시 시도해 주세요."
+    }
+}
+
+/// 로그인·회원가입이 서버로 보내는 FCM 토큰을 가져옵니다.
+///
+/// 서버는 이 토큰을 로그인·회원가입 때 한 번만 받아 두고 푸시 발송에 씁니다.
+/// 따로 갱신하는 API 가 없어서, 여기서 빈 값을 보내면 그 계정은 푸시를 못 받습니다.
+/// 그래서 저장된 값이 없으면 Firebase 에 직접 물어본 뒤 캐시에 채워 둡니다.
+enum PushTokenProvider {
+    static let storageKey = "fcmToken"
+    
+    /// Firebase 응답을 기다리는 최대 시간. 로그인이 멈춰 보이지 않도록 끊어 둡니다.
+    private static let timeout: UInt64 = 3_000_000_000
+    
+    static func current() async -> String {
+        if let cached = UserDefaults.standard.string(forKey: storageKey), !cached.isEmpty {
+            return cached
+        }
+        
+        // 앱을 막 설치했거나 알림 등록이 늦으면 아직 저장 전일 수 있습니다.
+        guard let token = await fetch(), !token.isEmpty else {
+            // 못 받아도 로그인은 진행합니다. 다음 토큰 발급 때 기기에 채워집니다.
+            return ""
+        }
+        UserDefaults.standard.set(token, forKey: storageKey)
+        return token
+    }
+    
+    private static func fetch() async -> String? {
+        await withTaskGroup(of: String?.self) { group in
+            group.addTask { try? await Messaging.messaging().token() }
+            group.addTask {
+                try? await Task.sleep(nanoseconds: timeout)
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
     }
 }

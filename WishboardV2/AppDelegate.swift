@@ -117,7 +117,7 @@ extension AppDelegate {
         #endif
         
         if let fcmToken = fcmToken {
-            UserDefaults.standard.set(fcmToken, forKey: "fcmToken")
+            UserDefaults.standard.set(fcmToken, forKey: PushTokenProvider.storageKey)
         }
     }
 }
