@@ -39,10 +39,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
         application.registerForRemoteNotifications()
         
         // Device-Info 설정
-        guard let deviceInfo = UserManager.deviceInfo else {
-            let uuid = UUID().uuidString
-            UserManager.deviceInfo = uuid
-            return true
+        //
+        // 예전에는 여기서 값을 채운 뒤 바로 return 해 버려서, 앱을 설치하고 처음 켠
+        // 세션에서는 아래 네트워크 모니터링이 시작되지 않았습니다.
+        if UserManager.deviceInfo == nil {
+            UserManager.deviceInfo = UUID().uuidString
         }
         
         // 네트워크 모니터링 시작

@@ -99,14 +99,22 @@ enum AuthSessionError: LocalizedError {
 enum PushTokenProvider {
     static let storageKey = "fcmToken"
     
+    #if !targetEnvironment(simulator)
     /// Firebase 응답을 기다리는 최대 시간. 로그인이 멈춰 보이지 않도록 끊어 둡니다.
     private static let timeout: UInt64 = 3_000_000_000
+    #endif
     
     static func current() async -> String {
         if let cached = UserDefaults.standard.string(forKey: storageKey), !cached.isEmpty {
             return cached
         }
         
+        // 시뮬레이터는 APNs 토큰을 받지 못해 FCM 토큰도 발급되지 않습니다.
+        // 매번 응답을 기다려 봐야 로그인만 느려지므로 바로 비웁니다.
+        // (위 캐시 조회는 그대로 타므로, 혹시 발급된 적이 있으면 그 값을 씁니다.)
+        #if targetEnvironment(simulator)
+        return ""
+        #else
         // 앱을 막 설치했거나 알림 등록이 늦으면 아직 저장 전일 수 있습니다.
         guard let token = await fetch(), !token.isEmpty else {
             // 못 받아도 로그인은 진행합니다. 다음 토큰 발급 때 기기에 채워집니다.
@@ -114,8 +122,10 @@ enum PushTokenProvider {
         }
         UserDefaults.standard.set(token, forKey: storageKey)
         return token
+        #endif
     }
     
+    #if !targetEnvironment(simulator)
     private static func fetch() async -> String? {
         await withTaskGroup(of: String?.self) { group in
             group.addTask { try? await Messaging.messaging().token() }
@@ -128,4 +138,5 @@ enum PushTokenProvider {
             return first
         }
     }
+    #endif
 }
