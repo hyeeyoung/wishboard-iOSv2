@@ -68,14 +68,15 @@ final class SubscriptionTestViewModel {
             let products = try await self.store.loadProducts()
             guard !products.isEmpty else {
                 self.log("❌ 상품이 0개입니다.")
+                await self.logDiagnostics()
                 self.log("""
                     확인할 것:
-                    1) App Store Connect 상품 ID 가 아래와 정확히 같은지
-                       \(SubscriptionProduct.monthly)
-                       \(SubscriptionProduct.yearly)
-                    2) 유료 앱 계약이 '활성' 상태인지 (세금·은행 정보 포함)
-                    3) 앱 번들 ID 가 상품이 속한 앱과 같은지
-                    4) Xcode 실행이라면 Scheme → Run → Options → StoreKit Configuration 설정
+                    1) App Store Connect 상품 ID 가 위 목록과 정확히 같은지
+                    2) 각 상품이 '제출 준비 완료' 인지 ('메타데이터 누락' 이면 안 내려옵니다)
+                    3) 상품과 구독 그룹에 현지화·가격을 모두 입력했는지
+                    4) 유료 앱 계약이 '활성' 상태인지 (세금·은행 정보 포함)
+                    5) 방금 만든 상품이면 전파에 수십 분이 걸릴 수 있습니다
+                    6) Xcode 실행이라면 Scheme → Run → Options → StoreKit Configuration 설정
                     """)
                 await self.updateSummary()
                 return
@@ -90,6 +91,25 @@ final class SubscriptionTestViewModel {
             self.log("✅ 상품 \(products.count)개 확인")
             await self.updateSummary()
         }
+    }
+
+    /// 상품이 0개일 때 원인을 좁히는 정보를 찍습니다.
+    private func logDiagnostics() async {
+        let info = await store.diagnostics()
+        log("""
+            --- 진단 ---
+            번들 ID        : \(info.bundleId)
+            결제 가능       : \(info.canMakePayments ? "예" : "아니오")
+            스토어프론트    : \(info.storefront)
+            """)
+        for entry in info.perProduct {
+            if let error = entry.error {
+                log("\(entry.id) : 조회 실패 — \(error)")
+            } else {
+                log("\(entry.id) : \(entry.found ? "있음" : "없음")")
+            }
+        }
+        log("번들 ID 가 App Store Connect 의 앱과 다르면 상품은 내려오지 않습니다.")
     }
 
     // MARK: - 2. 구매
