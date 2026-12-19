@@ -99,8 +99,10 @@ final class SubscriptionTestViewModel {
         log("""
             --- 진단 ---
             번들 ID        : \(info.bundleId)
+            앱 버전         : \(info.appVersion)
             결제 가능       : \(info.canMakePayments ? "예" : "아니오")
             스토어프론트    : \(info.storefront)
+            앱 영수증       : \(info.appReceipt)
             """)
         for entry in info.perProduct {
             if let error = entry.error {
@@ -109,7 +111,12 @@ final class SubscriptionTestViewModel {
                 log("\(entry.id) : \(entry.found ? "있음" : "없음")")
             }
         }
-        log("번들 ID 가 App Store Connect 의 앱과 다르면 상품은 내려오지 않습니다.")
+        log("""
+            읽는 법:
+            · 번들 ID 가 App Store Connect 의 앱과 다르면 상품은 내려오지 않습니다.
+            · 앱 영수증의 번들 ID 가 위와 다르면 설치 경로가 다른 앱입니다.
+            · 스토어프론트가 비어 있으면 기기가 스토어에 로그인되지 않은 상태입니다.
+            """)
     }
 
     // MARK: - 2. 구매
