@@ -60,6 +60,38 @@ final class SubscriptionTestStore {
         products.first { $0.id == id }
     }
 
+    /// 상품이 0개로 나올 때 원인을 좁히기 위한 정보.
+    ///
+    /// 번들 ID 가 App Store Connect 의 앱과 다르면 상품은 절대 내려오지 않습니다.
+    /// 스토어프론트가 비어 있으면 스토어 계정에 로그인되지 않은 상태입니다.
+    struct Diagnostics {
+        let bundleId: String
+        let canMakePayments: Bool
+        let storefront: String
+        /// 상품 ID 하나씩 따로 조회한 결과. 어떤 ID 가 없는지 알 수 있습니다.
+        let perProduct: [(id: String, found: Bool, error: String?)]
+    }
+
+    func diagnostics() async -> Diagnostics {
+        var perProduct: [(id: String, found: Bool, error: String?)] = []
+        for id in SubscriptionProduct.all {
+            do {
+                let found = try await Product.products(for: [id])
+                perProduct.append((id, !found.isEmpty, nil))
+            } catch {
+                perProduct.append((id, false, error.localizedDescription))
+            }
+        }
+
+        let storefront = await Storefront.current
+        return Diagnostics(
+            bundleId: Bundle.main.bundleIdentifier ?? "(없음)",
+            canMakePayments: AppStore.canMakePayments,
+            storefront: storefront.map { "\($0.countryCode) (\($0.id))" } ?? "(없음 — 스토어 미로그인)",
+            perProduct: perProduct
+        )
+    }
+
     // MARK: - 구매
 
     enum PurchaseOutcome {

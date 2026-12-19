@@ -11,6 +11,7 @@ import MessageUI
 import Combine
 import Core
 import Moya
+import Mantis
 import ApplicationLibrary
 
 final class ModifyProfileViewController: UIViewController {
@@ -107,17 +108,55 @@ final class ModifyProfileViewController: UIViewController {
 // MARK: - ImagePicker Delegate
 extension ModifyProfileViewController: UIImagePickerControllerDelegate, UINavigationControllerDelegate {
     func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey : Any]) {
-        picker.dismiss(animated: true, completion: nil)
+        guard let selectedImage = info[.originalImage] as? UIImage else {
+            picker.dismiss(animated: true, completion: nil)
+            return
+        }
         
-        if let selectedImage = info[.originalImage] as? UIImage {
-            modifyProfileView.profileImgView.image = selectedImage
-            viewModel.profileImageChanged = true
-            modifyProfileView.updateLoginButtonState()
+        // 아이템 등록과 똑같이 편집 화면을 한 번 거칩니다.
+        picker.dismiss(animated: true) { [weak self] in
+            self?.presentCropViewController(with: selectedImage)
         }
     }
     
     func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
         picker.dismiss(animated: true, completion: nil)
+    }
+}
+
+// MARK: - 사진 편집 기능
+extension ModifyProfileViewController: CropViewControllerDelegate {
+    private func presentCropViewController(with image: UIImage) {
+        // 프로필은 원형으로 보이므로 정사각형으로만 자르게 합니다.
+        // 비율을 하나로 고정하면 비율 선택 버튼도 숨겨집니다.
+        var config = Mantis.Config()
+        config.presetFixedRatioType = .alwaysUsingOnePresetFixedRatio(ratio: 1.0)
+        
+        let cropVC = Mantis.cropViewController(image: image, config: config)
+        cropVC.delegate = self
+        present(cropVC, animated: true)
+    }
+    
+    func cropViewControllerDidCrop(
+        _ cropViewController: CropViewController,
+        cropped: UIImage,
+        transformation: Transformation,
+        cropInfo: CropInfo
+    ) {
+        dismiss(animated: true)
+        applyProfileImage(cropped)
+    }
+    
+    func cropViewControllerDidCancel(_ cropViewController: CropViewController, original: UIImage) {
+        dismiss(animated: true)
+        // 아이템 등록과 같은 동작입니다. 편집을 취소해도 고른 사진은 그대로 씁니다.
+        applyProfileImage(original)
+    }
+    
+    private func applyProfileImage(_ image: UIImage) {
+        modifyProfileView.profileImgView.image = image
+        viewModel.profileImageChanged = true
+        modifyProfileView.updateLoginButtonState()
     }
 }
 

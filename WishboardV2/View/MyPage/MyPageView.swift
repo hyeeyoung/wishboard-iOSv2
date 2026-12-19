@@ -24,6 +24,8 @@ final class MypageView: UIView {
     private var settings: [Setting] = []
     private var user: User?
     public var moveModifyProfile: (() -> Void)?
+    /// 프로필 이미지를 탭했을 때. 등록된 이미지가 있을 때만 불립니다.
+    public var showProfileImageDetail: ((String) -> Void)?
     public var refreshAction: (() -> Void)?
     
     override init(frame: CGRect) {
@@ -130,6 +132,9 @@ extension MypageView: UITableViewDataSource, UITableViewDelegate {
         
         headerView.moveModifyProfile = { [weak self] in
             self?.moveModifyProfile?()
+        }
+        headerView.showProfileImageDetail = { [weak self] url in
+            self?.showProfileImageDetail?(url)
         }
         
         return headerView

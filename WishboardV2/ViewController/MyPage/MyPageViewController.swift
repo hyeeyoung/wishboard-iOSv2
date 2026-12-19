@@ -60,6 +60,9 @@ class MypageViewController: UIViewController {
         mypageView.moveModifyProfile = { [weak self] in
             self?.didTapEditProfile()
         }
+        mypageView.showProfileImageDetail = { [weak self] url in
+            self?.presentProfileImageDetail(url)
+        }
         mypageView.refreshAction = { [weak self] in
             self?.viewModel.fetchUserData()
             self?.mypageView.refreshControl.endRefreshing()
@@ -79,6 +82,12 @@ class MypageViewController: UIViewController {
                 self?.mypageView.updateSettings(with: settings)
             }
             .store(in: &cancellables)
+    }
+    
+    /// 프로필 이미지를 크게 봅니다. 아이템 상세에서 쓰는 화면을 그대로 씁니다.
+    private func presentProfileImageDetail(_ url: String) {
+        let vc = ImageDetailViewController(imageUrls: [url], initialIndex: 0)
+        self.present(vc, animated: true)
     }
     
     func didTapEditProfile() {
