@@ -12,38 +12,15 @@ import Core
 
 enum SubscriptionTestServer {
 
-    // MARK: - 설정값 (화면에서 수정 / 기기에 저장)
-
-    private enum Key {
-        static let verifyPath = "subscriptionTest.verifyPath"
-        static let statusPath = "subscriptionTest.statusPath"
-        static let apiVersion = "subscriptionTest.apiVersion"
-    }
+    // MARK: - 엔드포인트
 
     /// 구매 확인. 전체 경로는 /v2/user/membership/verify 이고 /v2 는 baseURL 에 들어 있습니다.
-    static var verifyPath: String {
-        get { UserDefaults.standard.string(forKey: Key.verifyPath) ?? "/user/membership/verify" }
-        set { UserDefaults.standard.set(newValue, forKey: Key.verifyPath) }
-    }
+    static let verifyPath = "/user/membership/verify"
 
     /// 구독 상태는 별도 API 가 아니라 기존 유저 조회 응답의 membership 필드로 내려옵니다.
-    static var statusPath: String {
-        get { UserDefaults.standard.string(forKey: Key.statusPath) ?? "/user" }
-        set { UserDefaults.standard.set(newValue, forKey: Key.statusPath) }
-    }
+    static let statusPath = "/user"
 
-    /// 2 또는 3. 서버가 어느 버전에 API 를 열었는지에 맞춥니다.
-    static var apiVersion: Int {
-        get {
-            let stored = UserDefaults.standard.integer(forKey: Key.apiVersion)
-            return stored == 0 ? 2 : stored
-        }
-        set { UserDefaults.standard.set(newValue, forKey: Key.apiVersion) }
-    }
-
-    static var baseURL: String {
-        apiVersion == 3 ? NetworkMacro.BaseURLV3 : NetworkMacro.BaseURL
-    }
+    static var baseURL: String { NetworkMacro.BaseURL }
 
     // MARK: - 모델
 

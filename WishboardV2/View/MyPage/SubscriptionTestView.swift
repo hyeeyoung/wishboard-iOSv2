@@ -29,7 +29,6 @@ enum SubscriptionTestAction {
     case refund
     case copyJWS
     case decodeJWS
-    case saveServerSettings
     case copyLog
     case clearLog
 }
@@ -70,34 +69,6 @@ final class SubscriptionTestView: UIView {
         $0.spacing = 8
     }
 
-    // 서버 설정 입력
-    let apiVersionControl = UISegmentedControl(items: ["v2", "v3"])
-
-    let verifyPathField = UITextField().then {
-        $0.placeholder = "/user/membership/verify"
-        $0.backgroundColor = .gray_50
-        $0.font = UIFont.monospacedSystemFont(ofSize: 13, weight: .regular)
-        $0.textColor = .gray_700
-        $0.layer.cornerRadius = 6
-        $0.setLeftPaddingPoints(10)
-        $0.autocapitalizationType = .none
-        $0.autocorrectionType = .no
-        $0.spellCheckingType = .no
-        $0.clearButtonMode = .whileEditing
-    }
-
-    let statusPathField = UITextField().then {
-        $0.placeholder = "/user/membership"
-        $0.backgroundColor = .gray_50
-        $0.font = UIFont.monospacedSystemFont(ofSize: 13, weight: .regular)
-        $0.textColor = .gray_700
-        $0.layer.cornerRadius = 6
-        $0.setLeftPaddingPoints(10)
-        $0.autocapitalizationType = .none
-        $0.autocorrectionType = .no
-        $0.spellCheckingType = .no
-        $0.clearButtonMode = .whileEditing
-    }
 
     // 로그
     private let logHeader = UIView().then {
@@ -121,6 +92,15 @@ final class SubscriptionTestView: UIView {
         $0.setTitleColor(.gray_600, for: .normal)
         $0.titleLabel?.font = TypoStyle.SuitH5.font
     }
+
+    /// 로그 영역을 접었다 펴는 버튼. 버튼 목록을 길게 보고 싶을 때 씁니다.
+    private let logToggleButton = UIButton().then {
+        $0.setTitle("접기", for: .normal)
+        $0.setTitleColor(.gray_600, for: .normal)
+        $0.titleLabel?.font = TypoStyle.SuitH5.font
+    }
+
+    private var isLogExpanded = true
 
     private let logTextView = UITextView().then {
         $0.isEditable = false
@@ -160,6 +140,7 @@ final class SubscriptionTestView: UIView {
         addSubview(scrollView)
 
         logHeader.addSubview(logTitleLabel)
+        logHeader.addSubview(logToggleButton)
         logHeader.addSubview(logClearButton)
         logHeader.addSubview(logCopyButton)
         addSubview(logHeader)
@@ -216,19 +197,42 @@ final class SubscriptionTestView: UIView {
             make.centerY.equalToSuperview()
         }
 
-        logTextView.snp.makeConstraints { make in
-            make.horizontalEdges.bottom.equalToSuperview()
-            make.height.equalTo(self).multipliedBy(0.36)
+        logToggleButton.snp.makeConstraints { make in
+            make.trailing.equalTo(logClearButton.snp.leading).offset(-16)
+            make.centerY.equalToSuperview()
         }
+
+        applyLogExpanded()
+    }
+
+    /// 펼치면 화면의 36%, 접으면 0 으로 둡니다. 접으면 버튼 목록이 그만큼 길어집니다.
+    private func applyLogExpanded() {
+        logTextView.snp.remakeConstraints { make in
+            make.horizontalEdges.bottom.equalToSuperview()
+            if isLogExpanded {
+                make.height.equalTo(self).multipliedBy(0.36)
+            } else {
+                make.height.equalTo(0)
+            }
+        }
+        logTextView.isHidden = !isLogExpanded
+        logToggleButton.setTitle(isLogExpanded ? "접기" : "펼치기", for: .normal)
     }
 
     private func setupActions() {
         logCopyButton.addTarget(self, action: #selector(didTapLogCopy), for: .touchUpInside)
         logClearButton.addTarget(self, action: #selector(didTapLogClear), for: .touchUpInside)
+        logToggleButton.addTarget(self, action: #selector(didTapLogToggle), for: .touchUpInside)
     }
 
     @objc private func didTapLogCopy() { onAction?(.copyLog) }
     @objc private func didTapLogClear() { onAction?(.clearLog) }
+
+    @objc private func didTapLogToggle() {
+        isLogExpanded.toggle()
+        applyLogExpanded()
+        UIView.animate(withDuration: 0.2) { self.layoutIfNeeded() }
+    }
 
     // MARK: - 버튼 구성
 
@@ -236,11 +240,11 @@ final class SubscriptionTestView: UIView {
         addSection("① 애플 세팅 확인", caption: "여기서 상품이 0개면 결제 자체가 불가능합니다.")
         addButton("구독 상품 정보 불러오기", action: .loadProducts, style: .primary)
 
-        addSection("② 결제", caption: "구매 → 구매 확인(verify) → 서버 200 확인 → 완료 처리 순서입니다. 구독 중에 다른 요금제를 사면 스토어가 변경으로 처리합니다.")
+        addSection("② 결제", caption: "구매 → 구매 확인(verify) 순서입니다. 서버가 200 을 주면 완료 처리까지 자동으로 합니다. 구독 중에 다른 요금제를 사면 스토어가 변경으로 처리합니다.")
         addButton("월간 구독 구매 (1,900원)", action: .purchaseMonthly, style: .primary)
         addButton("연간 구독 구매 (19,000원)", action: .purchaseYearly, style: .primary)
         addButton("구매 확인 (결제·복원 공통) — POST verify", action: .sendToken, style: .primary)
-        addButton("거래 완료 처리 (finish)", action: .finishTransaction)
+        addButton("거래 완료 처리 (finish) — 수동", action: .finishTransaction)
 
         addSection("③ 상태 조회", caption: "서버 구독 상태는 GET /user 응답의 membership 필드입니다.")
         addButton("서버 구독 상태 조회 — GET /user", action: .serverStatus, style: .primary)
@@ -258,9 +262,6 @@ final class SubscriptionTestView: UIView {
         addSection("⑤ JWS", caption: "서버는 transactionId 만 받습니다. 아래는 값 대조용 디버그 기능입니다.")
         addButton("JWS 클립보드 복사", action: .copyJWS)
         addButton("JWS 내용 펼쳐 보기", action: .decodeJWS)
-
-        addSection("⑥ 서버 설정", caption: "경로를 고치면 기기에 저장됩니다. 앞의 /v2 는 빼고 적어 주세요 (붙여 적어도 걸러냅니다).")
-        addServerSettings()
     }
 
     private enum ButtonStyle {
@@ -323,28 +324,6 @@ final class SubscriptionTestView: UIView {
         contentStack.addArrangedSubview(button)
     }
 
-    private func addServerSettings() {
-        apiVersionControl.selectedSegmentIndex = 0
-        contentStack.addArrangedSubview(apiVersionControl)
-
-        contentStack.addArrangedSubview(fieldLabel("검증 (POST)"))
-        verifyPathField.snp.makeConstraints { $0.height.equalTo(40) }
-        contentStack.addArrangedSubview(verifyPathField)
-
-        contentStack.addArrangedSubview(fieldLabel("상태 조회 (GET)"))
-        statusPathField.snp.makeConstraints { $0.height.equalTo(40) }
-        contentStack.addArrangedSubview(statusPathField)
-
-        addButton("서버 설정 저장", action: .saveServerSettings)
-    }
-
-    private func fieldLabel(_ text: String) -> UILabel {
-        UILabel().then {
-            $0.text = text
-            $0.font = TypoStyle.SuitD3.font
-            $0.textColor = .gray_300
-        }
-    }
 
     // MARK: - 외부 갱신
 
@@ -365,11 +344,6 @@ final class SubscriptionTestView: UIView {
         scrollLogToBottom()
     }
 
-    func configureServerSettings(apiVersion: Int, verifyPath: String, statusPath: String) {
-        apiVersionControl.selectedSegmentIndex = apiVersion == 3 ? 1 : 0
-        verifyPathField.text = verifyPath
-        statusPathField.text = statusPath
-    }
 
     private func scrollLogToBottom() {
         guard logTextView.text.count > 0 else { return }

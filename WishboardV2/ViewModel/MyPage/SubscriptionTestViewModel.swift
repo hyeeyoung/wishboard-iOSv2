@@ -56,7 +56,10 @@ final class SubscriptionTestViewModel {
                 self.appendSectionBreak()
                 self.log("🔔 Transaction.updates 수신 (자동 갱신 또는 환불)")
                 self.log(SubscriptionTestFormatter.describe(transaction, isVerified: isVerified))
-                self.log("서버 웹훅으로도 같은 사건이 전달됩니다. '서버 구독 상태 조회' 로 대조해 보세요.")
+                self.log("""
+                    서버 웹훅으로도 같은 사건이 전달됩니다. '서버 구독 상태 조회' 로 대조해 보세요.
+                    이 거래도 완료 처리가 필요합니다. 쌓이면 다음 구매가 새 결제 대신 이 거래를 돌려줍니다.
+                    """)
             }
         }
     }
@@ -99,8 +102,10 @@ final class SubscriptionTestViewModel {
         log("""
             --- 진단 ---
             번들 ID        : \(info.bundleId)
+            앱 버전         : \(info.appVersion)
             결제 가능       : \(info.canMakePayments ? "예" : "아니오")
             스토어프론트    : \(info.storefront)
+            앱 영수증       : \(info.appReceipt)
             """)
         for entry in info.perProduct {
             if let error = entry.error {
@@ -109,7 +114,12 @@ final class SubscriptionTestViewModel {
                 log("\(entry.id) : \(entry.found ? "있음" : "없음")")
             }
         }
-        log("번들 ID 가 App Store Connect 의 앱과 다르면 상품은 내려오지 않습니다.")
+        log("""
+            읽는 법:
+            · 번들 ID 가 App Store Connect 의 앱과 다르면 상품은 내려오지 않습니다.
+            · 앱 영수증의 번들 ID 가 위와 다르면 설치 경로가 다른 앱입니다.
+            · 스토어프론트가 비어 있으면 기기가 스토어에 로그인되지 않은 상태입니다.
+            """)
     }
 
     // MARK: - 2. 구매
@@ -171,13 +181,17 @@ final class SubscriptionTestViewModel {
                     self.log("실제 앱에서는 '복원할 구독이 없어요' 로 안내해야 합니다.")
                 } else {
                     self.log("✅ 구독 확인 성공 — \(response.membership?.summary ?? "등급 정보 없음")")
-                    self.log("→ 서버가 200 을 줬으니 이제 '거래 완료 처리(finish)' 를 눌러 주세요.")
                 }
+                // 서버가 받아 줬으니 바로 완료 처리합니다. 실제 구현도 이 순서입니다.
+                // 완료하지 않으면 다음 구매 때 이 거래가 그대로 돌아와 새 결제가 막힙니다.
+                await self.store.finish(transaction)
+                self.log("🧹 거래 \(transaction.id) 완료 처리(finish) 했습니다.")
                 self.log("※ verify 는 여러 번 불러도 됩니다. 같은 구독이면 서버가 최신 상태로 갱신만 합니다.")
             } else {
                 self.log("❌ 서버가 \(response.statusCode) 로 응답했습니다.")
                 if let hint = response.failureHint { self.log(hint) }
                 if let message = response.serverMessage { self.log("서버 메시지: \(message)") }
+                self.log("완료 처리하지 않았습니다. 그대로 두면 다시 시도할 수 있습니다.")
             }
             await self.updateSummary()
         }
@@ -354,7 +368,8 @@ final class SubscriptionTestViewModel {
             }
             await self.store.finish(transaction)
             self.log("transaction \(transaction.id) 를 완료 처리했습니다.")
-            self.log("※ 서버가 200 을 준 뒤에만 호출해야 합니다. 그 전에는 앱 실행마다 같은 거래가 다시 들어옵니다.")
+            self.log("※ '구매 확인' 이 200 을 받으면 자동으로 처리되므로 보통은 쓸 일이 없습니다.")
+            self.log("※ 쌓여 있는 미완료 거래를 손으로 치울 때만 씁니다.")
         }
     }
 
@@ -391,18 +406,6 @@ final class SubscriptionTestViewModel {
         log("로그를 지웠습니다.")
     }
 
-    // MARK: - 서버 설정
-
-    func updateServerSettings(verifyPath: String, statusPath: String, apiVersion: Int) {
-        SubscriptionTestServer.verifyPath = verifyPath
-        SubscriptionTestServer.statusPath = statusPath
-        SubscriptionTestServer.apiVersion = apiVersion
-        appendSectionBreak()
-        log("서버 설정을 저장했습니다.")
-        log("base   : \(SubscriptionTestServer.baseURL)")
-        log("verify : POST \(SubscriptionTestServer.verifyPath)")
-        log("status : GET  \(SubscriptionTestServer.statusPath)")
-    }
 
     // MARK: - 공통
 
