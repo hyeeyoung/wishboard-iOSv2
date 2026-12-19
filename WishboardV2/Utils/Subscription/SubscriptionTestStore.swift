@@ -66,8 +66,11 @@ final class SubscriptionTestStore {
     /// 스토어프론트가 비어 있으면 스토어 계정에 로그인되지 않은 상태입니다.
     struct Diagnostics {
         let bundleId: String
+        let appVersion: String
         let canMakePayments: Bool
         let storefront: String
+        /// 앱 영수증에 적힌 번들 ID 와 환경. 위의 번들 ID 와 다르면 설치 경로가 꼬인 것입니다.
+        let appReceipt: String
         /// 상품 ID 하나씩 따로 조회한 결과. 어떤 ID 가 없는지 알 수 있습니다.
         let perProduct: [(id: String, found: Bool, error: String?)]
     }
@@ -86,10 +89,25 @@ final class SubscriptionTestStore {
         let storefront = await Storefront.current
         return Diagnostics(
             bundleId: Bundle.main.bundleIdentifier ?? "(없음)",
+            appVersion: "\(Bundle.appVersion) (\(Bundle.appBuildVersion))",
             canMakePayments: AppStore.canMakePayments,
             storefront: storefront.map { "\($0.countryCode) (\($0.id))" } ?? "(없음 — 스토어 미로그인)",
+            appReceipt: await appReceiptSummary(),
             perProduct: perProduct
         )
+    }
+
+    /// 앱이 어떤 경로로 설치됐는지. TestFlight 면 Sandbox 로 나옵니다.
+    ///
+    /// 여기의 번들 ID 가 위의 번들 ID 와 다르거나 조회가 실패하면,
+    /// 이 앱이 App Store Connect 의 그 앱으로 설치된 것이 아닙니다.
+    private func appReceiptSummary() async -> String {
+        do {
+            let value = try await AppTransaction.shared.payloadValue
+            return "\(value.bundleID) · \(SubscriptionTestFormatter.describe(value.environment))"
+        } catch {
+            return "조회 실패 — \(error.localizedDescription)"
+        }
     }
 
     // MARK: - 구매
