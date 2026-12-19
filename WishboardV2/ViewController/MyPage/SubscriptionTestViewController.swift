@@ -53,11 +53,6 @@ final class SubscriptionTestViewController: UIViewController, ToolBarDelegate {
             make.verticalEdges.equalTo(self.view.safeAreaLayoutGuide)
         }
         subscriptionTestView.setBackButtonAction(self)
-        subscriptionTestView.configureServerSettings(
-            apiVersion: SubscriptionTestServer.apiVersion,
-            verifyPath: SubscriptionTestServer.verifyPath,
-            statusPath: SubscriptionTestServer.statusPath
-        )
         subscriptionTestView.onAction = { [weak self] action in
             self?.handle(action)
         }
@@ -126,8 +121,6 @@ final class SubscriptionTestViewController: UIViewController, ToolBarDelegate {
             _ = viewModel.copyJWS()
         case .decodeJWS:
             viewModel.decodeJWS()
-        case .saveServerSettings:
-            saveServerSettings()
         case .copyLog:
             viewModel.copyLog()
         case .clearLog:
@@ -135,24 +128,6 @@ final class SubscriptionTestViewController: UIViewController, ToolBarDelegate {
         }
     }
 
-    private func saveServerSettings() {
-        // 빈칸으로 두면 기존 값을 그대로 둡니다.
-        func trimmed(_ field: UITextField, fallback: String) -> String {
-            let text = field.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            return text.isEmpty ? fallback : text
-        }
-
-        viewModel.updateServerSettings(
-            verifyPath: trimmed(subscriptionTestView.verifyPathField, fallback: SubscriptionTestServer.verifyPath),
-            statusPath: trimmed(subscriptionTestView.statusPathField, fallback: SubscriptionTestServer.statusPath),
-            apiVersion: subscriptionTestView.apiVersionControl.selectedSegmentIndex == 1 ? 3 : 2
-        )
-        subscriptionTestView.configureServerSettings(
-            apiVersion: SubscriptionTestServer.apiVersion,
-            verifyPath: SubscriptionTestServer.verifyPath,
-            statusPath: SubscriptionTestServer.statusPath
-        )
-    }
 
     /// 구독 관리·환불 시트는 UIWindowScene 이 있어야 띄울 수 있습니다.
     private func currentWindowScene() -> UIWindowScene? {

@@ -406,18 +406,6 @@ final class SubscriptionTestViewModel {
         log("로그를 지웠습니다.")
     }
 
-    // MARK: - 서버 설정
-
-    func updateServerSettings(verifyPath: String, statusPath: String, apiVersion: Int) {
-        SubscriptionTestServer.verifyPath = verifyPath
-        SubscriptionTestServer.statusPath = statusPath
-        SubscriptionTestServer.apiVersion = apiVersion
-        appendSectionBreak()
-        log("서버 설정을 저장했습니다.")
-        log("base   : \(SubscriptionTestServer.baseURL)")
-        log("verify : POST \(SubscriptionTestServer.verifyPath)")
-        log("status : GET  \(SubscriptionTestServer.statusPath)")
-    }
 
     // MARK: - 공통
 
