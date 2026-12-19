@@ -127,7 +127,12 @@ extension ModifyProfileViewController: UIImagePickerControllerDelegate, UINaviga
 // MARK: - 사진 편집 기능
 extension ModifyProfileViewController: CropViewControllerDelegate {
     private func presentCropViewController(with image: UIImage) {
-        let cropVC = Mantis.cropViewController(image: image)
+        // 프로필은 원형으로 보이므로 정사각형으로만 자르게 합니다.
+        // 비율을 하나로 고정하면 비율 선택 버튼도 숨겨집니다.
+        var config = Mantis.Config()
+        config.presetFixedRatioType = .alwaysUsingOnePresetFixedRatio(ratio: 1.0)
+        
+        let cropVC = Mantis.cropViewController(image: image, config: config)
         cropVC.delegate = self
         present(cropVC, animated: true)
     }
