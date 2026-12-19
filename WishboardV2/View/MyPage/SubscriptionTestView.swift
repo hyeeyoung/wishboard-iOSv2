@@ -93,6 +93,15 @@ final class SubscriptionTestView: UIView {
         $0.titleLabel?.font = TypoStyle.SuitH5.font
     }
 
+    /// 로그 영역을 접었다 펴는 버튼. 버튼 목록을 길게 보고 싶을 때 씁니다.
+    private let logToggleButton = UIButton().then {
+        $0.setTitle("접기", for: .normal)
+        $0.setTitleColor(.gray_600, for: .normal)
+        $0.titleLabel?.font = TypoStyle.SuitH5.font
+    }
+
+    private var isLogExpanded = true
+
     private let logTextView = UITextView().then {
         $0.isEditable = false
         $0.font = UIFont.monospacedSystemFont(ofSize: 10.5, weight: .regular)
@@ -131,6 +140,7 @@ final class SubscriptionTestView: UIView {
         addSubview(scrollView)
 
         logHeader.addSubview(logTitleLabel)
+        logHeader.addSubview(logToggleButton)
         logHeader.addSubview(logClearButton)
         logHeader.addSubview(logCopyButton)
         addSubview(logHeader)
@@ -187,19 +197,42 @@ final class SubscriptionTestView: UIView {
             make.centerY.equalToSuperview()
         }
 
-        logTextView.snp.makeConstraints { make in
-            make.horizontalEdges.bottom.equalToSuperview()
-            make.height.equalTo(self).multipliedBy(0.36)
+        logToggleButton.snp.makeConstraints { make in
+            make.trailing.equalTo(logClearButton.snp.leading).offset(-16)
+            make.centerY.equalToSuperview()
         }
+
+        applyLogExpanded()
+    }
+
+    /// 펼치면 화면의 36%, 접으면 0 으로 둡니다. 접으면 버튼 목록이 그만큼 길어집니다.
+    private func applyLogExpanded() {
+        logTextView.snp.remakeConstraints { make in
+            make.horizontalEdges.bottom.equalToSuperview()
+            if isLogExpanded {
+                make.height.equalTo(self).multipliedBy(0.36)
+            } else {
+                make.height.equalTo(0)
+            }
+        }
+        logTextView.isHidden = !isLogExpanded
+        logToggleButton.setTitle(isLogExpanded ? "접기" : "펼치기", for: .normal)
     }
 
     private func setupActions() {
         logCopyButton.addTarget(self, action: #selector(didTapLogCopy), for: .touchUpInside)
         logClearButton.addTarget(self, action: #selector(didTapLogClear), for: .touchUpInside)
+        logToggleButton.addTarget(self, action: #selector(didTapLogToggle), for: .touchUpInside)
     }
 
     @objc private func didTapLogCopy() { onAction?(.copyLog) }
     @objc private func didTapLogClear() { onAction?(.clearLog) }
+
+    @objc private func didTapLogToggle() {
+        isLogExpanded.toggle()
+        applyLogExpanded()
+        UIView.animate(withDuration: 0.2) { self.layoutIfNeeded() }
+    }
 
     // MARK: - 버튼 구성
 
