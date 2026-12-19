@@ -39,6 +39,11 @@ class ProfileHeaderView: UIView {
     // MARK: - Life Cycle
     
     public var moveModifyProfile: (() -> Void)?
+    /// 프로필 이미지를 탭했을 때. 등록된 이미지가 있을 때만 불립니다.
+    public var showProfileImageDetail: ((String) -> Void)?
+
+    /// 현재 프로필 이미지 주소. 기본 이미지면 nil 이라 탭해도 아무 일이 없습니다.
+    private var profileImageUrl: String?
     
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -55,6 +60,11 @@ class ProfileHeaderView: UIView {
     
     // MARK: - Methods
     private func setupView() {
+        profileImage.isUserInteractionEnabled = true
+        profileImage.addGestureRecognizer(
+            UITapGestureRecognizer(target: self, action: #selector(profileImageTapped))
+        )
+
         addSubview(profileImage)
         addSubview(userNameLabel)
         addSubview(emailLabel)
@@ -91,7 +101,9 @@ class ProfileHeaderView: UIView {
     }
     
     func configure(with user: User) {
-        profileImage.loadImage(from: user.profileImageUrl ?? "", placeholder: Image.defaultProfile)
+        let url = user.profileImageUrl
+        profileImageUrl = (url?.isEmpty == false) ? url : nil
+        profileImage.loadImage(from: url ?? "", placeholder: Image.defaultProfile)
         if let tempNickName = UserManager.tempNickname, !tempNickName.isEmpty {
             userNameLabel.text = tempNickName
         } else {
@@ -102,5 +114,11 @@ class ProfileHeaderView: UIView {
     
     @objc private func modifyProfileTapped() {
         self.moveModifyProfile?()
+    }
+
+    @objc private func profileImageTapped() {
+        // 기본 이미지일 때는 띄울 것이 없습니다.
+        guard let profileImageUrl = profileImageUrl else { return }
+        self.showProfileImageDetail?(profileImageUrl)
     }
 }
