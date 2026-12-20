@@ -34,6 +34,8 @@ final public class ToolBar: UIView {
         $0.font = TypoStyle.SuitH3.font
         $0.textColor = .gray_700
         $0.textAlignment = .center
+        $0.numberOfLines = 1
+        $0.lineBreakMode = .byTruncatingTail
     }
     
     /// 아이템 다중 선택 진입 버튼 (사용하는 화면에서만 노출)
@@ -71,7 +73,12 @@ final public class ToolBar: UIView {
         }
         
         titleLabel.snp.makeConstraints { make in
-            make.center.equalToSuperview()
+            make.centerY.equalToSuperview()
+            make.centerX.equalToSuperview().priority(.high)
+            // 폴더명처럼 유저가 지은 긴 제목이 양옆 버튼을 덮지 않도록 막아 둡니다.
+            // 길면 가운데 정렬이 풀리고 말줄임으로 잘립니다.
+            make.leading.greaterThanOrEqualTo(backButton.snp.trailing).offset(8)
+            make.trailing.lessThanOrEqualTo(itemSelectButton.snp.leading).offset(-8)
         }
         
         itemSelectButton.snp.makeConstraints { make in
