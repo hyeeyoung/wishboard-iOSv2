@@ -190,7 +190,8 @@ final class HomeViewController: UIViewController, ItemDetailDelegate {
             guard let url = banner.webURL else { return }
             let webViewController = WebViewController()
             webViewController.webURL = url.absoluteString
-            webViewController.setUpTitle(banner.text ?? "")
+            // 배너 문구는 한 문장이라 제목으로 쓰면 상단바를 덮습니다.
+            // 제목은 웹페이지가 알려 주는 값을 씁니다.
             webViewController.hidesBottomBarWhenPushed = true
             navigationController?.pushViewController(webViewController, animated: true)
 
