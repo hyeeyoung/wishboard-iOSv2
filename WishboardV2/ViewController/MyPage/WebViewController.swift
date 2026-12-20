@@ -26,6 +26,8 @@ final class WebViewController: UIViewController, WKUIDelegate {
     }
     let titleLabel = UILabel().then{
         $0.setTypoStyleWithSingleLine(typoStyle: .SuitH3)
+        $0.textAlignment = .center
+        $0.lineBreakMode = .byTruncatingTail
     }
     let backButton = UIButton().then{
         $0.setImage(Image.goBack, for: .normal)
@@ -34,6 +36,7 @@ final class WebViewController: UIViewController, WKUIDelegate {
     // Properties
     var webView: WKWebView!
     var webURL: String!
+
     
     // MARK: - Life Cycles
     override func loadView() {
@@ -84,7 +87,11 @@ final class WebViewController: UIViewController, WKUIDelegate {
             make.top.equalTo(navigationBar.snp.bottom)
         }
         titleLabel.snp.makeConstraints { make in
-            make.centerX.centerY.equalToSuperview()
+            make.centerY.equalToSuperview()
+            make.centerX.equalToSuperview().priority(.high)
+            // 뒤로가기 버튼과 겹치지 않도록 양쪽을 막아 둡니다. 길면 말줄임 됩니다.
+            make.leading.greaterThanOrEqualTo(backButton.snp.trailing).offset(8)
+            make.trailing.lessThanOrEqualToSuperview().offset(-16)
         }
         backButton.snp.makeConstraints { make in
             make.centerY.equalToSuperview()
@@ -98,6 +105,7 @@ final class WebViewController: UIViewController, WKUIDelegate {
         }
     }
     
+    /// 화면 제목을 정합니다. 부르지 않으면 제목 없이 뒤로가기만 보입니다.
     func setUpTitle(_ titleStr: String) {
         self.titleLabel.text = titleStr
     }
