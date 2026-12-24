@@ -11,6 +11,36 @@ import Combine
 import UIKit
 import Core
 
+// MARK: - 정해지지 않은 정책
+
+// TODO: App Store 와 위시보드 서버 중 무엇을 기준으로 삼을지 아직 정해지지 않았습니다.
+//
+// 구독 정책은 위시보드 계정 기준으로 가기로 했지만, 애플이 쥐고 있어서 서버로는
+// 바꿀 수 없는 부분이 있습니다. 아래 다섯 가지는 정해지는 대로 이 파일부터 고치면 됩니다.
+//
+// 1. 무료 체험 이력
+//    서버가 위시보드 계정 기준으로 알려 줘야 하는데, 지금 응답에 그 필드가 없습니다.
+//    받을 자리는 `applyServerTrialInfo(_:)` 에 준비해 뒀고, 그때까지는
+//    '아직 안 써 봤다'로 보고 체험 문구를 띄웁니다.
+//
+// 2. 둘이 어긋날 때
+//    위시보드 계정은 체험 대상인데 그 기기의 Apple 계정이 이미 체험을 써 봤다면,
+//    애플은 체험을 주지 않고 바로 결제합니다. 마이페이지는 "무료 체험하기"라고
+//    적혀 있는데 결제가 바로 되는 상황입니다. 결제 화면 문구는 애플 기준을 따라
+//    체험 없는 쪽으로 떨어지지만(`isEligibleForTrial`), 그 전에 따로 안내할지는 미정입니다.
+//
+// 3. 구매 복원
+//    복원은 Apple 계정에 묶인 거래를 불러옵니다. 다른 위시보드 계정으로 로그인한
+//    기기에서 복원했을 때 그 구독을 누구 것으로 볼지 정해야 합니다.
+//
+// 4. 구독 해지
+//    해지는 App Store 설정에서 일어나서 서버가 바로 알 수 없습니다.
+//    서버가 애플 알림(App Store Server Notifications)을 받을지 정해야 합니다.
+//
+// 5. 환불
+//    애플이 환불하면 기기에서는 권한이 빠지지만, 서버 상태를 언제 어떻게 맞출지
+//    정해지지 않았습니다.
+
 /// 구독 요금제.
 enum SubscriptionPlan: CaseIterable {
     case yearly
@@ -177,6 +207,7 @@ final class SubscriptionStore: ObservableObject {
             guard case .verified(let transaction) = verification else { continue }
             guard SubscriptionProduct.all.contains(transaction.productID) else { continue }
             // 환불된 거래는 권한에서 빠지지만, 혹시 남아 있어도 걸러 냅니다.
+            // TODO: 서버 상태를 언제 맞출지는 미정입니다. 파일 맨 위 5번.
             if transaction.revocationDate == nil {
                 subscribed = true
 
@@ -282,6 +313,9 @@ final class SubscriptionStore: ObservableObject {
     }
 
     /// 구매 복원. App Store 와 거래 내역을 다시 맞춥니다.
+    ///
+    /// TODO: 복원한 구독을 어느 위시보드 계정 것으로 볼지 미정입니다. 파일 맨 위 3번.
+    ///
     /// - Returns: 복원된 구독이 있으면 true.
     func restore() async throws -> Bool {
         try await AppStore.sync()
@@ -309,6 +343,8 @@ final class SubscriptionStore: ObservableObject {
     }
 
     /// 애플이 제공하는 구독 관리 시트. 해지는 여기서 이뤄집니다.
+    ///
+    /// TODO: 여기서 해지해도 서버는 바로 알 수 없습니다. 파일 맨 위 4번.
     func openManageSubscriptions() async {
         guard let scene = UIApplication.shared.connectedScenes
             .compactMap({ $0 as? UIWindowScene })
