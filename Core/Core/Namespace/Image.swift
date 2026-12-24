@@ -112,4 +112,10 @@ public enum Image{
     public static let folderTab = UIImage(named: "folder")!
     public static let profileTab = UIImage(named: "profile")!
     public static let wishlistTab = UIImage(named: "wishlist")!
+
+    // MARK: Wish Board Plus
+    public static let plusCarousel1 = UIImage(named: "plus_carousel_1")!
+    public static let plusCarousel2 = UIImage(named: "plus_carousel_2")!
+    public static let plusCarousel3 = UIImage(named: "plus_carousel_3")!
+    public static let plusTotalPrice = UIImage(named: "plus_total_price")!
 }

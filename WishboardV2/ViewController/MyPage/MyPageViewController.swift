@@ -162,8 +162,12 @@ extension MypageViewController: MypageViewDelegate {
             // 회원탈퇴
             self.moveToWithdrawFeedback()
             break
-        #if DEBUG
         case 11:
+            // Wish Board Plus 사용해 보기 — 결제 유도 화면
+            present(PaywallViewController.makePresentable(entryPoint: .myPage), animated: true)
+            break
+        #if DEBUG
+        case 12:
             // 구독 결제 테스트 (디버그 빌드 전용)
             let vc = SubscriptionTestViewController()
             self.navigationController?.pushViewController(vc, animated: true)

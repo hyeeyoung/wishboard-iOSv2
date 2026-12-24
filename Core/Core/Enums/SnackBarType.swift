@@ -41,6 +41,11 @@ public enum SnackBarType {
     case logout
     case serviceMaintenance
     case appUpdateRequired
+    case agreeUsageData
+    case declineUsageData
+    case subscriptionCancelled
+    case restoreSubscriptionSuccess
+    case restoreSubscriptionEmpty
     
     public var message: String {
         switch self {
@@ -77,6 +82,11 @@ public enum SnackBarType {
         case .logout: return "로그아웃 되었어요."
         case .serviceMaintenance: return "현재 서비스 점검 중이에요. 잠시 후 다시 이용해주세요!"
         case .appUpdateRequired: return "앱 업데이트 후 이용해주세요!"
+        case .agreeUsageData: return "이용 기록 제공에 동의했어요!"
+        case .declineUsageData: return "이용 기록을 제공하지 않을게요!"
+        case .subscriptionCancelled: return "구독이 해지됐어요. 언제든 다시 시작할 수 있어요."
+        case .restoreSubscriptionSuccess: return "구독을 복원했어요!"
+        case .restoreSubscriptionEmpty: return "복원할 구독 내역이 없어요."
         }
     }
 }

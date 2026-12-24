@@ -54,6 +54,18 @@ public class UserManager {
     @UserDefault(key: UserDefaultKey.userId, defaultValue: nil, storage: sharedDefaults)
     public static var userId: Int?
 
+    /// Wish Board Plus 구독 중인지.
+    ///
+    /// StoreKit 조회는 비동기라 앱을 켠 직후에는 결과가 없습니다. 광고를 띄울지,
+    /// 가격을 가릴지 같은 판단은 그 전에도 해야 해서 마지막 결과를 들고 있습니다.
+    /// 공유 익스텐션에서도 봐야 하므로 앱 그룹에 둡니다.
+    @UserDefault(key: UserDefaultKey.isPlusSubscriber, defaultValue: false, storage: sharedDefaults)
+    public static var isPlusSubscriber: Bool
+
+    /// 이용 기록 제공 동의 시트에 한 번이라도 답했는지. 결제 직후 한 번만 띄우기 위한 값입니다.
+    @UserDefault(key: UserDefaultKey.hasAnsweredUsageConsent, defaultValue: false, storage: sharedDefaults)
+    public static var hasAnsweredUsageConsent: Bool
+
     /// 마지막으로 조회한 프로필 사진 주소.
     ///
     /// 탭바 아이콘을 앱이 켜지자마자 그려야 하는데, 그때는 아직 `/user` 응답이 오기 전입니다.
@@ -72,6 +84,9 @@ public class UserManager {
         // 계정을 바꿔 로그인했을 때 이전 사용자의 닉네임이 보이지 않도록 함께 지웁니다.
         sharedDefaults.removeObject(forKey: UserDefaultKey.tempNickname)
         sharedDefaults.removeObject(forKey: UserDefaultKey.userId)
+        // 구독은 애플 계정에 묶여 있지만, 화면에 쓰는 캐시는 계정별로 다시 받아야 합니다.
+        sharedDefaults.removeObject(forKey: UserDefaultKey.isPlusSubscriber)
+        sharedDefaults.removeObject(forKey: UserDefaultKey.hasAnsweredUsageConsent)
         sharedDefaults.removeObject(forKey: UserDefaultKey.profileImageUrl)
         sharedDefaults.removeObject(forKey: legacyPasswordKey)
         sharedDefaults.set(false, forKey: UserDefaultKey.isFirstLogin)
@@ -97,4 +112,6 @@ public struct UserDefaultKey {
     public static let gridColumnType = "gridColumnType"
     public static let userId = "userId"
     public static let profileImageUrl = "profileImageUrl"
+    public static let isPlusSubscriber = "isPlusSubscriber"
+    public static let hasAnsweredUsageConsent = "hasAnsweredUsageConsent"
 }

@@ -36,6 +36,10 @@ class MypageViewModel {
             
             Setting(title: "로그아웃", type: .normal(showDivider: false)),
             Setting(title: "회원탈퇴", type: .normal(showDivider: false)),
+
+            // 결제 유도 화면으로 가는 임시 진입점입니다.
+            // 디자인상 자리는 '비밀번호 변경' 아래지만, 그 구성은 마이페이지 구독 섹션(#228) 과 함께 들어옵니다.
+            Setting(title: "Wish Board Plus 사용해 보기", type: .normal(showDivider: false)),
         ]
 
         // 인앱결제 연동 점검용 메뉴. 디버그 빌드에서만 보입니다.

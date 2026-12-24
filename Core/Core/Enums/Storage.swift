@@ -18,4 +18,8 @@ public enum Storage: String {
     case useTermURL = "https://youngjinc.notion.site/f0e9dae6172b47659a9e01e55db8e2e3?pvs=4"
     // 오픈소스 라이브러리
     case openSourceLibraryURL = "https://youngjinc.notion.site/48d95a3554074db8af829bf5af28c842?pvs=4"
+
+    // 구독 화면에서 쓰는 약관. 마이페이지의 약관과는 다른 문서라 따로 둡니다.
+    case plusUseTermURL = "https://app.notion.com/p/youngjinc/430a68933e3b80b49508fbe4408258ef?source=copy_link"
+    case plusPrivacyTermURL = "https://app.notion.com/p/youngjinc/430a68933e3b80d4a141e8aa20eb4aa5?source=copy_link"
 }
