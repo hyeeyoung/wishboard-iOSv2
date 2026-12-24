@@ -171,7 +171,7 @@ final class PaywallBenefitRow: UIView {
                     .underlineStyle: NSUnderlineStyle.single.rawValue,
                 ]
             )
-            let questionView = UIImageView(image: PaywallBenefitRow.questionIcon)
+            let questionView = UIImageView(image: Image.questionCircle)
             questionView.contentMode = .scaleAspectFit
 
             guideContainer.addSubview(guideLabel)
@@ -182,7 +182,7 @@ final class PaywallBenefitRow: UIView {
             questionView.snp.makeConstraints { make in
                 make.leading.equalTo(guideLabel.snp.trailing).offset(6)
                 make.centerY.equalToSuperview()
-                make.width.height.equalTo(16)
+                make.width.height.equalTo(14)
                 make.trailing.equalToSuperview()
             }
             guideContainer.addGestureRecognizer(
@@ -231,26 +231,6 @@ final class PaywallBenefitRow: UIView {
         }.withRenderingMode(.alwaysOriginal)
     }()
 
-    /// 회색 동그라미 안의 물음표.
-    ///
-    /// 에셋으로 받은 적이 없어 그려서 씁니다. 목업에서 찍어 보면 동그라미가 `gray_300` 입니다.
-    static let questionIcon: UIImage = {
-        let size = CGSize(width: 16, height: 16)
-        return UIGraphicsImageRenderer(size: size).image { context in
-            UIColor.gray_300.setFill()
-            context.cgContext.fillEllipse(in: CGRect(origin: .zero, size: size))
-
-            let text = "?" as NSString
-            let attributes: [NSAttributedString.Key: Any] = [
-                .font: UIFont.boldSystemFont(ofSize: 11),
-                .foregroundColor: UIColor.white,
-            ]
-            let textSize = text.size(withAttributes: attributes)
-            text.draw(at: CGPoint(x: (size.width - textSize.width) / 2,
-                                  y: (size.height - textSize.height) / 2),
-                      withAttributes: attributes)
-        }.withRenderingMode(.alwaysOriginal)
-    }()
 }
 
 // MARK: - 요금제 카드
