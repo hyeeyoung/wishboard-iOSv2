@@ -112,4 +112,15 @@ public enum Image{
     public static let folderTab = UIImage(named: "folder")!
     public static let profileTab = UIImage(named: "profile")!
     public static let wishlistTab = UIImage(named: "wishlist")!
+
+    // MARK: Wish Board Plus
+    public static let plusCarousel1 = UIImage(named: "plus_carousel_1")!
+    public static let plusCarousel2 = UIImage(named: "plus_carousel_2")!
+    public static let plusCarousel3 = UIImage(named: "plus_carousel_3")!
+    public static let plusTotalPrice = UIImage(named: "plus_total_price")!
+
+    /// 컬렉션과 폴더 차이 안내 시트의 트리 아이콘.
+    public static let collectionBlack = UIImage(named: "collection_black")!
+    public static let folderBlack = UIImage(named: "folder_black")!
+    public static let folderGray = UIImage(named: "folder_gray")!
 }

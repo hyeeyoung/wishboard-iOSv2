@@ -1,0 +1,311 @@
+//
+//  SubscriptionStore.swift
+//  WishboardV2
+//
+//  Created by gomin on 12/24/26.
+//
+
+import Foundation
+import StoreKit
+import Combine
+import UIKit
+import Core
+
+/// 구독 요금제.
+enum SubscriptionPlan: CaseIterable {
+    case yearly
+    case monthly
+
+    var productID: String {
+        switch self {
+        case .yearly: return SubscriptionProduct.yearly
+        case .monthly: return SubscriptionProduct.monthly
+        }
+    }
+
+    /// 카드 제목
+    var title: String {
+        switch self {
+        case .yearly: return "연간"
+        case .monthly: return "월간"
+        }
+    }
+
+    /// 가격 뒤에 붙는 기간
+    var priceSuffix: String {
+        switch self {
+        case .yearly: return "/년"
+        case .monthly: return "/월"
+        }
+    }
+
+    /// 자동 결제 주기를 풀어 쓴 말. 플로팅 영역 문구에 들어갑니다.
+    var renewalPhrase: String {
+        switch self {
+        case .yearly: return "1년마다"
+        case .monthly: return "월마다"
+        }
+    }
+}
+
+/// Wish Board Plus 구독을 다루는 StoreKit 2 레이어.
+///
+/// 화면이 보는 값은 모두 여기서 나옵니다. 가격은 App Store 가 내려주는 그대로 쓰기 때문에
+/// 해외 스토어프론트를 쓰는 사용자에게도 그 나라 통화와 금액으로 보입니다.
+/// (한국 계정이 아니면 ₩19,000 이 아니라 그쪽 가격이 뜹니다. 하드코딩하면 안 되는 이유입니다.)
+@MainActor
+final class SubscriptionStore: ObservableObject {
+
+    static let shared = SubscriptionStore()
+
+    /// 불러온 상품. 비어 있으면 가격 자리에 "-" 가 보입니다.
+    @Published private(set) var products: [SubscriptionPlan: Product] = [:]
+
+    /// 지금 구독 중인지. 앱을 켠 직후에는 마지막으로 저장해 둔 값으로 시작합니다.
+    @Published private(set) var isSubscribed: Bool = UserManager.isPlusSubscriber
+
+    /// 무료 체험을 받을 수 있는지. 한 번 써 본 사용자는 false 입니다.
+    @Published private(set) var isEligibleForTrial: Bool = true
+
+    /// 상품을 불러오는 중인지. 버튼을 잠깐 막는 데 씁니다.
+    @Published private(set) var isLoadingProducts: Bool = false
+
+    private var updatesTask: _Concurrency.Task<Void, Never>?
+
+    private init() {}
+
+    // MARK: - 시작
+
+    /// 앱이 켜질 때 한 번 부릅니다.
+    ///
+    /// 자동 갱신·환불·가족 공유 승인은 앱이 꺼져 있는 동안에도 일어나기 때문에,
+    /// `Transaction.updates` 를 계속 듣고 있어야 상태가 어긋나지 않습니다.
+    func start() {
+        guard updatesTask == nil else { return }
+
+        updatesTask = _Concurrency.Task { [weak self] in
+            for await verification in Transaction.updates {
+                guard let self else { return }
+                if case .verified(let transaction) = verification {
+                    await transaction.finish()
+                }
+                await self.refreshStatus()
+            }
+        }
+
+        _Concurrency.Task {
+            await loadProducts()
+            await refreshStatus()
+        }
+    }
+
+    // MARK: - 상품
+
+    /// App Store 에서 구독 상품을 받아옵니다.
+    ///
+    /// 빈 배열이 돌아오면 상품 ID 오타, 유료 계약 미체결, 번들 ID 불일치 중 하나입니다.
+    func loadProducts() async {
+        guard products.isEmpty else { return }
+        isLoadingProducts = true
+        defer { isLoadingProducts = false }
+
+        do {
+            let fetched = try await Product.products(for: SubscriptionProduct.all)
+            var mapped: [SubscriptionPlan: Product] = [:]
+            for plan in SubscriptionPlan.allCases {
+                mapped[plan] = fetched.first { $0.id == plan.productID }
+            }
+            products = mapped
+
+            if let yearly = mapped[.yearly] {
+                isEligibleForTrial = await yearly.subscription?.isEligibleForIntroOffer ?? false
+            }
+        } catch {
+            // 네트워크가 끊겼을 때입니다. 화면은 가격 없이 그려지고, 다시 들어오면 재시도합니다.
+            products = [:]
+        }
+    }
+
+    func product(for plan: SubscriptionPlan) -> Product? {
+        products[plan]
+    }
+
+    // MARK: - 구독 상태
+
+    /// 지금 유효한 구독이 있는지 다시 확인합니다.
+    func refreshStatus() async {
+        var subscribed = false
+        for await verification in Transaction.currentEntitlements {
+            guard case .verified(let transaction) = verification else { continue }
+            guard SubscriptionProduct.all.contains(transaction.productID) else { continue }
+            // 환불된 거래는 권한에서 빠지지만, 혹시 남아 있어도 걸러 냅니다.
+            if transaction.revocationDate == nil {
+                subscribed = true
+            }
+        }
+
+        isSubscribed = subscribed
+        UserManager.isPlusSubscriber = subscribed
+    }
+
+    // MARK: - 구매
+
+    enum PurchaseOutcome {
+        /// 결제 완료. 이용 기록 동의 시트를 띄울 차례입니다.
+        case success
+        /// 결제 시트를 닫음
+        case cancelled
+        /// 가족 공유 승인 대기 등. 승인되면 `Transaction.updates` 로 들어옵니다.
+        case pending
+    }
+
+    enum StoreError: LocalizedError {
+        case productUnavailable
+        case notVerified
+
+        var errorDescription: String? {
+            switch self {
+            case .productUnavailable:
+                return "상품 정보를 불러오지 못했어요.\n잠시 후 다시 시도해 주세요."
+            case .notVerified:
+                return "결제를 확인하지 못했어요.\n잠시 후 다시 시도해 주세요."
+            }
+        }
+    }
+
+    func purchase(_ plan: SubscriptionPlan) async throws -> PurchaseOutcome {
+        guard let product = products[plan] else { throw StoreError.productUnavailable }
+
+        var options: Set<Product.PurchaseOption> = []
+        if let token = SubscriptionTestStore.appAccountToken() {
+            options.insert(.appAccountToken(token))
+        }
+
+        let result = try await product.purchase(options: options)
+
+        switch result {
+        case .success(let verification):
+            guard case .verified(let transaction) = verification else {
+                throw StoreError.notVerified
+            }
+            // 서버에 알리는 건 실패해도 결제 자체는 끝난 상태라 흐름을 막지 않습니다.
+            // 못 받았더라도 애플 웹훅으로 다시 들어옵니다.
+            await notifyServer(transactionID: transaction.id)
+            await transaction.finish()
+            await refreshStatus()
+            return .success
+
+        case .userCancelled:
+            return .cancelled
+
+        case .pending:
+            return .pending
+
+        @unknown default:
+            return .cancelled
+        }
+    }
+
+    /// 구매 복원. App Store 와 거래 내역을 다시 맞춥니다.
+    /// - Returns: 복원된 구독이 있으면 true.
+    func restore() async throws -> Bool {
+        try await AppStore.sync()
+        await refreshStatus()
+        return isSubscribed
+    }
+
+    /// 자동 갱신이 켜져 있는지.
+    ///
+    /// 해지를 눌러도 이미 결제한 기간이 끝날 때까지는 구독 권한이 그대로 남습니다.
+    /// 그래서 "해지했는지" 는 권한 유무가 아니라 이 값으로 판단해야 합니다.
+    /// 판단할 근거가 없으면 nil 입니다.
+    func willAutoRenew() async -> Bool? {
+        for plan in SubscriptionPlan.allCases {
+            guard let subscription = products[plan]?.subscription,
+                  let statuses = try? await subscription.status else { continue }
+
+            for status in statuses {
+                guard status.state == .subscribed || status.state == .inGracePeriod,
+                      case .verified(let renewalInfo) = status.renewalInfo else { continue }
+                return renewalInfo.willAutoRenew
+            }
+        }
+        return nil
+    }
+
+    /// 애플이 제공하는 구독 관리 시트. 해지는 여기서 이뤄집니다.
+    func openManageSubscriptions() async {
+        guard let scene = UIApplication.shared.connectedScenes
+            .compactMap({ $0 as? UIWindowScene })
+            .first(where: { $0.activationState == .foregroundActive })
+        else { return }
+
+        try? await AppStore.showManageSubscriptions(in: scene)
+        // 시트에서 해지하고 돌아와도 알림은 따로 없어서, 닫힌 뒤에 직접 다시 확인합니다.
+        await refreshStatus()
+    }
+
+    /// 결제 사실을 서버에 알립니다. 실패해도 조용히 넘어갑니다.
+    ///
+    /// 정식 Moya 타겟·UseCase 는 서버 구독 스펙(#228) 과 함께 들어올 예정이라,
+    /// 지금은 테스트 화면이 쓰던 호출을 그대로 씁니다.
+    private func notifyServer(transactionID: UInt64) async {
+        _ = try? await SubscriptionTestServer.verify(transactionId: transactionID)
+    }
+
+    // MARK: - 화면에 쓰는 문구
+
+    /// 스토어가 내려준 가격 문자열. 통화 기호와 자리 구분이 그 나라 형식으로 들어 있습니다.
+    func priceText(for plan: SubscriptionPlan) -> String? {
+        products[plan]?.displayPrice
+    }
+
+    /// 연간을 12개월로 나눈 금액. "월 1,584원" 의 앞부분입니다.
+    ///
+    /// 직접 숫자를 만들지 않고 상품의 형식을 그대로 빌려 써야, 해외 스토어에서도
+    /// 통화 기호와 소수점 자리가 어긋나지 않습니다.
+    func monthlyEquivalentText() -> String? {
+        guard let yearly = products[.yearly] else { return nil }
+        let perMonth = yearly.price / 12
+        return perMonth.formatted(yearly.priceFormatStyle)
+    }
+
+    /// 연간이 월간 12개월보다 몇 % 싼지. 두 상품이 다 있어야 계산됩니다.
+    func yearlyDiscountPercent() -> Int? {
+        guard let yearly = products[.yearly],
+              let monthly = products[.monthly] else { return nil }
+
+        let twelveMonths = monthly.price * 12
+        guard twelveMonths > 0, yearly.price < twelveMonths else { return nil }
+
+        let ratio = (twelveMonths - yearly.price) / twelveMonths * 100
+        return Int(NSDecimalNumber(decimal: ratio).doubleValue.rounded())
+    }
+
+    /// 무료 체험 일수. 상품에 체험 혜택이 없으면 nil 입니다.
+    func trialDays() -> Int? {
+        guard let offer = products[.yearly]?.subscription?.introductoryOffer,
+              offer.paymentMode == .freeTrial else { return nil }
+
+        let value = offer.period.value
+        switch offer.period.unit {
+        case .day: return value
+        case .week: return value * 7
+        case .month: return value * 30
+        case .year: return value * 365
+        @unknown default: return nil
+        }
+    }
+
+    /// 체험이 끝나는 날. "12월 26일" 형태입니다.
+    func trialEndDateText() -> String? {
+        guard let days = trialDays(),
+              let endDate = Calendar.current.date(byAdding: .day, value: days, to: Date()) else { return nil }
+
+        let formatter = DateFormatter()
+        // 기기 언어가 영어여도 앱 문구는 한국어라 표기를 고정합니다.
+        formatter.locale = Locale(identifier: "ko_KR")
+        formatter.dateFormat = "M월 d일"
+        return formatter.string(from: endDate)
+    }
+}

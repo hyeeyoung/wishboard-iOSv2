@@ -1,0 +1,735 @@
+//
+//  PaywallViewController.swift
+//  WishboardV2
+//
+//  Wish Board Plus 결제 유도 화면.
+//
+//  Created by gomin on 12/24/26.
+//
+
+import Foundation
+import UIKit
+import SnapKit
+import Then
+import Combine
+import Core
+
+final class PaywallViewController: UIViewController {
+
+    // MARK: - 설정값
+
+    /// 좌우 여백
+    private static let sideInset: CGFloat = 24
+    /// 카루셀 카드 비율. 에셋이 327x451 이라 그 비율을 유지합니다.
+    private static let carouselAspectRatio: CGFloat = 451.0 / 327.0
+    /// 플로팅 영역 바로 위에 깔리는 그라데이션 높이
+    private static let gradientHeight: CGFloat = 36
+
+    private let entryPoint: PaywallEntryPoint
+    private let store = SubscriptionStore.shared
+    private var cancellables = Set<AnyCancellable>()
+
+    private var selectedPlan: SubscriptionPlan = .yearly
+    private var isPurchasing = false
+
+    // MARK: - 뷰
+
+    private let scrollView = UIScrollView().then {
+        $0.showsVerticalScrollIndicator = false
+        $0.alwaysBounceVertical = true
+    }
+
+    private let contentView = UIView()
+
+    private let closeButton = UIButton(type: .system).then {
+        $0.setImage(Image.quit, for: .normal)
+        $0.tintColor = .gray_700
+    }
+
+    private let titleLabel = UILabel().then {
+        $0.numberOfLines = 0
+        $0.textColor = .gray_700
+    }
+
+    private let subtitleLabel = UILabel().then {
+        $0.numberOfLines = 0
+        $0.textColor = .gray_300
+    }
+
+    private lazy var carouselView = PaywallCarouselView()
+
+    private let secondSectionTitle = UILabel().then {
+        $0.numberOfLines = 0
+        $0.textColor = .gray_700
+    }
+
+    private let secondSectionImage = UIImageView().then {
+        $0.image = Image.plusTotalPrice
+        $0.contentMode = .scaleAspectFit
+    }
+
+    private let benefitTitleLabel = UILabel().then {
+        $0.text = "Plus 전용 혜택이에요!"
+        $0.font = TypoStyle.SuitH2.font
+        $0.textColor = .gray_700
+    }
+
+    private let benefitStack = UIStackView().then {
+        $0.axis = .vertical
+        $0.spacing = 20
+    }
+
+    private let yearlyCard = SubscriptionPlanCard(plan: .yearly)
+    private let monthlyCard = SubscriptionPlanCard(plan: .monthly)
+
+    private let noticeBox = UIView().then {
+        $0.backgroundColor = .gray_50
+        $0.layer.cornerRadius = 12
+    }
+
+    private let noticeTitleLabel = UILabel().then {
+        $0.text = "결제 전 꼭 확인해 주세요"
+        $0.font = TypoStyle.SuitH4.font
+        $0.textColor = .gray_700
+    }
+
+    private let noticeBulletStack = UIStackView().then {
+        $0.axis = .vertical
+        $0.spacing = 8
+    }
+
+    private let fullTermsButton = UIButton(type: .system)
+    private let useTermButton = UIButton(type: .system)
+    private let privacyTermButton = UIButton(type: .system)
+
+    /// 구독 중인 사용자에게만 보이는 해지 버튼
+    private let cancelButton = UIButton(type: .system).then {
+        $0.backgroundColor = .gray_50
+        $0.layer.cornerRadius = 18
+        $0.isHidden = true
+    }
+
+    // MARK: 하단 플로팅
+
+    private let floatingContainer = UIView().then {
+        $0.backgroundColor = .white
+    }
+
+    private let gradientView = UIView()
+    private let gradientLayer = CAGradientLayer()
+
+    private let floatingNoticeLabel = UILabel().then {
+        $0.numberOfLines = 0
+        $0.textAlignment = .center
+        $0.textColor = .gray_600
+    }
+
+    private let ctaButton = UIButton(type: .system).then {
+        $0.backgroundColor = .gray_700
+        $0.layer.cornerRadius = 24
+    }
+
+    private let restoreButton = UIButton(type: .system)
+
+    // MARK: - 생성
+
+    init(entryPoint: PaywallEntryPoint) {
+        self.entryPoint = entryPoint
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    /// 띄울 때 쓰는 입구.
+    ///
+    /// 유의사항·약관 화면이 이 화면 위로 쌓이고 각자 뒤로가기를 갖고 있어서,
+    /// 내비게이션 컨트롤러에 담아 띄웁니다. 상단바는 화면마다 직접 그리므로 숨깁니다.
+    static func makePresentable(entryPoint: PaywallEntryPoint) -> UIViewController {
+        let nav = UINavigationController(rootViewController: PaywallViewController(entryPoint: entryPoint))
+        nav.isNavigationBarHidden = true
+        nav.modalPresentationStyle = .fullScreen
+        return nav
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    // MARK: - 생명주기
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .white
+        navigationController?.isNavigationBarHidden = true
+
+        setupLayout()
+        setupTexts()
+        setupActions()
+        bindStore()
+
+        _Concurrency.Task {
+            await store.loadProducts()
+            await store.refreshStatus()
+        }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        gradientLayer.frame = gradientView.bounds
+        // 플로팅이 가리는 만큼 스크롤 내용 아래에 여유를 둡니다.
+        let inset = store.isSubscribed ? 0 : floatingContainer.bounds.height
+        scrollView.contentInset.bottom = inset
+        scrollView.verticalScrollIndicatorInsets.bottom = inset
+    }
+
+    // MARK: - 레이아웃
+
+    private func setupLayout() {
+        view.addSubview(scrollView)
+        view.addSubview(closeButton)
+        view.addSubview(floatingContainer)
+        scrollView.addSubview(contentView)
+
+        closeButton.snp.makeConstraints { make in
+            make.leading.equalToSuperview().offset(16)
+            make.top.equalTo(view.safeAreaLayoutGuide).offset(8)
+            make.width.height.equalTo(32)
+        }
+
+        scrollView.snp.makeConstraints { make in
+            make.top.equalTo(closeButton.snp.bottom).offset(8)
+            make.horizontalEdges.bottom.equalToSuperview()
+        }
+
+        contentView.snp.makeConstraints { make in
+            make.edges.equalToSuperview()
+            make.width.equalTo(scrollView)
+        }
+
+        let plusBadge = PillLabel(text: "Wish Board Plus",
+                                  typo: .SuitH5,
+                                  textColor: .white,
+                                  backgroundColor: .gray_700,
+                                  inset: UIEdgeInsets(top: 7, left: 12, bottom: 7, right: 12))
+
+        // cancelButton 은 setupTermLinks 의 스택뷰가 품습니다.
+        [plusBadge, titleLabel, subtitleLabel, carouselView, secondSectionTitle,
+         secondSectionImage, benefitTitleLabel, benefitStack, yearlyCard, monthlyCard,
+         noticeBox].forEach { contentView.addSubview($0) }
+
+        let inset = Self.sideInset
+
+        plusBadge.snp.makeConstraints { make in
+            make.leading.equalToSuperview().offset(inset)
+            make.top.equalToSuperview().offset(24)
+        }
+
+        titleLabel.snp.makeConstraints { make in
+            make.horizontalEdges.equalToSuperview().inset(inset)
+            make.top.equalTo(plusBadge.snp.bottom).offset(22)
+        }
+
+        subtitleLabel.snp.makeConstraints { make in
+            make.horizontalEdges.equalToSuperview().inset(inset)
+            make.top.equalTo(titleLabel.snp.bottom).offset(16)
+        }
+
+        carouselView.snp.makeConstraints { make in
+            make.horizontalEdges.equalToSuperview().inset(inset)
+            make.top.equalTo(subtitleLabel.snp.bottom).offset(36)
+            // 카드 높이 + 인디케이터 영역
+            make.height.equalTo(carouselView.snp.width).multipliedBy(Self.carouselAspectRatio).offset(PaywallCarouselView.indicatorAreaHeight)
+        }
+
+        secondSectionTitle.snp.makeConstraints { make in
+            make.horizontalEdges.equalToSuperview().inset(inset)
+            make.top.equalTo(carouselView.snp.bottom).offset(72)
+        }
+
+        secondSectionImage.snp.makeConstraints { make in
+            make.horizontalEdges.equalToSuperview().inset(inset)
+            make.top.equalTo(secondSectionTitle.snp.bottom).offset(36)
+            make.height.equalTo(secondSectionImage.snp.width).multipliedBy(314.0 / 327.0)
+        }
+
+        benefitTitleLabel.snp.makeConstraints { make in
+            make.leading.equalToSuperview().offset(inset)
+            make.top.equalTo(secondSectionImage.snp.bottom).offset(72)
+        }
+
+        benefitStack.snp.makeConstraints { make in
+            make.horizontalEdges.equalToSuperview().inset(inset)
+            make.top.equalTo(benefitTitleLabel.snp.bottom).offset(20)
+        }
+
+        yearlyCard.snp.makeConstraints { make in
+            make.horizontalEdges.equalToSuperview().inset(inset)
+            make.top.equalTo(benefitStack.snp.bottom).offset(44)
+        }
+
+        monthlyCard.snp.makeConstraints { make in
+            make.horizontalEdges.equalToSuperview().inset(inset)
+            make.top.equalTo(yearlyCard.snp.bottom).offset(12)
+        }
+
+        noticeBox.snp.makeConstraints { make in
+            make.horizontalEdges.equalToSuperview().inset(inset)
+            make.top.equalTo(monthlyCard.snp.bottom).offset(36)
+        }
+
+        setupNoticeBox()
+        setupTermLinks()
+
+        cancelButton.snp.makeConstraints { make in
+            make.height.equalTo(36)
+            make.width.greaterThanOrEqualTo(96)
+        }
+
+        setupFloatingArea()
+    }
+
+    private func setupNoticeBox() {
+        noticeBox.addSubview(noticeTitleLabel)
+        noticeBox.addSubview(noticeBulletStack)
+        noticeBox.addSubview(fullTermsButton)
+
+        noticeTitleLabel.snp.makeConstraints { make in
+            make.leading.equalToSuperview().offset(20)
+            make.top.equalToSuperview().offset(20)
+        }
+
+        noticeBulletStack.snp.makeConstraints { make in
+            make.horizontalEdges.equalToSuperview().inset(20)
+            make.top.equalTo(noticeTitleLabel.snp.bottom).offset(12)
+        }
+
+        fullTermsButton.setAttributedTitle(
+            Self.underlined("구독 유의사항 전체 보기", typo: .SuitH4, color: .gray_700), for: .normal)
+        fullTermsButton.contentHorizontalAlignment = .leading
+        fullTermsButton.snp.makeConstraints { make in
+            make.leading.equalToSuperview().offset(20)
+            make.top.equalTo(noticeBulletStack.snp.bottom).offset(20)
+            make.bottom.equalToSuperview().offset(-20)
+        }
+    }
+
+    private func setupTermLinks() {
+        useTermButton.setAttributedTitle(
+            Self.underlined("이용약관", typo: .SuitD3, color: .gray_300), for: .normal)
+        privacyTermButton.setAttributedTitle(
+            Self.underlined("개인정보처리방침", typo: .SuitD3, color: .gray_300), for: .normal)
+
+        let linkStack = UIStackView(arrangedSubviews: [useTermButton, privacyTermButton]).then {
+            $0.axis = .horizontal
+            $0.spacing = 20
+        }
+
+        // 해지 버튼은 구독 중일 때만 보입니다. 스택뷰에 담아 두면 숨겼을 때 자리도 같이 접힙니다.
+        let tailStack = UIStackView(arrangedSubviews: [linkStack, cancelButton]).then {
+            $0.axis = .vertical
+            $0.alignment = .center
+            $0.spacing = 28
+        }
+        contentView.addSubview(tailStack)
+
+        tailStack.snp.makeConstraints { make in
+            make.centerX.equalToSuperview()
+            make.top.equalTo(noticeBox.snp.bottom).offset(28)
+            make.bottom.equalToSuperview().offset(-40)
+        }
+    }
+
+    private func setupFloatingArea() {
+        floatingContainer.addSubview(gradientView)
+        floatingContainer.addSubview(floatingNoticeLabel)
+        floatingContainer.addSubview(ctaButton)
+        floatingContainer.addSubview(restoreButton)
+
+        // 위쪽이 투명한 흰색에서 아래로 갈수록 불투명해지면서 스크롤 내용을 덮습니다.
+        gradientLayer.colors = [UIColor.white.withAlphaComponent(0).cgColor,
+                                UIColor.white.cgColor]
+        gradientLayer.startPoint = CGPoint(x: 0.5, y: 0)
+        gradientLayer.endPoint = CGPoint(x: 0.5, y: 1)
+        gradientView.layer.addSublayer(gradientLayer)
+        gradientView.isUserInteractionEnabled = false
+
+        floatingContainer.snp.makeConstraints { make in
+            make.horizontalEdges.bottom.equalToSuperview()
+        }
+
+        gradientView.snp.makeConstraints { make in
+            make.horizontalEdges.top.equalToSuperview()
+            make.height.equalTo(Self.gradientHeight)
+        }
+
+        floatingNoticeLabel.snp.makeConstraints { make in
+            make.horizontalEdges.equalToSuperview().inset(Self.sideInset)
+            make.top.equalTo(gradientView.snp.bottom)
+        }
+
+        ctaButton.snp.makeConstraints { make in
+            make.horizontalEdges.equalToSuperview().inset(Self.sideInset)
+            make.top.equalTo(floatingNoticeLabel.snp.bottom).offset(12)
+            make.height.equalTo(48)
+        }
+
+        restoreButton.setAttributedTitle(
+            Self.underlined("구매 복원", typo: .SuitB4, color: .gray_600), for: .normal)
+        restoreButton.snp.makeConstraints { make in
+            make.centerX.equalToSuperview()
+            make.top.equalTo(ctaButton.snp.bottom).offset(12)
+            make.bottom.equalTo(view.safeAreaLayoutGuide).offset(-8)
+            make.height.equalTo(24)
+        }
+    }
+
+    // MARK: - 문구
+
+    private func setupTexts() {
+        titleLabel.text = "컬렉션으로 여러 폴더를\n하나로 모아 정리해 보세요"
+        titleLabel.textColor = .gray_700
+        titleLabel.setTypoStyleWithMultiLine(typoStyle: .SuitH0)
+
+        subtitleLabel.text = "신발 › 부츠 · 로퍼처럼 카테고리를 한 단계 더 나눠\n정리할 수 있어요."
+        subtitleLabel.textColor = .gray_300
+        subtitleLabel.setTypoStyleWithMultiLine(typoStyle: .SuitD1)
+
+        secondSectionTitle.text = "위시템은 모두 얼마일까?\n폴더 내 아이템의 총 가격을\n확인해 보세요"
+        secondSectionTitle.textColor = .gray_700
+        secondSectionTitle.setTypoStyleWithMultiLine(typoStyle: .SuitH0)
+
+        setupBenefits()
+        setupNoticeBullets()
+        updatePlanCards()
+        updateFloatingTexts()
+    }
+
+    private func setupBenefits() {
+        let rows: [(String, String, Bool, PaywallEntryPoint)] = [
+            ("컬렉션으로 폴더 모으기",
+             "컬렉션 안에 여러 폴더를 만들고, 위시템을 나눠 정리해요.",
+             true, .collection),
+            ("폴더별 총 가격 확인",
+             "폴더에 담긴 아이템의 가격을 합산해 보여줘요.",
+             false, .folderTotalPrice),
+            ("아이템 저장 후 광고 제거",
+             "아이템을 저장할 때 광고 없이 즉시 저장해요.",
+             false, .myPage),
+        ]
+
+        for (title, description, showsGuide, matchingEntry) in rows {
+            // 마이페이지로 들어왔을 때는 어떤 줄에도 딱지를 붙이지 않습니다.
+            let showsBadge = entryPoint != .myPage && entryPoint == matchingEntry
+            let row = PaywallBenefitRow(title: title,
+                                        description: description,
+                                        showsGuideLink: showsGuide,
+                                        badgeText: showsBadge ? "지금 보는 기능" : nil)
+            row.onGuideTapped = { [weak self] in
+                self?.presentCollectionFolderGuide()
+            }
+            benefitStack.addArrangedSubview(row)
+        }
+    }
+
+    private func setupNoticeBullets() {
+        let bullets = [
+            "구독은 결제한 App Store 에서 해지할 수 있어요.",
+            "결제 후 7일 이내이고 Plus 기능을 쓰지 않았다면 청약철회(전액 환불)를 요청할 수 있어요. 컬렉션 생성·총 가격 확인 등 기능을 쓴 뒤에는 철회가 제한될 수 있어요.",
+            "구독이 끝나면 컬렉션 내 하위 폴더는 지워지지 않고 조회·삭제만 할 수 있어요. 다시 구독하면 바로 복원돼요.",
+        ]
+        bullets.forEach { noticeBulletStack.addArrangedSubview(Self.bulletRow($0)) }
+    }
+
+    // MARK: - 동작
+
+    private func setupActions() {
+        closeButton.addTarget(self, action: #selector(closeTapped), for: .touchUpInside)
+        yearlyCard.addTarget(self, action: #selector(yearlyTapped), for: .touchUpInside)
+        monthlyCard.addTarget(self, action: #selector(monthlyTapped), for: .touchUpInside)
+        ctaButton.addTarget(self, action: #selector(purchaseTapped), for: .touchUpInside)
+        restoreButton.addTarget(self, action: #selector(restoreTapped), for: .touchUpInside)
+        fullTermsButton.addTarget(self, action: #selector(fullTermsTapped), for: .touchUpInside)
+        useTermButton.addTarget(self, action: #selector(useTermTapped), for: .touchUpInside)
+        privacyTermButton.addTarget(self, action: #selector(privacyTermTapped), for: .touchUpInside)
+        cancelButton.addTarget(self, action: #selector(cancelTapped), for: .touchUpInside)
+    }
+
+    private func bindStore() {
+        store.$products
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.updatePlanCards()
+                self?.updateFloatingTexts()
+                self?.updateCTAAvailability()
+            }
+            .store(in: &cancellables)
+
+        store.$isLoadingProducts
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.updateCTAAvailability() }
+            .store(in: &cancellables)
+
+        store.$isSubscribed
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] isSubscribed in
+                self?.applySubscribedState(isSubscribed)
+            }
+            .store(in: &cancellables)
+    }
+
+    /// 가격을 못 받은 상태에서 결제를 누르면 오류만 나므로, 받을 때까지 버튼을 잠급니다.
+    private func updateCTAAvailability() {
+        guard !isPurchasing else { return }
+        ctaButton.isEnabled = store.product(for: selectedPlan) != nil
+        ctaButton.alpha = ctaButton.isEnabled ? 1 : 0.4
+    }
+
+    /// 구독 중이면 플로팅 영역 대신 해지 버튼을 보여 줍니다.
+    private func applySubscribedState(_ isSubscribed: Bool) {
+        floatingContainer.isHidden = isSubscribed
+        cancelButton.isHidden = !isSubscribed
+
+        cancelButton.setAttributedTitle(
+            NSAttributedString(string: "해지하기", attributes: [
+                .font: TypoStyle.SuitB4.font as Any,
+                .foregroundColor: UIColor.gray_600,
+            ]), for: .normal)
+
+        // 이미 구독 중이면 요금제를 고를 일이 없어 터치를 받지 않습니다.
+        //
+        // TODO: 구독 중인 사용자에게 연간/월간 카드를 어떻게 보여 줄지는 아직 정해지지 않았습니다.
+        // 지금은 디자인 그대로 두되 선택만 막아 둡니다.
+        yearlyCard.isUserInteractionEnabled = !isSubscribed
+        monthlyCard.isUserInteractionEnabled = !isSubscribed
+
+        view.setNeedsLayout()
+    }
+
+    private func updatePlanCards() {
+        let monthlyEquivalent = store.monthlyEquivalentText()
+        let trialDays = store.trialDays()
+
+        var yearlyCaption = ""
+        if let monthlyEquivalent {
+            yearlyCaption = "월 \(monthlyEquivalent) · "
+        }
+        if let trialDays {
+            yearlyCaption += "\(trialDays)일 무료 체험 후 매년 결제"
+        } else {
+            yearlyCaption += "매년 결제"
+        }
+
+        yearlyCard.configure(price: store.priceText(for: .yearly), caption: yearlyCaption)
+        monthlyCard.configure(price: store.priceText(for: .monthly), caption: "매월 결제")
+
+        if let percent = store.yearlyDiscountPercent() {
+            yearlyCard.setDiscountBadge("약 \(percent)% 할인 🎉")
+        } else {
+            yearlyCard.setDiscountBadge(nil)
+        }
+
+        yearlyCard.setSelected(selectedPlan == .yearly)
+        monthlyCard.setSelected(selectedPlan == .monthly)
+    }
+
+    /// 고른 요금제에 맞춰 플로팅 영역 문구와 버튼 글씨를 바꿉니다.
+    private func updateFloatingTexts() {
+        let plan = selectedPlan
+        let price = store.priceText(for: plan) ?? "-"
+        let trialDays = store.trialDays()
+
+        // TODO: 무료 체험 이력이 있는 사용자는 체험 없이 바로 결제됩니다.
+        // 그 경우의 문구가 아직 정해지지 않아, 지금은 체험 대상 문구를 그대로 씁니다.
+        let endDate = store.trialEndDateText() ?? "-"
+        let notice = """
+        체험이 끝나는 \(endDate)부터 \(plan.renewalPhrase) \(price)이 자동 결제돼요. 체험 중 해지하면 결제되지 않아요.
+        아래 버튼을 누르면 체험 후 유료 전환에 동의하게 돼요.
+        """
+
+        floatingNoticeLabel.text = notice
+        floatingNoticeLabel.textColor = .gray_600
+        floatingNoticeLabel.setTypoStyleWithMultiLine(typoStyle: .SuitD3)
+        Self.centerAlign(floatingNoticeLabel)
+
+        let days = trialDays ?? 7
+        let buttonTitle = "\(days)일 무료 체험 후 \(plan.title) Plus 시작하기"
+        ctaButton.setAttributedTitle(
+            NSAttributedString(string: buttonTitle, attributes: [
+                .font: TypoStyle.SuitH3.font as Any,
+                .foregroundColor: UIColor.white,
+            ]), for: .normal)
+
+        view.setNeedsLayout()
+    }
+
+    // MARK: - 액션
+
+    @objc private func closeTapped() {
+        dismiss(animated: true)
+    }
+
+    @objc private func yearlyTapped() {
+        selectedPlan = .yearly
+        updatePlanCards()
+        updateFloatingTexts()
+        updateCTAAvailability()
+    }
+
+    @objc private func monthlyTapped() {
+        selectedPlan = .monthly
+        updatePlanCards()
+        updateFloatingTexts()
+        updateCTAAvailability()
+    }
+
+    @objc private func purchaseTapped() {
+        guard !isPurchasing else { return }
+        isPurchasing = true
+        ctaButton.isEnabled = false
+
+        _Concurrency.Task { @MainActor in
+            defer {
+                self.isPurchasing = false
+                self.updateCTAAvailability()
+            }
+            do {
+                let outcome = try await store.purchase(selectedPlan)
+                switch outcome {
+                case .success:
+                    // 애플 결제 시트가 닫히는 중에 바로 띄우면 UIKit 이 그냥 무시합니다.
+                    // 한 턴 미뤄 닫힘이 끝난 뒤에 올립니다.
+                    DispatchQueue.main.async { [weak self] in
+                        self?.presentUsageConsentIfNeeded()
+                    }
+                case .cancelled, .pending:
+                    break
+                }
+            } catch {
+                SnackBar.shared.show(type: .errorMessage)
+            }
+        }
+    }
+
+    @objc private func restoreTapped() {
+        _Concurrency.Task { @MainActor in
+            do {
+                let restored = try await store.restore()
+                // 복원할 게 없었을 때도 결과를 알려 줘야 사용자가 다시 누르지 않습니다.
+                SnackBar.shared.show(type: restored ? .restoreSubscriptionSuccess : .restoreSubscriptionEmpty)
+            } catch {
+                SnackBar.shared.show(type: .errorMessage)
+            }
+        }
+    }
+
+    @objc private func fullTermsTapped() {
+        navigationController?.pushViewController(SubscriptionTermsViewController(), animated: true)
+    }
+
+    @objc private func useTermTapped() {
+        presentWebView(Storage.plusUseTermURL.rawValue, title: "이용약관")
+    }
+
+    @objc private func privacyTermTapped() {
+        presentWebView(Storage.plusPrivacyTermURL.rawValue, title: "개인정보 처리방침")
+    }
+
+    @objc private func cancelTapped() {
+        let sheet = CancelSubscriptionBottomSheet()
+        sheet.onConfirmCancel = { [weak self] in
+            _Concurrency.Task { @MainActor in
+                guard let self else { return }
+                await self.store.openManageSubscriptions()
+
+                // 해지해도 결제한 기간이 끝날 때까지는 구독 권한이 남습니다.
+                // 그래서 권한이 아니라 자동 갱신이 꺼졌는지를 봅니다.
+                guard await self.store.willAutoRenew() == false else { return }
+
+                // 해지한 뒤에는 이 화면에서 더 할 일이 없어 닫고 마이페이지에서 알립니다.
+                self.dismiss(animated: true) {
+                    SnackBar.shared.show(type: .subscriptionCancelled)
+                }
+            }
+        }
+        sheet.modalPresentationStyle = .overFullScreen
+        present(sheet, animated: false)
+    }
+
+    // MARK: - 화면 이동
+
+    private func presentCollectionFolderGuide() {
+        let sheet = CollectionFolderGuideBottomSheet()
+        sheet.modalPresentationStyle = .overFullScreen
+        present(sheet, animated: false)
+    }
+
+    /// 결제 직후 딱 한 번만 띄웁니다.
+    private func presentUsageConsentIfNeeded() {
+        guard !UserManager.hasAnsweredUsageConsent else { return }
+
+        let sheet = UsageConsentBottomSheet()
+        sheet.modalPresentationStyle = .overFullScreen
+        present(sheet, animated: false)
+    }
+
+    private func presentWebView(_ urlString: String, title: String) {
+        let vc = WebViewController()
+        vc.webURL = urlString
+        vc.setUpTitle(title)
+        navigationController?.pushViewController(vc, animated: true)
+    }
+
+    // MARK: - 작은 도구
+
+    /// 가운데 정렬을 다시 입힙니다.
+    ///
+    /// `setTypoStyleWithMultiLine` 은 줄 간격을 맞추려고 문단 설정을 통째로 덮어쓰는데
+    /// 그 설정에는 정렬이 없어서, 먼저 지정해 둔 `textAlignment` 가 묻혀 왼쪽으로 붙습니다.
+    static func centerAlign(_ label: UILabel) {
+        guard let attributed = label.attributedText else { return }
+
+        let mutable = NSMutableAttributedString(attributedString: attributed)
+        let range = NSRange(location: 0, length: mutable.length)
+        mutable.enumerateAttribute(.paragraphStyle, in: range) { value, subRange, _ in
+            let style = (value as? NSParagraphStyle)?.mutableCopy() as? NSMutableParagraphStyle
+                ?? NSMutableParagraphStyle()
+            style.alignment = .center
+            mutable.addAttribute(.paragraphStyle, value: style, range: subRange)
+        }
+        label.attributedText = mutable
+    }
+
+    static func underlined(_ text: String, typo: TypoStyle, color: UIColor) -> NSAttributedString {
+        NSAttributedString(string: text, attributes: [
+            .font: typo.font as Any,
+            .foregroundColor: color,
+            .underlineStyle: NSUnderlineStyle.single.rawValue,
+        ])
+    }
+
+    /// 가운뎃점과 본문을 나란히 둔 한 줄. 두 번째 줄부터도 본문 왼쪽에 맞춰 들어갑니다.
+    static func bulletRow(_ text: String) -> UIView {
+        let container = UIView()
+
+        let dot = UILabel().then {
+            $0.text = "•"
+            $0.font = TypoStyle.SuitD3.font
+            $0.textColor = .gray_600
+        }
+
+        let body = UILabel().then {
+            $0.numberOfLines = 0
+            $0.text = text
+            $0.textColor = .gray_600
+        }
+        body.setTypoStyleWithMultiLine(typoStyle: .SuitD3)
+
+        container.addSubview(dot)
+        container.addSubview(body)
+
+        dot.snp.makeConstraints { make in
+            make.leading.top.equalToSuperview()
+        }
+        body.snp.makeConstraints { make in
+            make.leading.equalTo(dot.snp.trailing).offset(8)
+            make.trailing.top.bottom.equalToSuperview()
+        }
+        return container
+    }
+}

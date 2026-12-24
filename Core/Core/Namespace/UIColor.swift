@@ -31,6 +31,7 @@ public extension UIColor{
     
     // MARK: Pink
     public static let pink_700 = UIColor(red: 250/255, green: 93/255, blue: 187/255, alpha: 1)
+    public static let pink_200 = UIColor(red: 255/255, green: 236/255, blue: 248/255, alpha: 1)
     
     // MARK: 투명도
     public static let black_04 = UIColor(red: 0/255, green: 0/255, blue: 0/255, alpha: 0.04)

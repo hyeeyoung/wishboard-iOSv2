@@ -8,6 +8,7 @@
 import Foundation
 import UIKit
 import GoogleMobileAds
+import Core
 
 /// 전면광고를 미리 받아 두고, 필요한 순간에 한 번 띄웁니다.
 ///
@@ -46,10 +47,7 @@ final class InterstitialAdManager: NSObject {
     }
 
     /// 구독한 사용자에게는 광고를 띄우지 않습니다.
-    ///
-    /// TODO: 구독 기능(#228) 이 들어오면 실제 구독 상태를 보도록 바꿉니다.
-    /// 지금은 구독 자체가 없어 모든 사용자가 광고 대상입니다.
-    private var isSubscribed: Bool { false }
+    private var isSubscribed: Bool { UserManager.isPlusSubscriber }
 
     /// 광고를 미리 받아 둡니다. 이미 받아 뒀거나 받는 중이면 아무것도 하지 않습니다.
     func preload() {

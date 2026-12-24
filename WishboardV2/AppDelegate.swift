@@ -27,6 +27,12 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
         // 애드몹. 광고를 받기 전에 한 번 시작해 둬야 합니다.
         MobileAds.shared.start()
 
+        // 구독 상태 확인과 자동 갱신 감시 시작.
+        // 갱신·환불은 앱이 꺼져 있는 동안에도 일어나서, 켤 때마다 한 번 맞춰 줍니다.
+        _Concurrency.Task { @MainActor in
+            SubscriptionStore.shared.start()
+        }
+
         // 믹스패널
         MixpanelTracker.shared.initialize()
         identifyMixpanelUser()
