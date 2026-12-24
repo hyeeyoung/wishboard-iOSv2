@@ -115,7 +115,7 @@ final class PaywallViewController: UIViewController {
 
     /// 구독 중인 사용자에게만 보이는 해지 버튼
     private let cancelButton = UIButton(type: .system).then {
-        $0.backgroundColor = .gray_50
+        $0.backgroundColor = .gray_100
         $0.layer.cornerRadius = 18
         $0.isHidden = true
     }
@@ -141,7 +141,7 @@ final class PaywallViewController: UIViewController {
 
     private let ctaButton = UIButton(type: .system).then {
         $0.backgroundColor = .gray_700
-        $0.layer.cornerRadius = 24
+        $0.layer.cornerRadius = 14
     }
 
     private let restoreButton = UIButton(type: .system)
@@ -390,7 +390,7 @@ final class PaywallViewController: UIViewController {
         ctaButton.snp.makeConstraints { make in
             make.horizontalEdges.equalToSuperview().inset(Self.sideInset)
             make.top.equalTo(floatingNoticeLabel.snp.bottom).offset(12)
-            make.height.equalTo(48)
+            make.height.equalTo(56)
         }
 
         restoreButton.setAttributedTitle(
@@ -511,8 +511,8 @@ final class PaywallViewController: UIViewController {
 
         cancelButton.setAttributedTitle(
             NSAttributedString(string: "해지하기", attributes: [
-                .font: TypoStyle.SuitB4.font as Any,
-                .foregroundColor: UIColor.gray_600,
+                .font: TypoStyle.SuitB2.font as Any,
+                .foregroundColor: UIColor.gray_700,
             ]), for: .normal)
 
         // 이미 구독 중이면 요금제를 고를 일이 없어 터치를 받지 않습니다.

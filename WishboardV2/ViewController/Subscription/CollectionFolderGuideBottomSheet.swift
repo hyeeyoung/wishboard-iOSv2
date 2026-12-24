@@ -51,15 +51,20 @@ final class CollectionFolderGuideBottomSheet: DimmedBottomSheetViewController {
             make.edges.equalToSuperview().inset(16)
         }
 
+        // 맨 위 '신발' 은 컬렉션이라 굵게, 그 아래 폴더들은 SuitD1 입니다.
         let treeStack = UIStackView(arrangedSubviews: [
             Self.treeRow(icon: Image.collectionBlack,
-                         title: "신발", titleColor: .gray_700, indent: 0, badge: nil),
+                         title: "신발", titleTypo: .SuitH4, titleColor: .gray_700,
+                         indent: 0, badge: nil),
             Self.treeRow(icon: Image.folderBlack,
-                         title: "로퍼", titleColor: .gray_700, indent: 32, badge: .possible),
+                         title: "로퍼", titleTypo: .SuitD1, titleColor: .gray_700,
+                         indent: 32, badge: .possible),
             Self.treeRow(icon: Image.folderBlack,
-                         title: "부츠", titleColor: .gray_700, indent: 32, badge: .possible),
+                         title: "부츠", titleTypo: .SuitD1, titleColor: .gray_700,
+                         indent: 32, badge: .possible),
             Self.treeRow(icon: Image.folderGray,
-                         title: "미들 부츠", titleColor: .gray_200, indent: 64, badge: .impossible),
+                         title: "미들 부츠", titleTypo: .SuitD1, titleColor: .gray_200,
+                         indent: 64, badge: .impossible),
         ]).then {
             $0.axis = .vertical
             $0.spacing = 16
@@ -110,6 +115,7 @@ final class CollectionFolderGuideBottomSheet: DimmedBottomSheetViewController {
 
     private static func treeRow(icon: UIImage,
                                 title: String,
+                                titleTypo: TypoStyle,
                                 titleColor: UIColor,
                                 indent: CGFloat,
                                 badge: TreeBadge?) -> UIView {
@@ -118,7 +124,7 @@ final class CollectionFolderGuideBottomSheet: DimmedBottomSheetViewController {
         let iconView = UIImageView(image: icon).then { $0.contentMode = .scaleAspectFit }
         let titleLabel = UILabel().then {
             $0.text = title
-            $0.font = TypoStyle.SuitH4.font
+            $0.font = titleTypo.font
             $0.textColor = titleColor
         }
 

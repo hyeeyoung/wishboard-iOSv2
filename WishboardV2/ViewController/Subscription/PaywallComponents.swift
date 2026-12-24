@@ -238,7 +238,18 @@ final class PaywallBenefitRow: UIView {
 /// 연간 / 월간 카드 한 장.
 final class SubscriptionPlanCard: UIControl {
 
+    /// 평소 / 골랐을 때 테두리 두께
+    private static let normalBorderWidth: CGFloat = 1
+    private static let selectedBorderWidth: CGFloat = 2
+
     private let plan: SubscriptionPlan
+
+    /// 테두리만 맡는 뷰.
+    ///
+    /// `layer.borderWidth` 는 그 레이어의 하위 뷰보다 **위에** 그려집니다.
+    /// 카드에 테두리를 직접 주면, 카드 윗변에 걸친 할인 딱지를 테두리가 가로질러요.
+    /// 그래서 테두리는 맨 아래 깔린 이 뷰가 맡고 딱지는 그 위에 얹습니다.
+    private let borderView = UIView()
 
     private let titleLabel = UILabel().then {
         $0.font = TypoStyle.SuitH3.font
@@ -247,7 +258,7 @@ final class SubscriptionPlanCard: UIControl {
 
     private let captionLabel = UILabel().then {
         $0.font = TypoStyle.SuitD3.font
-        $0.textColor = .gray_300
+        $0.textColor = .gray_600
         $0.numberOfLines = 0
     }
 
@@ -259,7 +270,7 @@ final class SubscriptionPlanCard: UIControl {
 
     private let suffixLabel = UILabel().then {
         $0.font = TypoStyle.SuitD3.font
-        $0.textColor = .gray_300
+        $0.textColor = .gray_600
     }
 
     private var discountBadge: PillLabel?
@@ -270,8 +281,15 @@ final class SubscriptionPlanCard: UIControl {
 
         backgroundColor = .white
         layer.cornerRadius = 12
-        layer.borderWidth = 1
-        layer.borderColor = UIColor.gray_100.cgColor
+
+        borderView.layer.cornerRadius = 12
+        borderView.layer.borderWidth = Self.normalBorderWidth
+        borderView.layer.borderColor = UIColor.gray_100.cgColor
+        borderView.isUserInteractionEnabled = false
+        addSubview(borderView)
+        borderView.snp.makeConstraints { make in
+            make.edges.equalToSuperview()
+        }
 
         titleLabel.text = plan.title
         suffixLabel.text = plan.priceSuffix
@@ -345,8 +363,8 @@ final class SubscriptionPlanCard: UIControl {
     ///
     /// 목업에서 찍어 보면 테두리와 할인 딱지 배경이 같은 연한 초록이라 둘 다 `green_500` 을 씁니다.
     func setSelected(_ selected: Bool) {
-        layer.borderColor = (selected ? UIColor.green_500 : UIColor.gray_100).cgColor
-        layer.borderWidth = selected ? 1.5 : 1
+        borderView.layer.borderColor = (selected ? UIColor.green_500 : UIColor.gray_100).cgColor
+        borderView.layer.borderWidth = selected ? Self.selectedBorderWidth : Self.normalBorderWidth
     }
 }
 

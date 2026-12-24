@@ -207,11 +207,17 @@ final class SubscriptionTermsViewController: UIViewController {
         footnoteLabel.setTypoStyleWithMultiLine(typoStyle: .SuitD3)
     }
 
-    /// 두 요금제를 비교하는 한 문장. 상품을 못 받았으면 금액 부분을 뺍니다.
+    /// 두 요금제를 비교하는 한 문장.
+    ///
+    /// 비교 문장은 항상 붙입니다. 월간 상품을 못 받았을 때만 괄호 안 금액을 빼요.
+    /// (금액은 App Store 가 내려준 값이라 지어낼 수 없습니다.)
     private func priceFootnoteText() -> String {
         let base = "표시 가격은 부가세가 포함된 금액이에요."
-        guard let monthly = store.product(for: .monthly),
-              let percent = store.yearlyDiscountPercent() else { return base }
+        let percent = store.yearlyDiscountPercent() ?? SubscriptionStore.defaultYearlyDiscountPercent
+
+        guard let monthly = store.product(for: .monthly) else {
+            return "\(base) 연간 구독은 월간 12개월보다 약 \(percent)% 저렴해요."
+        }
 
         let twelveMonths = (monthly.price * 12).formatted(monthly.priceFormatStyle)
         return "\(base) 연간 구독은 월간 12개월(\(twelveMonths))보다 약 \(percent)% 저렴해요."
@@ -269,7 +275,8 @@ final class SubscriptionTermsViewController: UIViewController {
 
         let itemStack = UIStackView().then {
             $0.axis = .vertical
-            $0.spacing = 10
+            // 항목 사이는 4. 한 항목이 여러 줄이면 줄 간격(20)으로 이어집니다.
+            $0.spacing = 4
         }
 
         for (index, text) in section.items.enumerated() {
@@ -305,7 +312,7 @@ final class SubscriptionTermsViewController: UIViewController {
             SubscriptionAfterEndRow.makeView($0)
         }).then {
             $0.axis = .vertical
-            $0.spacing = 16
+            $0.spacing = 4
         }
 
         container.addSubview(titleLabel)
