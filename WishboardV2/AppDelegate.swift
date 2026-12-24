@@ -12,6 +12,7 @@ import UserNotifications
 import Core
 import WBNetwork
 import ApplicationLibrary
+import GoogleMobileAds
 
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterDelegate, MessagingDelegate {
@@ -22,6 +23,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
         UserManager.purgeLegacyCredentials()
 
         FirebaseApp.configure()
+
+        // 애드몹. 광고를 받기 전에 한 번 시작해 둬야 합니다.
+        MobileAds.shared.start()
 
         // 믹스패널
         MixpanelTracker.shared.initialize()
