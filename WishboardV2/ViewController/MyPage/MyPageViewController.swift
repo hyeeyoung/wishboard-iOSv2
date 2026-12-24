@@ -20,14 +20,56 @@ struct User {
 }
 
 struct Setting {
+    var id: SettingID
     var title: String
     var type: SettingType
+}
+
+/// 메뉴를 가리키는 이름.
+///
+/// 구독 상태에 따라 메뉴가 중간에 끼고 빠지기 때문에, 줄 번호로 분기하면
+/// 메뉴 하나가 늘어날 때마다 엉뚱한 화면이 열립니다.
+enum SettingID {
+    case pushNotification
+    case changePassword
+    case plus
+    case bulkRegister
+    case howToUse
+    case contact
+    case useTerm
+    case privacyTerm
+    case openSource
+    case version
+    case logout
+    case withdraw
+    case subscriptionTest
 }
 
 enum SettingType {
     case normal(showDivider: Bool) // 일반적인 셀
     case `switch`(isOn: Bool, showDivider: Bool) // 스위치가 있는 셀
     case subTitle(value: String?, showDivider: Bool) // 부제목이 있는 셀
+}
+
+extension SettingType {
+
+    /// 이 메뉴로 한 묶음이 끝나는지. 끝나면 아래에 회색 구분선이 붙습니다.
+    var showsDivider: Bool {
+        switch self {
+        case .normal(let showDivider),
+             .switch(_, let showDivider),
+             .subTitle(_, let showDivider):
+            return showDivider
+        }
+    }
+
+    /// 눌러서 들어갈 수 있는 메뉴인지. 스위치와 버전정보는 눌러도 할 일이 없습니다.
+    var isSelectable: Bool {
+        switch self {
+        case .normal: return true
+        case .switch, .subTitle: return false
+        }
+    }
 }
 
 class MypageViewController: UIViewController {
@@ -50,6 +92,11 @@ class MypageViewController: UIViewController {
         // 탭 VC 는 한 번 만들어지면 계속 살아 있어 viewDidLoad 가 다시 돌지 않습니다.
         // 구독 상태와 프로필은 다른 화면에서도 바뀌므로 들어올 때마다 다시 받습니다.
         viewModel.fetchUserData()
+
+        // 결제·해지는 앱 밖(App Store 시트)에서도 일어나서, 들어올 때마다 확인합니다.
+        _Concurrency.Task { @MainActor in
+            await SubscriptionStore.shared.refreshStatus()
+        }
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -88,6 +135,20 @@ class MypageViewController: UIViewController {
                 self?.mypageView.updateSettings(with: settings)
             }
             .store(in: &cancellables)
+
+        viewModel.$membership
+            .sink { [weak self] membership in
+                self?.mypageView.updateMembership(membership)
+            }
+            .store(in: &cancellables)
+
+        // 구독 상태는 메인 액터에서만 읽을 수 있어 VC 가 받아 뷰모델에 넘깁니다.
+        SubscriptionStore.shared.$membership
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] membership in
+                self?.viewModel.applyMembership(membership)
+            }
+            .store(in: &cancellables)
     }
     
     /// 프로필 이미지를 크게 봅니다. 아이템 상세에서 쓰는 화면을 그대로 씁니다.
@@ -122,58 +183,51 @@ class MypageViewController: UIViewController {
 extension MypageViewController: MypageViewDelegate {
     /// 설정 탭 이벤트
     func didSelectSetting(at indexPath: IndexPath) {
-        let tag = indexPath.row
-        switch tag {
-        case 1:
-            // 비밀번호 변경
+        guard viewModel.settings.indices.contains(indexPath.row) else { return }
+
+        switch viewModel.settings[indexPath.row].id {
+        case .changePassword:
             let vc = ModifyPasswordViewController()
             self.navigationController?.pushViewController(vc, animated: true)
-            break
-        case 2:
-            // 위시리스트 한 번에 등록하기
+
+        case .plus:
+            // 구독 상태와 상관없이 결제 유도 화면으로 들어갑니다.
+            // 구독 중이면 그 화면이 혜택 안내와 해지 버튼을 보여 줍니다.
+            present(PaywallViewController.makePresentable(entryPoint: .myPage), animated: true)
+
+        case .bulkRegister:
             let webVC = BulkRegisterWebViewController()
             webVC.modalPresentationStyle = .fullScreen
             present(webVC, animated: true)
-        case 3:
-            // 위시보드 이용 방법
+
+        case .howToUse:
             self.moveToWebVC(Storage.howToUseLink.rawValue, "위시보드 이용 방법")
-            break
-        case 4:
-            // 문의하기
+
+        case .contact:
             showSendEmail()
-            break
-        case 5:
-            // 이용약관
+
+        case .useTerm:
             self.moveToWebVC(Storage.useTermURL.rawValue, "이용약관")
-            break
-        case 6:
-            // 개인정보처리방침
+
+        case .privacyTerm:
             self.moveToWebVC(Storage.privacyTermURL.rawValue, "개인정보 처리방침")
-            break
-        case 7:
-            // 오픈소스 라이브러리
+
+        case .openSource:
             self.moveToWebVC(Storage.openSourceLibraryURL.rawValue, "오픈소스 라이브러리")
-            break
-        case 9:
-            // 로그아웃
+
+        case .logout:
             self.presentLogoutAlert()
-            break
-        case 10:
-            // 회원탈퇴
+
+        case .withdraw:
             self.moveToWithdrawFeedback()
-            break
-        case 11:
-            // Wish Board Plus 사용해 보기 — 결제 유도 화면
-            present(PaywallViewController.makePresentable(entryPoint: .myPage), animated: true)
-            break
-        #if DEBUG
-        case 12:
-            // 구독 결제 테스트 (디버그 빌드 전용)
+
+        case .subscriptionTest:
+            #if DEBUG
             let vc = SubscriptionTestViewController()
             self.navigationController?.pushViewController(vc, animated: true)
-            break
-        #endif
-        default:
+            #endif
+
+        case .pushNotification, .version:
             break
         }
     }

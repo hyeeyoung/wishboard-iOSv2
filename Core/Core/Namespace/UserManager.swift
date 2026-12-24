@@ -66,6 +66,11 @@ public class UserManager {
     @UserDefault(key: UserDefaultKey.hasAnsweredUsageConsent, defaultValue: false, storage: sharedDefaults)
     public static var hasAnsweredUsageConsent: Bool
 
+    /// 마지막으로 확인한 구독 상태. App Store 응답이 오기 전에 마이페이지를 그리는 데 씁니다.
+    /// 값의 뜻은 `SubscriptionStore.MembershipState` 가 정합니다.
+    @UserDefault(key: UserDefaultKey.plusMembership, defaultValue: nil, storage: sharedDefaults)
+    public static var plusMembership: String?
+
     /// 마지막으로 조회한 프로필 사진 주소.
     ///
     /// 탭바 아이콘을 앱이 켜지자마자 그려야 하는데, 그때는 아직 `/user` 응답이 오기 전입니다.
@@ -87,6 +92,7 @@ public class UserManager {
         // 구독은 애플 계정에 묶여 있지만, 화면에 쓰는 캐시는 계정별로 다시 받아야 합니다.
         sharedDefaults.removeObject(forKey: UserDefaultKey.isPlusSubscriber)
         sharedDefaults.removeObject(forKey: UserDefaultKey.hasAnsweredUsageConsent)
+        sharedDefaults.removeObject(forKey: UserDefaultKey.plusMembership)
         sharedDefaults.removeObject(forKey: UserDefaultKey.profileImageUrl)
         sharedDefaults.removeObject(forKey: legacyPasswordKey)
         sharedDefaults.set(false, forKey: UserDefaultKey.isFirstLogin)
@@ -114,4 +120,5 @@ public struct UserDefaultKey {
     public static let profileImageUrl = "profileImageUrl"
     public static let isPlusSubscriber = "isPlusSubscriber"
     public static let hasAnsweredUsageConsent = "hasAnsweredUsageConsent"
+    public static let plusMembership = "plusMembership"
 }

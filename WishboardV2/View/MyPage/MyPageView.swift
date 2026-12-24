@@ -23,6 +23,7 @@ final class MypageView: UIView {
     weak var delegate: MypageViewDelegate?
     private var settings: [Setting] = []
     private var user: User?
+    private var membership: SubscriptionStore.MembershipState = .stored
     public var moveModifyProfile: (() -> Void)?
     /// 프로필 이미지를 탭했을 때. 등록된 이미지가 있을 때만 불립니다.
     public var showProfileImageDetail: ((String) -> Void)?
@@ -63,6 +64,13 @@ final class MypageView: UIView {
     func updateProfile(with user: User) {
         self.user = user
         tableView.reloadSections(IndexSet(integer: 0), with: .automatic)
+    }
+
+    /// 프로필 딱지를 구독 상태에 맞춥니다.
+    func updateMembership(_ membership: SubscriptionStore.MembershipState) {
+        guard self.membership != membership else { return }
+        self.membership = membership
+        tableView.reloadSections(IndexSet(integer: 0), with: .none)
     }
     
     func updateSettings(with settings: [Setting]) {
@@ -105,30 +113,21 @@ extension MypageView: UITableViewDataSource, UITableViewDelegate {
         }
         
         // 알림설정, 버전정보는 선택이벤트 X
-        switch indexPath.row {
-        case 0, 8:
-            cell.selectionStyle = .none
-        default:
-            cell.selectionStyle = .default
-            break
-        }
-        
+        cell.selectionStyle = setting.type.isSelectable ? .default : .none
+
         return cell
     }
     
     func tableView(_ tableView: UITableView, heightForRowAt indexPath: IndexPath) -> CGFloat {
-        switch indexPath.row {
-        case 1, 8:
-            return 54 + 6
-        default:
-            return 54
-        }
+        guard settings.indices.contains(indexPath.row) else { return 54 }
+        // 묶음이 끝나는 줄은 아래에 구분선이 붙어 그만큼 높습니다.
+        return settings[indexPath.row].type.showsDivider ? 54 + 6 : 54
     }
     
     func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
         guard let user = user else { return nil }
         let headerView = ProfileHeaderView()
-        headerView.configure(with: user)
+        headerView.configure(with: user, membership: membership)
         
         headerView.moveModifyProfile = { [weak self] in
             self?.moveModifyProfile?()

@@ -35,12 +35,17 @@ final class PillLabel: UIView {
     private let label = UILabel()
     private let inset: UIEdgeInsets
 
+    /// 모서리 반경. nil 이면 높이의 절반으로 둥글려 알약 모양이 됩니다.
+    private let fixedCornerRadius: CGFloat?
+
     init(text: String,
          typo: TypoStyle,
          textColor: UIColor,
          backgroundColor: UIColor,
-         inset: UIEdgeInsets = UIEdgeInsets(top: 5, left: 10, bottom: 5, right: 10)) {
+         inset: UIEdgeInsets = UIEdgeInsets(top: 5, left: 10, bottom: 5, right: 10),
+         cornerRadius: CGFloat? = nil) {
         self.inset = inset
+        self.fixedCornerRadius = cornerRadius
         super.init(frame: .zero)
 
         label.text = text
@@ -61,8 +66,7 @@ final class PillLabel: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        // 높이의 절반으로 둥글려 알약 모양을 만듭니다.
-        layer.cornerRadius = bounds.height / 2
+        layer.cornerRadius = fixedCornerRadius ?? (bounds.height / 2)
     }
 
     func setText(_ text: String) {

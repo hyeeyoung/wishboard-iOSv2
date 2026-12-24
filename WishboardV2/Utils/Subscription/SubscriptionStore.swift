@@ -11,6 +11,36 @@ import Combine
 import UIKit
 import Core
 
+// MARK: - 정해지지 않은 정책
+
+// TODO: App Store 와 위시보드 서버 중 무엇을 기준으로 삼을지 아직 정해지지 않았습니다.
+//
+// 구독 정책은 위시보드 계정 기준으로 가기로 했지만, 애플이 쥐고 있어서 서버로는
+// 바꿀 수 없는 부분이 있습니다. 아래 다섯 가지는 정해지는 대로 이 파일부터 고치면 됩니다.
+//
+// 1. 무료 체험 이력
+//    서버가 위시보드 계정 기준으로 알려 줘야 하는데, 지금 응답에 그 필드가 없습니다.
+//    받을 자리는 `applyServerTrialInfo(_:)` 에 준비해 뒀고, 그때까지는
+//    '아직 안 써 봤다'로 보고 체험 문구를 띄웁니다.
+//
+// 2. 둘이 어긋날 때
+//    위시보드 계정은 체험 대상인데 그 기기의 Apple 계정이 이미 체험을 써 봤다면,
+//    애플은 체험을 주지 않고 바로 결제합니다. 마이페이지는 "무료 체험하기"라고
+//    적혀 있는데 결제가 바로 되는 상황입니다. 결제 화면 문구는 애플 기준을 따라
+//    체험 없는 쪽으로 떨어지지만(`isEligibleForTrial`), 그 전에 따로 안내할지는 미정입니다.
+//
+// 3. 구매 복원
+//    복원은 Apple 계정에 묶인 거래를 불러옵니다. 다른 위시보드 계정으로 로그인한
+//    기기에서 복원했을 때 그 구독을 누구 것으로 볼지 정해야 합니다.
+//
+// 4. 구독 해지
+//    해지는 App Store 설정에서 일어나서 서버가 바로 알 수 없습니다.
+//    서버가 애플 알림(App Store Server Notifications)을 받을지 정해야 합니다.
+//
+// 5. 환불
+//    애플이 환불하면 기기에서는 권한이 빠지지만, 서버 상태를 언제 어떻게 맞출지
+//    정해지지 않았습니다.
+
 /// 구독 요금제.
 enum SubscriptionPlan: CaseIterable {
     case yearly
@@ -64,8 +94,43 @@ final class SubscriptionStore: ObservableObject {
     /// 지금 구독 중인지. 앱을 켠 직후에는 마지막으로 저장해 둔 값으로 시작합니다.
     @Published private(set) var isSubscribed: Bool = UserManager.isPlusSubscriber
 
-    /// 무료 체험을 받을 수 있는지. 한 번 써 본 사용자는 false 입니다.
+    /// 지금 결제하면 무료 체험이 붙는지.
+    ///
+    /// App Store 기준이라 "이 **기기의 Apple 계정**으로 결제하면 실제로 어떻게 되는가" 를 말합니다.
+    /// 결제 화면 문구는 실제 결제 결과를 따라야 하므로 이 값을 봅니다.
+    ///
+    /// 반대로 "이 **위시보드 계정**이 체험을 써 봤는가" 는 서버만 알 수 있습니다.
+    /// 마이페이지 메뉴 문구처럼 계정 이력을 묻는 자리에는 쓰면 안 됩니다.
     @Published private(set) var isEligibleForTrial: Bool = true
+
+    /// 마이페이지가 보는 구독 상태. 앱을 켠 직후에는 마지막으로 저장해 둔 값으로 시작합니다.
+    @Published private(set) var membership: MembershipState = .stored
+
+    /// 지금 구독이 무료 체험으로 시작한 건인지. App Store 거래 기준입니다.
+    private var startedWithTrialOffer = false
+
+    /// 서버가 알려 준 무료 체험 정보.
+    ///
+    /// TODO: 아직 받을 곳이 없어 항상 nil 입니다.
+    /// 유저 조회 응답의 `membership` 에 체험 관련 필드가 생기면,
+    /// `UserInfoResponse` 에 추가하고 `applyServerTrialInfo(_:)` 로 넘겨 주세요.
+    /// 지금 서버가 주는 건 `plan` 과 `expiresAt` 뿐이라
+    /// (`SubscriptionTestServer.Membership`), 체험 관련 판단을 할 수 없습니다.
+    private var serverTrialInfo: ServerTrialInfo?
+
+    /// 서버 기준 무료 체험 정보.
+    struct ServerTrialInfo {
+        /// 이 위시보드 계정이 무료 체험을 이미 써 봤는지.
+        let hasUsedFreeTrial: Bool
+        /// 지금이 무료 체험 기간인지.
+        let isInFreeTrial: Bool
+    }
+
+    /// 서버에서 받은 체험 정보를 반영합니다.
+    func applyServerTrialInfo(_ info: ServerTrialInfo) {
+        serverTrialInfo = info
+        updateMembership()
+    }
 
     /// 상품을 불러오는 중인지. 버튼을 잠깐 막는 데 씁니다.
     @Published private(set) var isLoadingProducts: Bool = false
@@ -117,6 +182,8 @@ final class SubscriptionStore: ObservableObject {
             }
             products = mapped
 
+            // 결제 화면에서 체험 안내 문구를 띄울지 정하는 데만 씁니다.
+            // 마이페이지 메뉴 문구는 서버 응답을 따라야 해서 여기를 보지 않습니다.
             if let yearly = mapped[.yearly] {
                 isEligibleForTrial = await yearly.subscription?.isEligibleForIntroOffer ?? false
             }
@@ -135,17 +202,56 @@ final class SubscriptionStore: ObservableObject {
     /// 지금 유효한 구독이 있는지 다시 확인합니다.
     func refreshStatus() async {
         var subscribed = false
+        var inTrial = false
         for await verification in Transaction.currentEntitlements {
             guard case .verified(let transaction) = verification else { continue }
             guard SubscriptionProduct.all.contains(transaction.productID) else { continue }
             // 환불된 거래는 권한에서 빠지지만, 혹시 남아 있어도 걸러 냅니다.
+            // TODO: 서버 상태를 언제 맞출지는 미정입니다. 파일 맨 위 5번.
             if transaction.revocationDate == nil {
                 subscribed = true
+
+                // 무료 체험으로 시작한 구독이면 아직 체험 중입니다.
+                // 체험이 끝나고 결제가 되면 이 값이 없는 새 거래로 바뀝니다.
+                //
+                // 도입 혜택(introductory)에는 선결제·분할 할인도 있어서,
+                // 혜택 종류가 아니라 결제 방식이 무료 체험인지를 봐야 합니다.
+                if transaction.offer?.paymentMode == .freeTrial {
+                    inTrial = true
+                }
             }
         }
 
         isSubscribed = subscribed
+        startedWithTrialOffer = inTrial
         UserManager.isPlusSubscriber = subscribed
+        updateMembership()
+    }
+
+    /// 구독 여부와 체험 정보를 합쳐 마이페이지가 쓸 하나의 상태로 만듭니다.
+    ///
+    /// 체험 관련 판단은 **서버 응답을 따라야 합니다.** App Store 가 알려 주는
+    /// `isEligibleForIntroOffer` 는 위시보드 계정이 아니라 기기에 로그인된 Apple 계정
+    /// 기준이라, 계정을 바꾸면 값이 달라져 여기 쓰면 안 됩니다.
+    private func updateMembership() {
+        let state: MembershipState
+
+        if isSubscribed {
+            // TODO: 체험 중인지도 서버가 알려 줘야 합니다.
+            // 그 전까지는 지금 거래가 체험 혜택으로 시작했는지로 봅니다.
+            // 이건 Apple 계정 이력이 아니라 지금 기기의 거래 자체라 그나마 어긋날 여지가 적습니다.
+            let inTrial = serverTrialInfo?.isInFreeTrial ?? startedWithTrialOffer
+            state = inTrial ? .freeTrial : .subscribed
+        } else {
+            // TODO: 체험 이력은 서버 응답이 들어오기 전까지 알 수 없습니다.
+            // 그때까지는 '아직 안 써 봤다'로 보고 체험 문구를 띄웁니다.
+            // 그래서 지금은 저장해 두는 값에도 '체험을 써 봤다'가 들어갈 일이 없습니다.
+            let hasUsedTrial = serverTrialInfo?.hasUsedFreeTrial ?? false
+            state = .none(trialAvailable: !hasUsedTrial)
+        }
+
+        membership = state
+        state.store()
     }
 
     // MARK: - 구매
@@ -207,6 +313,9 @@ final class SubscriptionStore: ObservableObject {
     }
 
     /// 구매 복원. App Store 와 거래 내역을 다시 맞춥니다.
+    ///
+    /// TODO: 복원한 구독을 어느 위시보드 계정 것으로 볼지 미정입니다. 파일 맨 위 3번.
+    ///
     /// - Returns: 복원된 구독이 있으면 true.
     func restore() async throws -> Bool {
         try await AppStore.sync()
@@ -234,6 +343,8 @@ final class SubscriptionStore: ObservableObject {
     }
 
     /// 애플이 제공하는 구독 관리 시트. 해지는 여기서 이뤄집니다.
+    ///
+    /// TODO: 여기서 해지해도 서버는 바로 알 수 없습니다. 파일 맨 위 4번.
     func openManageSubscriptions() async {
         guard let scene = UIApplication.shared.connectedScenes
             .compactMap({ $0 as? UIWindowScene })
@@ -307,5 +418,78 @@ final class SubscriptionStore: ObservableObject {
         formatter.locale = Locale(identifier: "ko_KR")
         formatter.dateFormat = "M월 d일"
         return formatter.string(from: endDate)
+    }
+}
+
+// MARK: - 구독 상태
+
+extension SubscriptionStore {
+
+    /// 마이페이지의 딱지와 메뉴 문구를 정하는 상태.
+    enum MembershipState: Equatable {
+
+        /// 구독 전. `trialAvailable` 이 true 면 아직 무료 체험을 받을 수 있습니다.
+        ///
+        /// 서버가 위시보드 계정 기준으로 알려 줘야 하는 값입니다.
+        /// App Store 의 `isEligibleForIntroOffer` 는 기기에 로그인된 Apple 계정 기준이라
+        /// 쓰지 않습니다.
+        case none(trialAvailable: Bool)
+
+        /// 무료 체험 중
+        case freeTrial
+
+        /// 유료 구독 중
+        case subscribed
+
+        /// 구독 중이거나 체험 중인지.
+        var hasPlus: Bool {
+            switch self {
+            case .none: return false
+            case .freeTrial, .subscribed: return true
+            }
+        }
+
+        /// 프로필 옆 딱지 문구. 구독 전에는 딱지가 없습니다.
+        var badgeText: String? {
+            switch self {
+            case .none: return nil
+            case .freeTrial: return "Plus 체험 중"
+            case .subscribed: return "Plus"
+            }
+        }
+
+        /// 마이페이지 메뉴 문구.
+        var menuTitle: String {
+            switch self {
+            case .none(trialAvailable: true): return "Wish Board Plus 무료 체험하기"
+            case .none(trialAvailable: false): return "Wish Board Plus 사용해 보기"
+            case .freeTrial, .subscribed: return "Wish Board Plus 혜택"
+            }
+        }
+
+        // MARK: 저장
+
+        private static let freeTrialKey = "freeTrial"
+        private static let subscribedKey = "subscribed"
+        private static let trialUsedKey = "noneTrialUsed"
+
+        /// 마지막으로 저장해 둔 값. App Store 응답을 기다리는 동안 씁니다.
+        static var stored: MembershipState {
+            switch UserManager.plusMembership {
+            case freeTrialKey: return .freeTrial
+            case subscribedKey: return .subscribed
+            case trialUsedKey: return .none(trialAvailable: false)
+            default: return .none(trialAvailable: true)
+            }
+        }
+
+        func store() {
+            switch self {
+            case .freeTrial: UserManager.plusMembership = Self.freeTrialKey
+            case .subscribed: UserManager.plusMembership = Self.subscribedKey
+            case .none(trialAvailable: false): UserManager.plusMembership = Self.trialUsedKey
+            case .none(trialAvailable: true): UserManager.plusMembership = ""
+            }
+        }
     }
 }

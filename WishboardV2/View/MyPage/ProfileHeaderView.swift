@@ -32,9 +32,20 @@ class ProfileHeaderView: UIView {
     let modifyButton = EditPillButton().then{
         $0.configure(title: Button.edit, style: .edit)
     }
+    /// 구독 중일 때만 닉네임 위에 붙는 딱지. (#228)
+    private let plusBadge = PillLabel(text: "Plus",
+                                      typo: .SuitH5,
+                                      textColor: .white,
+                                      backgroundColor: .gray_700,
+                                      inset: UIEdgeInsets(top: 3, left: 7, bottom: 3, right: 7),
+                                      cornerRadius: 6)
     let dividerView = UIView().then {
         $0.backgroundColor = .gray_50
     }
+
+    /// 딱지가 없을 때와 있을 때의 닉네임 위치.
+    private static let nicknameTopWithoutBadge: CGFloat = 45
+    private static let nicknameTopWithBadge: CGFloat = 61
     
     // MARK: - Life Cycle
     
@@ -66,6 +77,7 @@ class ProfileHeaderView: UIView {
         )
 
         addSubview(profileImage)
+        addSubview(plusBadge)
         addSubview(userNameLabel)
         addSubview(emailLabel)
         addSubview(modifyButton)
@@ -79,8 +91,13 @@ class ProfileHeaderView: UIView {
         }
         userNameLabel.snp.makeConstraints { make in
             make.leading.equalTo(profileImage.snp.trailing).offset(16)
-            make.top.equalToSuperview().offset(45)
+            make.top.equalToSuperview().offset(Self.nicknameTopWithoutBadge)
             make.trailing.equalTo(modifyButton.snp.leading).offset(-18)
+        }
+        plusBadge.snp.makeConstraints { make in
+            make.leading.equalTo(userNameLabel)
+            make.bottom.equalTo(userNameLabel.snp.top).offset(-4)
+            make.trailing.lessThanOrEqualTo(modifyButton.snp.leading).offset(-18)
         }
         emailLabel.snp.makeConstraints { make in
             make.top.equalTo(userNameLabel.snp.bottom).offset(8)
@@ -100,7 +117,21 @@ class ProfileHeaderView: UIView {
         }
     }
     
-    func configure(with user: User) {
+    func configure(with user: User, membership: SubscriptionStore.MembershipState = .stored) {
+        // 딱지가 붙으면 그만큼 닉네임을 아래로 내립니다.
+        if let badgeText = membership.badgeText {
+            plusBadge.isHidden = false
+            plusBadge.setText(badgeText)
+        } else {
+            plusBadge.isHidden = true
+        }
+
+        userNameLabel.snp.updateConstraints { make in
+            make.top.equalToSuperview().offset(
+                membership.badgeText == nil ? Self.nicknameTopWithoutBadge : Self.nicknameTopWithBadge
+            )
+        }
+
         let url = user.profileImageUrl
         profileImageUrl = (url?.isEmpty == false) ? url : nil
         profileImage.loadImage(from: url ?? "", placeholder: Image.defaultProfile)
