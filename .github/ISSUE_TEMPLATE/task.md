@@ -1,7 +1,7 @@
 ---
-name: Agent Task
-about: AX 에이전트 작업 요청
-labels: agent-task
+name: Task
+about: 작업 요청
+labels: task
 ---
 
 ## 작업 유형
@@ -17,12 +17,8 @@ labels: agent-task
 <!-- Before: -->
 <!-- After: -->
 
-## 캡처할 화면 (선택)
-<!-- 예: WishlistView - 아이템 3개 있는 상태 -->
-<!-- 없으면 캡처 스킵 -->
-
 ## 관련 파일 (선택)
-<!-- 에이전트가 참고할 파일 경로 -->
+<!-- 참고할 파일 경로 -->
 
 ## 디자인 참고 (선택)
 <!-- 이미지 첨부 가능 -->
