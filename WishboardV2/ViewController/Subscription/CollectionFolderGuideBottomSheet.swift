@@ -51,10 +51,10 @@ final class CollectionFolderGuideBottomSheet: DimmedBottomSheetViewController {
             make.edges.equalToSuperview().inset(16)
         }
 
-        // 맨 위 '신발' 은 컬렉션이라 굵게, 그 아래 폴더들은 SuitD1 입니다.
+        // 맨 위 '신발' 은 컬렉션이라 SuitH3, 그 아래 폴더들은 SuitD1 입니다.
         let treeStack = UIStackView(arrangedSubviews: [
             Self.treeRow(icon: Image.collectionBlack,
-                         title: "신발", titleTypo: .SuitH4, titleColor: .gray_700,
+                         title: "신발", titleTypo: .SuitH3, titleColor: .gray_700,
                          indent: 0, badge: nil),
             Self.treeRow(icon: Image.folderBlack,
                          title: "로퍼", titleTypo: .SuitD1, titleColor: .gray_700,
