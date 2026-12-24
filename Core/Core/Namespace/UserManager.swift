@@ -53,6 +53,13 @@ public class UserManager {
     /// 서버가 내려주는 유저 ID. 믹스패널 사용자 식별에 씁니다.
     @UserDefault(key: UserDefaultKey.userId, defaultValue: nil, storage: sharedDefaults)
     public static var userId: Int?
+
+    /// 마지막으로 조회한 프로필 사진 주소.
+    ///
+    /// 탭바 아이콘을 앱이 켜지자마자 그려야 하는데, 그때는 아직 `/user` 응답이 오기 전입니다.
+    /// 저장해 둔 주소로 먼저 그리고, 응답이 오면 바뀐 경우에만 다시 그립니다.
+    @UserDefault(key: UserDefaultKey.profileImageUrl, defaultValue: nil, storage: sharedDefaults)
+    public static var profileImageUrl: String?
     
     /// 예전 버전이 평문으로 저장해 두던 비밀번호 키. 지우기 위해서만 남겨 둡니다.
     private static let legacyPasswordKey = "password"
@@ -65,6 +72,7 @@ public class UserManager {
         // 계정을 바꿔 로그인했을 때 이전 사용자의 닉네임이 보이지 않도록 함께 지웁니다.
         sharedDefaults.removeObject(forKey: UserDefaultKey.tempNickname)
         sharedDefaults.removeObject(forKey: UserDefaultKey.userId)
+        sharedDefaults.removeObject(forKey: UserDefaultKey.profileImageUrl)
         sharedDefaults.removeObject(forKey: legacyPasswordKey)
         sharedDefaults.set(false, forKey: UserDefaultKey.isFirstLogin)
     }
@@ -88,4 +96,5 @@ public struct UserDefaultKey {
     public static let tempNickname = "tempNickname"
     public static let gridColumnType = "gridColumnType"
     public static let userId = "userId"
+    public static let profileImageUrl = "profileImageUrl"
 }
