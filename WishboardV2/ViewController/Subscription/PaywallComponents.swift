@@ -338,11 +338,14 @@ final class SubscriptionPlanCard: UIControl {
     }
 
     /// 카드 위에 걸치는 '약 17% 할인 🎉' 딱지.
-    func setDiscountBadge(_ text: String?) {
-        discountBadge?.removeFromSuperview()
-        discountBadge = nil
-
-        guard let text else { return }
+    ///
+    /// 구독 상태나 상품 조회 결과와 상관없이 항상 보입니다. 바뀌는 건 퍼센트 숫자뿐이라
+    /// 이미 붙어 있으면 글자만 갈아 끼웁니다.
+    func setDiscountBadge(_ text: String) {
+        if let discountBadge {
+            discountBadge.setText(text)
+            return
+        }
 
         let badge = PillLabel(text: text,
                               typo: .SuitH5,

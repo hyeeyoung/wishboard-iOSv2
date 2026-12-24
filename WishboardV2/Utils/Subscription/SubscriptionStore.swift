@@ -400,6 +400,12 @@ final class SubscriptionStore: ObservableObject {
         return perMonth.formatted(yearly.priceFormatStyle)
     }
 
+    /// 상품을 아직 못 받았을 때 '약 N% 할인' 에 쓰는 기본값.
+    ///
+    /// 국내 가격(연 19,000원 / 월 1,900원) 기준입니다. 딱지는 항상 떠야 해서 두는 값이고,
+    /// 상품이 들어오면 그 스토어프론트의 실제 가격으로 계산한 값으로 바뀝니다.
+    static let defaultYearlyDiscountPercent = 17
+
     /// 연간이 월간 12개월보다 몇 % 싼지. 두 상품이 다 있어야 계산됩니다.
     func yearlyDiscountPercent() -> Int? {
         guard let yearly = products[.yearly],
