@@ -131,6 +131,7 @@ final class PaywallBenefitRow: UIView {
             addSubview(badge)
             badge.snp.makeConstraints { make in
                 make.leading.equalTo(titleLabel.snp.trailing).offset(6)
+                make.trailing.lessThanOrEqualToSuperview()
                 make.centerY.equalTo(titleLabel)
             }
         }

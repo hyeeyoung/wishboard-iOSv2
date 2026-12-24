@@ -456,7 +456,13 @@ final class PaywallViewController: UIViewController {
             .sink { [weak self] _ in
                 self?.updatePlanCards()
                 self?.updateFloatingTexts()
+                self?.updateCTAAvailability()
             }
+            .store(in: &cancellables)
+
+        store.$isLoadingProducts
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.updateCTAAvailability() }
             .store(in: &cancellables)
 
         store.$isSubscribed
@@ -465,6 +471,13 @@ final class PaywallViewController: UIViewController {
                 self?.applySubscribedState(isSubscribed)
             }
             .store(in: &cancellables)
+    }
+
+    /// 가격을 못 받은 상태에서 결제를 누르면 오류만 나므로, 받을 때까지 버튼을 잠급니다.
+    private func updateCTAAvailability() {
+        guard !isPurchasing else { return }
+        ctaButton.isEnabled = store.product(for: selectedPlan) != nil
+        ctaButton.alpha = ctaButton.isEnabled ? 1 : 0.4
     }
 
     /// 구독 중이면 플로팅 영역 대신 해지 버튼을 보여 줍니다.
@@ -555,12 +568,14 @@ final class PaywallViewController: UIViewController {
         selectedPlan = .yearly
         updatePlanCards()
         updateFloatingTexts()
+        updateCTAAvailability()
     }
 
     @objc private func monthlyTapped() {
         selectedPlan = .monthly
         updatePlanCards()
         updateFloatingTexts()
+        updateCTAAvailability()
     }
 
     @objc private func purchaseTapped() {
@@ -571,13 +586,17 @@ final class PaywallViewController: UIViewController {
         _Concurrency.Task { @MainActor in
             defer {
                 self.isPurchasing = false
-                self.ctaButton.isEnabled = true
+                self.updateCTAAvailability()
             }
             do {
                 let outcome = try await store.purchase(selectedPlan)
                 switch outcome {
                 case .success:
-                    presentUsageConsentIfNeeded()
+                    // 애플 결제 시트가 닫히는 중에 바로 띄우면 UIKit 이 그냥 무시합니다.
+                    // 한 턴 미뤄 닫힘이 끝난 뒤에 올립니다.
+                    DispatchQueue.main.async { [weak self] in
+                        self?.presentUsageConsentIfNeeded()
+                    }
                 case .cancelled, .pending:
                     break
                 }
@@ -604,11 +623,11 @@ final class PaywallViewController: UIViewController {
     }
 
     @objc private func useTermTapped() {
-        presentWebView(Storage.plusUseTermURL.rawValue)
+        presentWebView(Storage.plusUseTermURL.rawValue, title: "이용약관")
     }
 
     @objc private func privacyTermTapped() {
-        presentWebView(Storage.plusPrivacyTermURL.rawValue)
+        presentWebView(Storage.plusPrivacyTermURL.rawValue, title: "개인정보 처리방침")
     }
 
     @objc private func cancelTapped() {
@@ -649,9 +668,10 @@ final class PaywallViewController: UIViewController {
         present(sheet, animated: false)
     }
 
-    private func presentWebView(_ urlString: String) {
+    private func presentWebView(_ urlString: String, title: String) {
         let vc = WebViewController()
         vc.webURL = urlString
+        vc.setUpTitle(title)
         navigationController?.pushViewController(vc, animated: true)
     }
 

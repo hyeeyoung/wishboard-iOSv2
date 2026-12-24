@@ -12,6 +12,7 @@ import UIKit
 import SnapKit
 import Then
 import MessageUI
+import Combine
 import Core
 
 final class SubscriptionTermsViewController: UIViewController {
@@ -19,6 +20,12 @@ final class SubscriptionTermsViewController: UIViewController {
     private static let sideInset: CGFloat = 20
 
     private let store = SubscriptionStore.shared
+    private var cancellables = Set<AnyCancellable>()
+
+    // 상품 응답이 늦게 와도 화면이 '-' 로 굳지 않도록 들고 있습니다.
+    private let monthlyPriceLabel = UILabel()
+    private let yearlyPriceLabel = UILabel()
+    private let footnoteLabel = UILabel().then { $0.numberOfLines = 0 }
 
     // MARK: - 상단바
 
@@ -56,6 +63,7 @@ final class SubscriptionTermsViewController: UIViewController {
 
         setupLayout()
         buildContent()
+        bindStore()
 
         backButton.addTarget(self, action: #selector(backTapped), for: .touchUpInside)
     }
@@ -128,10 +136,10 @@ final class SubscriptionTermsViewController: UIViewController {
                               inset: UIEdgeInsets(top: 7, left: 12, bottom: 7, right: 12))
 
         let monthlyCard = Self.priceCard(title: "월간 구독",
-                                         price: store.priceText(for: .monthly) ?? "-",
+                                         priceLabel: monthlyPriceLabel,
                                          caption: "매월 자동 결제")
         let yearlyCard = Self.priceCard(title: "연간 구독",
-                                        price: store.priceText(for: .yearly) ?? "-",
+                                        priceLabel: yearlyPriceLabel,
                                         caption: "1년마다 자동 결제")
 
         let cardStack = UIStackView(arrangedSubviews: [monthlyCard, yearlyCard]).then {
@@ -140,10 +148,8 @@ final class SubscriptionTermsViewController: UIViewController {
             $0.distribution = .fillEqually
         }
 
-        let footnote = UILabel().then { $0.numberOfLines = 0 }
-        footnote.text = priceFootnoteText()
+        let footnote = footnoteLabel
         footnote.textColor = .gray_300
-        footnote.setTypoStyleWithMultiLine(typoStyle: .SuitD3)
 
         box.addSubview(badge)
         box.addSubview(cardStack)
@@ -163,7 +169,29 @@ final class SubscriptionTermsViewController: UIViewController {
             make.bottom.equalToSuperview().offset(-16)
         }
 
+        applyPrices()
         return box
+    }
+
+    /// App Store 응답을 기다렸다가 받는 대로 금액을 다시 씁니다.
+    private func bindStore() {
+        store.$products
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.applyPrices() }
+            .store(in: &cancellables)
+
+        _Concurrency.Task { @MainActor in
+            await store.loadProducts()
+        }
+    }
+
+    /// 아직 상품을 못 받았으면 금액 자리에 '-' 를 둡니다.
+    private func applyPrices() {
+        monthlyPriceLabel.text = store.priceText(for: .monthly) ?? "-"
+        yearlyPriceLabel.text = store.priceText(for: .yearly) ?? "-"
+
+        footnoteLabel.text = priceFootnoteText()
+        footnoteLabel.setTypoStyleWithMultiLine(typoStyle: .SuitD3)
     }
 
     /// 두 요금제를 비교하는 한 문장. 상품을 못 받았으면 금액 부분을 뺍니다.
@@ -176,7 +204,7 @@ final class SubscriptionTermsViewController: UIViewController {
         return "\(base) 연간 구독은 월간 12개월(\(twelveMonths))보다 약 \(percent)% 저렴해요."
     }
 
-    private static func priceCard(title: String, price: String, caption: String) -> UIView {
+    private static func priceCard(title: String, priceLabel: UILabel, caption: String) -> UIView {
         let card = UIView().then {
             $0.backgroundColor = .white
             $0.layer.cornerRadius = 10
@@ -187,13 +215,10 @@ final class SubscriptionTermsViewController: UIViewController {
             $0.font = TypoStyle.SuitD3.font
             $0.textColor = .gray_300
         }
-        let priceLabel = UILabel().then {
-            $0.text = price
-            $0.font = TypoStyle.SuitH1.font
-            $0.textColor = .gray_700
-            $0.adjustsFontSizeToFitWidth = true
-            $0.minimumScaleFactor = 0.7
-        }
+        priceLabel.font = TypoStyle.SuitH1.font
+        priceLabel.textColor = .gray_700
+        priceLabel.adjustsFontSizeToFitWidth = true
+        priceLabel.minimumScaleFactor = 0.7
         let captionLabel = UILabel().then {
             $0.text = caption
             $0.font = TypoStyle.SuitD3.font
@@ -353,16 +378,17 @@ final class SubscriptionTermsViewController: UIViewController {
     }
 
     @objc private func useTermTapped() {
-        pushWebView(Storage.plusUseTermURL.rawValue)
+        pushWebView(Storage.plusUseTermURL.rawValue, title: "이용약관")
     }
 
     @objc private func privacyTermTapped() {
-        pushWebView(Storage.plusPrivacyTermURL.rawValue)
+        pushWebView(Storage.plusPrivacyTermURL.rawValue, title: "개인정보 처리방침")
     }
 
-    private func pushWebView(_ urlString: String) {
+    private func pushWebView(_ urlString: String, title: String) {
         let vc = WebViewController()
         vc.webURL = urlString
+        vc.setUpTitle(title)
         navigationController?.pushViewController(vc, animated: true)
     }
 }

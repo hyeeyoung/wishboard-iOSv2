@@ -34,8 +34,11 @@ class DimmedBottomSheetViewController: UIViewController {
         $0.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
     }
 
-    /// 내용을 담는 영역. 아래쪽은 safe area 까지 띄워 둡니다.
+    /// 내용을 담는 영역. 아래쪽은 홈 인디케이터만큼 더 띄웁니다.
     let contentView = UIView()
+
+    /// 내용과 시트 아래 끝 사이의 간격. 홈 인디케이터가 있는 기기에서는 그만큼 늘어납니다.
+    private var contentBottomInset: CGFloat = 16
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -54,9 +57,10 @@ class DimmedBottomSheetViewController: UIViewController {
             make.bottom.equalToSuperview().offset(Self.hiddenOffset)
         }
 
+        // 아래쪽을 화면이 아니라 시트에 묶어야 시트를 내릴 때 내용도 같이 내려갑니다.
         contentView.snp.makeConstraints { make in
             make.top.horizontalEdges.equalToSuperview()
-            make.bottom.equalTo(view.safeAreaLayoutGuide).offset(-16)
+            make.bottom.equalToSuperview().offset(-contentBottomInset)
         }
 
         dimView.addGestureRecognizer(
@@ -72,6 +76,18 @@ class DimmedBottomSheetViewController: UIViewController {
                 make.bottom.equalToSuperview().offset(0)
             }
             self.view.layoutIfNeeded()
+        }
+    }
+
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+
+        let inset = 16 + view.safeAreaInsets.bottom
+        guard inset != contentBottomInset else { return }
+        contentBottomInset = inset
+
+        contentView.snp.updateConstraints { make in
+            make.bottom.equalToSuperview().offset(-inset)
         }
     }
 

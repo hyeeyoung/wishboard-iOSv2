@@ -13,42 +13,6 @@ import SnapKit
 import Then
 import Core
 
-/// 컬렉션과 폴더에 쓰는 아이콘.
-///
-/// 디자인에 첨부된 svg 를 아직 프로젝트에 넣지 못해, 탭바의 폴더 글리프를 색만 바꿔 쓰고
-/// 컬렉션 아이콘은 그 글리프를 두 번 겹쳐 그려 만듭니다. 원본 svg 가 들어오면 이 부분은
-/// `Image` 네임스페이스에서 꺼내 쓰도록 바꾸면 됩니다.
-enum SubscriptionIcons {
-
-    private static let glyph = Image.folderTab.withRenderingMode(.alwaysTemplate)
-
-    /// 폴더 하나.
-    static func folder(_ color: UIColor) -> UIImage {
-        let size = CGSize(width: 20, height: 19)
-        return UIGraphicsImageRenderer(size: size).image { _ in
-            color.set()
-            glyph.draw(in: CGRect(origin: .zero, size: size))
-        }.withRenderingMode(.alwaysOriginal)
-    }
-
-    /// 폴더 두 개를 겹친 컬렉션 아이콘. 겹치는 자리에 흰 테두리를 둬 경계를 보이게 합니다.
-    static func collection(_ color: UIColor) -> UIImage {
-        let size = CGSize(width: 20, height: 19)
-        return UIGraphicsImageRenderer(size: size).image { _ in
-            // 뒤쪽 폴더
-            color.set()
-            glyph.draw(in: CGRect(x: 3, y: 0, width: 17, height: 15))
-
-            // 앞쪽 폴더를 조금 키워 흰색으로 먼저 깔면 테두리처럼 보입니다.
-            UIColor.white.set()
-            glyph.draw(in: CGRect(x: -1.2, y: 2.6, width: 19.4, height: 17.6))
-
-            color.set()
-            glyph.draw(in: CGRect(x: 0, y: 4, width: 17, height: 15))
-        }.withRenderingMode(.alwaysOriginal)
-    }
-}
-
 final class CollectionFolderGuideBottomSheet: DimmedBottomSheetViewController {
 
     private let closeBtn = DimmedBottomSheetViewController.closeButton()
@@ -88,13 +52,13 @@ final class CollectionFolderGuideBottomSheet: DimmedBottomSheetViewController {
         }
 
         let treeStack = UIStackView(arrangedSubviews: [
-            Self.treeRow(icon: SubscriptionIcons.collection(.gray_700),
+            Self.treeRow(icon: Image.collectionBlack,
                          title: "신발", titleColor: .gray_700, indent: 0, badge: nil),
-            Self.treeRow(icon: SubscriptionIcons.folder(.gray_700),
+            Self.treeRow(icon: Image.folderBlack,
                          title: "로퍼", titleColor: .gray_700, indent: 32, badge: .possible),
-            Self.treeRow(icon: SubscriptionIcons.folder(.gray_700),
+            Self.treeRow(icon: Image.folderBlack,
                          title: "부츠", titleColor: .gray_700, indent: 32, badge: .possible),
-            Self.treeRow(icon: SubscriptionIcons.folder(.gray_150),
+            Self.treeRow(icon: Image.folderGray,
                          title: "미들 부츠", titleColor: .gray_200, indent: 64, badge: .impossible),
         ]).then {
             $0.axis = .vertical
@@ -164,8 +128,8 @@ final class CollectionFolderGuideBottomSheet: DimmedBottomSheetViewController {
         iconView.snp.makeConstraints { make in
             make.leading.equalToSuperview().offset(indent)
             make.centerY.equalToSuperview()
-            make.width.equalTo(20)
-            make.height.equalTo(19)
+            make.width.equalTo(22)
+            make.height.equalTo(21)
             make.top.bottom.equalToSuperview().priority(.high)
         }
         titleLabel.snp.makeConstraints { make in
