@@ -23,6 +23,7 @@ let package = Package(
         .package(url: "https://github.com/onevcat/Kingfisher.git", from: "8.0.0"),
         .package(url: "https://github.com/guoyingtao/Mantis.git", from: "2.28.0"),
         .package(url: "https://github.com/mixpanel/mixpanel-swift.git", from: "7.1.0"),
+        .package(url: "https://github.com/googleads/swift-package-manager-google-mobile-ads.git", from: "13.13.0"),
     ],
     targets: [
         .target(
@@ -33,6 +34,7 @@ let package = Package(
                            .product(name: "FirebaseAnalytics", package: "firebase-ios-sdk"),
                            .product(name: "FirebaseCrashlytics", package: "firebase-ios-sdk"),
                            .product(name: "Lottie", package: "lottie-spm"),
+                           .product(name: "GoogleMobileAds", package: "swift-package-manager-google-mobile-ads"),
                           ]),
         .testTarget(
             name: "ApplicationLibraryTests",

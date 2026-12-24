@@ -179,6 +179,9 @@ final class AddViewController: UIViewController {
         _Concurrency.Task {
             try? await self.viewModel.fetchFolders()
         }
+
+        // 저장이 끝나는 순간 바로 띄울 수 있도록, 사용자가 입력하는 동안 광고를 미리 받아 둡니다.
+        InterstitialAdManager.shared.preload()
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -919,16 +922,20 @@ extension AddViewController: AddToolBarDelegate {
                 self.addView.hideLoading()
 
                 self.dismiss(animated: true) {
-                    // 스낵바 노출
-                    if self.type == .manual {
-                        SnackBar.shared.show(type: .addItem)
-                    } else if self.type == .modify {
-                        SnackBar.shared.show(type: .modifyItem)
-                    }
+                    // 전면광고를 먼저 띄우고, 닫힌 뒤에 원래 흐름을 이어 갑니다.
+                    // 준비된 광고가 없으면 기다리지 않고 바로 이어집니다.
+                    InterstitialAdManager.shared.show {
+                        // 스낵바 노출
+                        if self.type == .manual {
+                            SnackBar.shared.show(type: .addItem)
+                        } else if self.type == .modify {
+                            SnackBar.shared.show(type: .modifyItem)
+                        }
 
-                    // 화면이 닫힌 뒤에 이동해야 이동 대상이 가려지지 않습니다.
-                    if let addedItem = addedItem {
-                        self.addCompletionAction?(addedItem)
+                        // 화면이 닫힌 뒤에 이동해야 이동 대상이 가려지지 않습니다.
+                        if let addedItem = addedItem {
+                            self.addCompletionAction?(addedItem)
+                        }
                     }
                 }
                 self.confirmAction?()
