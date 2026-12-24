@@ -64,14 +64,43 @@ final class SubscriptionStore: ObservableObject {
     /// 지금 구독 중인지. 앱을 켠 직후에는 마지막으로 저장해 둔 값으로 시작합니다.
     @Published private(set) var isSubscribed: Bool = UserManager.isPlusSubscriber
 
-    /// 무료 체험을 받을 수 있는지. 한 번 써 본 사용자는 false 입니다.
+    /// 지금 결제하면 무료 체험이 붙는지.
+    ///
+    /// App Store 기준이라 "이 **기기의 Apple 계정**으로 결제하면 실제로 어떻게 되는가" 를 말합니다.
+    /// 결제 화면 문구는 실제 결제 결과를 따라야 하므로 이 값을 봅니다.
+    ///
+    /// 반대로 "이 **위시보드 계정**이 체험을 써 봤는가" 는 서버만 알 수 있습니다.
+    /// 마이페이지 메뉴 문구처럼 계정 이력을 묻는 자리에는 쓰면 안 됩니다.
     @Published private(set) var isEligibleForTrial: Bool = true
 
     /// 마이페이지가 보는 구독 상태. 앱을 켠 직후에는 마지막으로 저장해 둔 값으로 시작합니다.
     @Published private(set) var membership: MembershipState = .stored
 
-    /// 지금 구독이 무료 체험으로 시작한 건인지.
-    private var isInFreeTrial = false
+    /// 지금 구독이 무료 체험으로 시작한 건인지. App Store 거래 기준입니다.
+    private var startedWithTrialOffer = false
+
+    /// 서버가 알려 준 무료 체험 정보.
+    ///
+    /// TODO: 아직 받을 곳이 없어 항상 nil 입니다.
+    /// 유저 조회 응답의 `membership` 에 체험 관련 필드가 생기면,
+    /// `UserInfoResponse` 에 추가하고 `applyServerTrialInfo(_:)` 로 넘겨 주세요.
+    /// 지금 서버가 주는 건 `plan` 과 `expiresAt` 뿐이라
+    /// (`SubscriptionTestServer.Membership`), 체험 관련 판단을 할 수 없습니다.
+    private var serverTrialInfo: ServerTrialInfo?
+
+    /// 서버 기준 무료 체험 정보.
+    struct ServerTrialInfo {
+        /// 이 위시보드 계정이 무료 체험을 이미 써 봤는지.
+        let hasUsedFreeTrial: Bool
+        /// 지금이 무료 체험 기간인지.
+        let isInFreeTrial: Bool
+    }
+
+    /// 서버에서 받은 체험 정보를 반영합니다.
+    func applyServerTrialInfo(_ info: ServerTrialInfo) {
+        serverTrialInfo = info
+        updateMembership()
+    }
 
     /// 상품을 불러오는 중인지. 버튼을 잠깐 막는 데 씁니다.
     @Published private(set) var isLoadingProducts: Bool = false
@@ -123,9 +152,10 @@ final class SubscriptionStore: ObservableObject {
             }
             products = mapped
 
+            // 결제 화면에서 체험 안내 문구를 띄울지 정하는 데만 씁니다.
+            // 마이페이지 메뉴 문구는 서버 응답을 따라야 해서 여기를 보지 않습니다.
             if let yearly = mapped[.yearly] {
                 isEligibleForTrial = await yearly.subscription?.isEligibleForIntroOffer ?? false
-                updateMembership()
             }
         } catch {
             // 네트워크가 끊겼을 때입니다. 화면은 가격 없이 그려지고, 다시 들어오면 재시도합니다.
@@ -152,25 +182,41 @@ final class SubscriptionStore: ObservableObject {
 
                 // 무료 체험으로 시작한 구독이면 아직 체험 중입니다.
                 // 체험이 끝나고 결제가 되면 이 값이 없는 새 거래로 바뀝니다.
-                if transaction.offerType == .introductory {
+                //
+                // 도입 혜택(introductory)에는 선결제·분할 할인도 있어서,
+                // 혜택 종류가 아니라 결제 방식이 무료 체험인지를 봐야 합니다.
+                if transaction.offer?.paymentMode == .freeTrial {
                     inTrial = true
                 }
             }
         }
 
         isSubscribed = subscribed
-        isInFreeTrial = inTrial
+        startedWithTrialOffer = inTrial
         UserManager.isPlusSubscriber = subscribed
         updateMembership()
     }
 
-    /// 구독 여부와 체험 자격을 합쳐 마이페이지가 쓸 하나의 상태로 만듭니다.
+    /// 구독 여부와 체험 정보를 합쳐 마이페이지가 쓸 하나의 상태로 만듭니다.
+    ///
+    /// 체험 관련 판단은 **서버 응답을 따라야 합니다.** App Store 가 알려 주는
+    /// `isEligibleForIntroOffer` 는 위시보드 계정이 아니라 기기에 로그인된 Apple 계정
+    /// 기준이라, 계정을 바꾸면 값이 달라져 여기 쓰면 안 됩니다.
     private func updateMembership() {
         let state: MembershipState
+
         if isSubscribed {
-            state = isInFreeTrial ? .freeTrial : .subscribed
+            // TODO: 체험 중인지도 서버가 알려 줘야 합니다.
+            // 그 전까지는 지금 거래가 체험 혜택으로 시작했는지로 봅니다.
+            // 이건 Apple 계정 이력이 아니라 지금 기기의 거래 자체라 그나마 어긋날 여지가 적습니다.
+            let inTrial = serverTrialInfo?.isInFreeTrial ?? startedWithTrialOffer
+            state = inTrial ? .freeTrial : .subscribed
         } else {
-            state = .none(trialAvailable: isEligibleForTrial)
+            // TODO: 체험 이력은 서버 응답이 들어오기 전까지 알 수 없습니다.
+            // 그때까지는 '아직 안 써 봤다'로 보고 체험 문구를 띄웁니다.
+            // 그래서 지금은 저장해 두는 값에도 '체험을 써 봤다'가 들어갈 일이 없습니다.
+            let hasUsedTrial = serverTrialInfo?.hasUsedFreeTrial ?? false
+            state = .none(trialAvailable: !hasUsedTrial)
         }
 
         membership = state
@@ -348,9 +394,9 @@ extension SubscriptionStore {
 
         /// 구독 전. `trialAvailable` 이 true 면 아직 무료 체험을 받을 수 있습니다.
         ///
-        /// 이 값은 서버가 아니라 App Store 가 알려 줍니다
-        /// (`isEligibleForIntroOffer`). 체험 이력은 Apple 계정의 구독 그룹 단위로
-        /// 관리되기 때문에, 위시보드 계정이 아니라 기기에 로그인된 Apple 계정이 기준입니다.
+        /// 서버가 위시보드 계정 기준으로 알려 줘야 하는 값입니다.
+        /// App Store 의 `isEligibleForIntroOffer` 는 기기에 로그인된 Apple 계정 기준이라
+        /// 쓰지 않습니다.
         case none(trialAvailable: Bool)
 
         /// 무료 체험 중

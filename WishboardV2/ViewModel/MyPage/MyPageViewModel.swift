@@ -18,7 +18,10 @@ class MypageViewModel {
     @Published var settings: [Setting]
 
     /// 구독 상태. 프로필 딱지와 Plus 메뉴 문구가 여기를 따라갑니다.
-    @Published var membership: SubscriptionStore.MembershipState = SubscriptionStore.shared.membership
+    ///
+    /// `SubscriptionStore` 는 메인 액터라 여기서 바로 읽을 수 없습니다.
+    /// 마지막으로 저장해 둔 값으로 시작하고, 실제 구독은 VC 가 넘겨 줍니다.
+    @Published var membership: SubscriptionStore.MembershipState = .stored
     
     private var cancellables = Set<AnyCancellable>()
     
@@ -31,7 +34,7 @@ class MypageViewModel {
 
             // 구독 상태에 따라 문구가 바뀌는 메뉴입니다. (#228)
             // 디자인상 '결제 내역' 이 바로 아래 붙지만, 그건 서버 결제 내역 API 가 나온 뒤입니다.
-            Setting(id: .plus, title: SubscriptionStore.shared.membership.menuTitle, type: .normal(showDivider: true)),
+            Setting(id: .plus, title: SubscriptionStore.MembershipState.stored.menuTitle, type: .normal(showDivider: true)),
 
             Setting(id: .bulkRegister, title: "위시리스트 한 번에 등록하기", type: .normal(showDivider: false)),
             Setting(id: .howToUse, title: "위시보드 이용방법", type: .normal(showDivider: false)),
@@ -51,23 +54,17 @@ class MypageViewModel {
         #endif
 
         self.settings = settings
-
-        bindMembership()
     }
 
-    /// 구독 상태가 바뀌면 Plus 메뉴 문구를 따라 바꿉니다.
-    private func bindMembership() {
-        SubscriptionStore.shared.$membership
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] state in
-                guard let self else { return }
-                self.membership = state
+    /// 구독 상태를 반영합니다. 메뉴 문구를 먼저 바꾸고 딱지를 바꿉니다.
+    func applyMembership(_ state: SubscriptionStore.MembershipState) {
+        if let index = settings.firstIndex(where: { $0.id == .plus }),
+           settings[index].title != state.menuTitle {
+            settings[index].title = state.menuTitle
+        }
 
-                guard let index = self.settings.firstIndex(where: { $0.id == .plus }) else { return }
-                guard self.settings[index].title != state.menuTitle else { return }
-                self.settings[index].title = state.menuTitle
-            }
-            .store(in: &cancellables)
+        guard membership != state else { return }
+        membership = state
     }
     
     /// 유저 데이터 조회

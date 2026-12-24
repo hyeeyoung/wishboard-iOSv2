@@ -245,7 +245,7 @@ final class PaywallViewController: UIViewController {
         secondSectionImage.snp.makeConstraints { make in
             make.horizontalEdges.equalToSuperview().inset(inset)
             make.top.equalTo(secondSectionTitle.snp.bottom).offset(36)
-            make.height.equalTo(secondSectionImage.snp.width).multipliedBy(314.0 / 327.0)
+            make.height.equalTo(secondSectionImage.snp.width).multipliedBy(319.0 / 327.0)
         }
 
         benefitTitleLabel.snp.makeConstraints { make in
@@ -536,7 +536,8 @@ final class PaywallViewController: UIViewController {
 
         // TODO: 무료 체험 이력이 있는 사용자는 체험 없이 바로 결제됩니다.
         // 그 경우의 문구가 아직 정해지지 않아, 지금은 체험 대상 문구를 그대로 씁니다.
-        // 대상인지 아닌지는 `store.isEligibleForTrial` 로 이미 알 수 있어서, 문구만 정해지면 됩니다.
+        // 대상인지 아닌지는 `store.isEligibleForTrial` 이 알려 줍니다. 결제가 실제로
+        // 어떻게 되는지를 묻는 자리라 App Store 값을 쓰는 게 맞습니다. 문구만 정해지면 됩니다.
         let endDate = store.trialEndDateText() ?? "-"
         let notice = """
         체험이 끝나는 \(endDate)부터 \(plan.renewalPhrase) \(price)이 자동 결제돼요. 체험 중 해지하면 결제되지 않아요.

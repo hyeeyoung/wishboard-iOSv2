@@ -68,7 +68,7 @@ public class UserManager {
 
     /// 마지막으로 확인한 구독 상태. App Store 응답이 오기 전에 마이페이지를 그리는 데 씁니다.
     /// 값의 뜻은 `SubscriptionStore.MembershipState` 가 정합니다.
-    @UserDefault(key: UserDefaultKey.plusMembership, defaultValue: "", storage: sharedDefaults)
+    @UserDefault(key: UserDefaultKey.plusMembership, defaultValue: nil, storage: sharedDefaults)
     public static var plusMembership: String?
 
     /// 마지막으로 조회한 프로필 사진 주소.

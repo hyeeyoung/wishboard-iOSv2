@@ -141,6 +141,14 @@ class MypageViewController: UIViewController {
                 self?.mypageView.updateMembership(membership)
             }
             .store(in: &cancellables)
+
+        // 구독 상태는 메인 액터에서만 읽을 수 있어 VC 가 받아 뷰모델에 넘깁니다.
+        SubscriptionStore.shared.$membership
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] membership in
+                self?.viewModel.applyMembership(membership)
+            }
+            .store(in: &cancellables)
     }
     
     /// 프로필 이미지를 크게 봅니다. 아이템 상세에서 쓰는 화면을 그대로 씁니다.
