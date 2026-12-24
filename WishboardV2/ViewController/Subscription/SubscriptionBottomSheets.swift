@@ -380,7 +380,7 @@ enum SubscriptionAfterEndRow {
 
         let description = UILabel().then {
             $0.text = item.description
-            $0.textColor = .gray_700
+            $0.textColor = .gray_600
             $0.numberOfLines = 0
         }
         description.setTypoStyleWithMultiLine(typoStyle: .SuitD2)
@@ -388,9 +388,11 @@ enum SubscriptionAfterEndRow {
         container.addSubview(label)
         container.addSubview(description)
 
+        // 왼쪽 라벨은 설명 첫 줄의 밑선에 맞춥니다. 위를 맞추면 줄 상자 높이가 달라 한 줄 떠 보입니다.
         label.snp.makeConstraints { make in
-            make.leading.top.equalToSuperview()
+            make.leading.equalToSuperview()
             make.width.equalTo(labelWidth)
+            make.firstBaseline.equalTo(description.snp.firstBaseline)
         }
         description.snp.makeConstraints { make in
             make.leading.equalTo(label.snp.trailing).offset(8)

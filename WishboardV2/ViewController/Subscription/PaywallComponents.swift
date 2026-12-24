@@ -38,8 +38,23 @@ final class PillLabel: UIView {
     /// 모서리 반경. nil 이면 높이의 절반으로 둥글려 알약 모양이 됩니다.
     private let fixedCornerRadius: CGFloat?
 
+    convenience init(text: String,
+                     typo: TypoStyle,
+                     textColor: UIColor,
+                     backgroundColor: UIColor,
+                     inset: UIEdgeInsets = UIEdgeInsets(top: 5, left: 10, bottom: 5, right: 10),
+                     cornerRadius: CGFloat? = nil) {
+        self.init(text: text,
+                  font: typo.font,
+                  textColor: textColor,
+                  backgroundColor: backgroundColor,
+                  inset: inset,
+                  cornerRadius: cornerRadius)
+    }
+
+    /// 디자인 시스템에 없는 조합(예: Montserrat SemiBold 12)을 쓸 때의 입구.
     init(text: String,
-         typo: TypoStyle,
+         font: UIFont,
          textColor: UIColor,
          backgroundColor: UIColor,
          inset: UIEdgeInsets = UIEdgeInsets(top: 5, left: 10, bottom: 5, right: 10),
@@ -49,7 +64,7 @@ final class PillLabel: UIView {
         super.init(frame: .zero)
 
         label.text = text
-        label.font = typo.font
+        label.font = font
         label.textColor = textColor
         label.textAlignment = .center
 
@@ -152,7 +167,7 @@ final class PaywallBenefitRow: UIView {
                 string: "컬렉션과 폴더, 어떻게 다른가요",
                 attributes: [
                     .font: TypoStyle.SuitD2.font as Any,
-                    .foregroundColor: UIColor.gray_600,
+                    .foregroundColor: UIColor.gray_300,
                     .underlineStyle: NSUnderlineStyle.single.rawValue,
                 ]
             )
@@ -217,10 +232,12 @@ final class PaywallBenefitRow: UIView {
     }()
 
     /// 회색 동그라미 안의 물음표.
+    ///
+    /// 에셋으로 받은 적이 없어 그려서 씁니다. 목업에서 찍어 보면 동그라미가 `gray_300` 입니다.
     static let questionIcon: UIImage = {
         let size = CGSize(width: 16, height: 16)
         return UIGraphicsImageRenderer(size: size).image { context in
-            UIColor.gray_200.setFill()
+            UIColor.gray_300.setFill()
             context.cgContext.fillEllipse(in: CGRect(origin: .zero, size: size))
 
             let text = "?" as NSString
@@ -350,99 +367,187 @@ final class SubscriptionPlanCard: UIControl {
     }
 }
 
+// MARK: - 점 인디케이터
+
+/// 6x6 점을 6 간격으로 늘어놓은 인디케이터.
+///
+/// `UIPageControl` 은 점 크기도 간격도 정할 수 없어 직접 그립니다.
+final class PageDotsView: UIView {
+
+    static let dotSize: CGFloat = 6
+    static let dotSpacing: CGFloat = 6
+
+    private let dots: [UIView]
+
+    var currentPage: Int = 0 {
+        didSet {
+            guard currentPage != oldValue else { return }
+            applyColors()
+        }
+    }
+
+    init(numberOfPages: Int) {
+        dots = (0..<numberOfPages).map { _ in
+            let dot = UIView()
+            dot.layer.cornerRadius = PageDotsView.dotSize / 2
+            dot.clipsToBounds = true
+            return dot
+        }
+        super.init(frame: .zero)
+
+        let stack = UIStackView(arrangedSubviews: dots).then {
+            $0.axis = .horizontal
+            $0.spacing = PageDotsView.dotSpacing
+            $0.alignment = .center
+        }
+        addSubview(stack)
+        stack.snp.makeConstraints { make in
+            make.edges.equalToSuperview()
+        }
+        dots.forEach { dot in
+            dot.snp.makeConstraints { make in
+                make.width.height.equalTo(PageDotsView.dotSize)
+            }
+        }
+
+        isUserInteractionEnabled = false
+        applyColors()
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    private func applyColors() {
+        for (index, dot) in dots.enumerated() {
+            dot.backgroundColor = index == currentPage ? .gray_700 : .gray_150
+        }
+    }
+}
+
 // MARK: - 카루셀
 
 /// 소개 이미지 3장을 좌우로 넘겨 보는 영역.
 ///
 /// 마지막 장에서 더 넘기면 첫 장으로 돌아갑니다. 이를 위해 앞뒤에 한 장씩 덧대
-/// `3 · 1 · 2 · 3 · 1` 다섯 장을 두고, 끝에 닿으면 같은 그림의 가운데 자리로 조용히 옮깁니다.
+/// `3 · 1 · 2 · 3 · 1` 다섯 칸을 두고, 끝 칸에 멈추면 같은 그림의 가운데 칸으로 조용히 옮깁니다.
 final class PaywallCarouselView: UIView {
 
-    /// 카드 아래 인디케이터가 차지하는 높이
-    static let indicatorAreaHeight: CGFloat = 26
+    /// 이미지와 점 사이 간격
+    static let dotTopSpacing: CGFloat = 12
+    /// 이미지 아래 점이 차지하는 높이
+    static let indicatorAreaHeight: CGFloat =
+        PaywallCarouselView.dotTopSpacing + PageDotsView.dotSize
 
     private static let images: [UIImage] = [
         Image.plusCarousel1, Image.plusCarousel2, Image.plusCarousel3,
     ]
 
-    /// 실제로 깔아 두는 순서. 양 끝은 반대쪽 끝과 같은 그림입니다.
+    /// 실제로 깔아 두는 순서. 양 끝 칸은 반대쪽 끝과 같은 그림입니다.
     private static let pageOrder: [Int] = [2, 0, 1, 2, 0]
+
+    /// 처음 보여 줄 칸. 앞에 덧댄 칸 다음입니다.
+    private static let firstRealSlot = 1
 
     private let scrollView = UIScrollView().then {
         $0.isPagingEnabled = true
         $0.showsHorizontalScrollIndicator = false
         $0.contentInsetAdjustmentBehavior = .never
+        $0.bounces = false
     }
 
-    private let pageControl = UIPageControl().then {
-        $0.numberOfPages = PaywallCarouselView.images.count
-        $0.currentPageIndicatorTintColor = .gray_600
-        $0.pageIndicatorTintColor = .gray_150
-        $0.isUserInteractionEnabled = false
-    }
+    private let dotsView = PageDotsView(numberOfPages: PaywallCarouselView.images.count)
 
-    private let stack = UIStackView().then {
-        $0.axis = .horizontal
-        $0.distribution = .fillEqually
-    }
+    /// 지금 멈춰 있는 칸. 폭이 바뀌어도 보던 그림을 유지하려고 들고 있습니다.
+    private var currentSlot = PaywallCarouselView.firstRealSlot
 
-    private var hasSetInitialPage = false
+    /// 마지막으로 자리를 맞춘 폭. 폭이 바뀔 때만 다시 맞춥니다.
+    private var lastLaidOutWidth: CGFloat = 0
 
     override init(frame: CGRect) {
         super.init(frame: frame)
 
         scrollView.delegate = self
         addSubview(scrollView)
-        addSubview(pageControl)
-        scrollView.addSubview(stack)
+        addSubview(dotsView)
 
         scrollView.snp.makeConstraints { make in
             make.horizontalEdges.top.equalToSuperview()
             make.bottom.equalToSuperview().offset(-Self.indicatorAreaHeight)
         }
 
-        pageControl.snp.makeConstraints { make in
+        dotsView.snp.makeConstraints { make in
             make.centerX.equalToSuperview()
-            make.top.equalTo(scrollView.snp.bottom)
-            make.height.equalTo(Self.indicatorAreaHeight)
+            make.top.equalTo(scrollView.snp.bottom).offset(Self.dotTopSpacing)
+            make.height.equalTo(PageDotsView.dotSize)
         }
 
-        stack.snp.makeConstraints { make in
-            make.edges.equalToSuperview()
-            make.height.equalTo(scrollView)
-        }
-
-        for index in Self.pageOrder {
-            let imageView = UIImageView(image: Self.images[index])
-            imageView.contentMode = .scaleAspectFit
-            imageView.clipsToBounds = true
-            stack.addArrangedSubview(imageView)
-            imageView.snp.makeConstraints { make in
-                make.width.equalTo(scrollView)
-            }
-        }
-
-        pageControl.currentPage = 0
+        setupPages()
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
+    /// 다섯 칸을 가로로 잇습니다.
+    ///
+    /// 스크롤뷰는 가장자리(`contentLayoutGuide`)와 보이는 창(`frameLayoutGuide`) 이 다른데,
+    /// 한 덩어리를 양쪽에 섞어 걸면 폭이 어긋나 둘째 장부터 한쪽으로 밀립니다.
+    /// 그래서 이어 붙이는 건 `contentLayoutGuide`, 한 칸의 폭은 `frameLayoutGuide` 로 나눠 겁니다.
+    private func setupPages() {
+        let content = UIView()
+        scrollView.addSubview(content)
+        content.snp.makeConstraints { make in
+            make.edges.equalTo(scrollView.contentLayoutGuide)
+            make.height.equalTo(scrollView.frameLayoutGuide)
+        }
+
+        var previous: UIImageView?
+        for index in Self.pageOrder {
+            let imageView = UIImageView(image: Self.images[index])
+            imageView.contentMode = .scaleAspectFill
+            imageView.clipsToBounds = true
+            content.addSubview(imageView)
+
+            imageView.snp.makeConstraints { make in
+                make.top.bottom.equalToSuperview()
+                make.width.equalTo(scrollView.frameLayoutGuide)
+                if let previous {
+                    make.leading.equalTo(previous.snp.trailing)
+                } else {
+                    make.leading.equalToSuperview()
+                }
+            }
+            previous = imageView
+        }
+        previous?.snp.makeConstraints { make in
+            make.trailing.equalToSuperview()
+        }
+
+        dotsView.currentPage = Self.pageOrder[Self.firstRealSlot]
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
-        // 폭이 정해진 뒤에 첫 장(앞에 덧댄 장 다음) 자리로 옮깁니다.
-        guard !hasSetInitialPage, scrollView.bounds.width > 0 else { return }
-        hasSetInitialPage = true
-        scrollView.setContentOffset(CGPoint(x: scrollView.bounds.width, y: 0), animated: false)
+
+        // 폭이 정해진 뒤, 그리고 폭이 바뀔 때마다 보던 칸의 자리로 다시 맞춥니다.
+        let width = scrollView.bounds.width
+        guard width > 0, width != lastLaidOutWidth else { return }
+        lastLaidOutWidth = width
+
+        // 스크롤 영역이 아직 안 잡힌 채로 자리를 옮기면 끝에서 잘려 엉뚱한 곳에 섭니다.
+        scrollView.layoutIfNeeded()
+        scrollView.setContentOffset(CGPoint(x: width * CGFloat(currentSlot), y: 0), animated: false)
     }
 }
 
 extension PaywallCarouselView: UIScrollViewDelegate {
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
-        guard scrollView.bounds.width > 0 else { return }
-        let page = Int((scrollView.contentOffset.x / scrollView.bounds.width).rounded())
-        guard PaywallCarouselView.pageOrder.indices.contains(page) else { return }
-        pageControl.currentPage = PaywallCarouselView.pageOrder[page]
+        let width = scrollView.bounds.width
+        guard width > 0 else { return }
+
+        let slot = Int((scrollView.contentOffset.x / width).rounded())
+        guard Self.pageOrder.indices.contains(slot) else { return }
+
+        currentSlot = slot
+        dotsView.currentPage = Self.pageOrder[slot]
     }
 
     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
@@ -453,16 +558,31 @@ extension PaywallCarouselView: UIScrollViewDelegate {
         wrapIfNeeded(scrollView)
     }
 
-    /// 덧댄 장에 멈췄으면 같은 그림의 가운데 자리로 옮깁니다. 애니메이션 없이 바꿔 티가 나지 않습니다.
+    /// 천천히 끌었다 놓으면 감속이 없어 `DidEndDecelerating` 이 오지 않습니다.
+    /// 그때 덧댄 칸에 멈춰 있으면 다음 스와이프가 끝으로 막히므로 여기서도 챙깁니다.
+    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+        guard !decelerate else { return }
+        wrapIfNeeded(scrollView)
+    }
+
+    /// 덧댄 칸에 멈췄으면 같은 그림의 가운데 칸으로 옮깁니다. 애니메이션 없이 바꿔 티가 나지 않습니다.
     private func wrapIfNeeded(_ scrollView: UIScrollView) {
         let width = scrollView.bounds.width
         guard width > 0 else { return }
-        let page = Int((scrollView.contentOffset.x / width).rounded())
 
-        if page == PaywallCarouselView.pageOrder.count - 1 {
-            scrollView.setContentOffset(CGPoint(x: width, y: 0), animated: false)
-        } else if page == 0 {
-            scrollView.setContentOffset(CGPoint(x: width * CGFloat(PaywallCarouselView.pageOrder.count - 2), y: 0), animated: false)
+        let lastSlot = Self.pageOrder.count - 1
+        let slot = Int((scrollView.contentOffset.x / width).rounded())
+
+        let target: Int
+        if slot == lastSlot {
+            target = Self.firstRealSlot
+        } else if slot == 0 {
+            target = lastSlot - 1
+        } else {
+            return
         }
+
+        currentSlot = target
+        scrollView.setContentOffset(CGPoint(x: width * CGFloat(target), y: 0), animated: false)
     }
 }

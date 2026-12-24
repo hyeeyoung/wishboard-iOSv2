@@ -25,6 +25,17 @@ final class PaywallViewController: UIViewController {
     /// 플로팅 영역 바로 위에 깔리는 그라데이션 높이
     private static let gradientHeight: CGFloat = 36
 
+    /// 'Wish Board Plus' 딱지 글씨. 유의사항 화면도 같은 걸 씁니다.
+    ///
+    /// 목업에서 글자 폭과 높이를 재 보면 Montserrat SemiBold 12 입니다.
+    /// TypoStyle 의 Montserrat 는 14pt 아래로 SemiBold 가 없어 여기서 직접 만듭니다.
+    static let plusBadgeFont: UIFont = {
+        if let font = UIFont(name: "Montserrat-SemiBold", size: 12) {
+            return font
+        }
+        return TypoStyle.SuitH5.font
+    }()
+
     private let entryPoint: PaywallEntryPoint
     private let store = SubscriptionStore.shared
     private var cancellables = Set<AnyCancellable>()
@@ -53,7 +64,7 @@ final class PaywallViewController: UIViewController {
 
     private let subtitleLabel = UILabel().then {
         $0.numberOfLines = 0
-        $0.textColor = .gray_300
+        $0.textColor = .gray_600
     }
 
     private lazy var carouselView = PaywallCarouselView()
@@ -111,7 +122,11 @@ final class PaywallViewController: UIViewController {
 
     // MARK: 하단 플로팅
 
-    private let floatingContainer = UIView().then {
+    /// 배경을 깔지 않습니다. 흰 배경은 그라데이션 아래쪽(`floatingBackground`)만 맡습니다.
+    private let floatingContainer = UIView()
+
+    /// 그라데이션 아래를 덮는 흰 바탕.
+    private let floatingBackground = UIView().then {
         $0.backgroundColor = .white
     }
 
@@ -202,11 +217,12 @@ final class PaywallViewController: UIViewController {
             make.width.equalTo(scrollView)
         }
 
+        // 목업에서 재 보면 Montserrat SemiBold 12 입니다. TypoStyle 에 같은 조합이 없어 직접 만듭니다.
         let plusBadge = PillLabel(text: "Wish Board Plus",
-                                  typo: .SuitH5,
+                                  font: Self.plusBadgeFont,
                                   textColor: .white,
                                   backgroundColor: .gray_700,
-                                  inset: UIEdgeInsets(top: 7, left: 12, bottom: 7, right: 12))
+                                  inset: UIEdgeInsets(top: 7, left: 11, bottom: 7, right: 11))
 
         // cancelButton 은 setupTermLinks 의 스택뷰가 품습니다.
         [plusBadge, titleLabel, subtitleLabel, carouselView, secondSectionTitle,
@@ -311,9 +327,9 @@ final class PaywallViewController: UIViewController {
 
     private func setupTermLinks() {
         useTermButton.setAttributedTitle(
-            Self.underlined("이용약관", typo: .SuitD3, color: .gray_300), for: .normal)
+            Self.underlined("이용약관", typo: .SuitD3, color: .gray_600), for: .normal)
         privacyTermButton.setAttributedTitle(
-            Self.underlined("개인정보처리방침", typo: .SuitD3, color: .gray_300), for: .normal)
+            Self.underlined("개인정보처리방침", typo: .SuitD3, color: .gray_600), for: .normal)
 
         let linkStack = UIStackView(arrangedSubviews: [useTermButton, privacyTermButton]).then {
             $0.axis = .horizontal
@@ -336,6 +352,7 @@ final class PaywallViewController: UIViewController {
     }
 
     private func setupFloatingArea() {
+        floatingContainer.addSubview(floatingBackground)
         floatingContainer.addSubview(gradientView)
         floatingContainer.addSubview(floatingNoticeLabel)
         floatingContainer.addSubview(ctaButton)
@@ -356,6 +373,13 @@ final class PaywallViewController: UIViewController {
         gradientView.snp.makeConstraints { make in
             make.horizontalEdges.top.equalToSuperview()
             make.height.equalTo(Self.gradientHeight)
+        }
+
+        // 그라데이션이 흰 배경 위에 깔려 있으면 흰색 위에 흰색이라 아무것도 안 보입니다.
+        // 그라데이션 구간은 비워 두고, 그 아래부터만 흰색으로 덮습니다.
+        floatingBackground.snp.makeConstraints { make in
+            make.horizontalEdges.bottom.equalToSuperview()
+            make.top.equalTo(gradientView.snp.bottom)
         }
 
         floatingNoticeLabel.snp.makeConstraints { make in
@@ -387,7 +411,7 @@ final class PaywallViewController: UIViewController {
         titleLabel.setTypoStyleWithMultiLine(typoStyle: .SuitH0)
 
         subtitleLabel.text = "신발 › 부츠 · 로퍼처럼 카테고리를 한 단계 더 나눠\n정리할 수 있어요."
-        subtitleLabel.textColor = .gray_300
+        subtitleLabel.textColor = .gray_600
         subtitleLabel.setTypoStyleWithMultiLine(typoStyle: .SuitD1)
 
         secondSectionTitle.text = "위시템은 모두 얼마일까?\n폴더 내 아이템의 총 가격을\n확인해 보세요"
@@ -539,8 +563,10 @@ final class PaywallViewController: UIViewController {
         // 대상인지 아닌지는 `store.isEligibleForTrial` 이 알려 줍니다. 결제가 실제로
         // 어떻게 되는지를 묻는 자리라 App Store 값을 쓰는 게 맞습니다. 문구만 정해지면 됩니다.
         let endDate = store.trialEndDateText() ?? "-"
+        // 날짜부터 금액까지는 굵게 보여 줍니다.
+        let emphasis = "\(endDate)부터 \(plan.renewalPhrase) \(price)"
         let notice = """
-        체험이 끝나는 \(endDate)부터 \(plan.renewalPhrase) \(price)이 자동 결제돼요. 체험 중 해지하면 결제되지 않아요.
+        체험이 끝나는 \(emphasis)이 자동 결제돼요. 체험 중 해지하면 결제되지 않아요.
         아래 버튼을 누르면 체험 후 유료 전환에 동의하게 돼요.
         """
 
@@ -548,6 +574,7 @@ final class PaywallViewController: UIViewController {
         floatingNoticeLabel.textColor = .gray_600
         floatingNoticeLabel.setTypoStyleWithMultiLine(typoStyle: .SuitD3)
         Self.centerAlign(floatingNoticeLabel)
+        Self.emphasize(floatingNoticeLabel, substring: emphasis, typo: .SuitH5)
 
         let days = trialDays ?? 7
         let buttonTitle = "\(days)일 무료 체험 후 \(plan.title) Plus 시작하기"
@@ -697,6 +724,21 @@ final class PaywallViewController: UIViewController {
         label.attributedText = mutable
     }
 
+    /// 문구 일부만 굵게 바꿉니다.
+    ///
+    /// `setTypoStyleWithMultiLine` 이 글꼴을 문구 전체에 한 번 입힌 뒤에 부르세요.
+    /// 줄 간격과 `baselineOffset` 은 그대로 두고 글꼴만 갈아 끼웁니다.
+    /// (같은 크기의 SUIT 끼리는 `lineHeight` 가 같아 줄 위치가 흔들리지 않습니다.)
+    static func emphasize(_ label: UILabel, substring: String, typo: TypoStyle) {
+        guard let attributed = label.attributedText,
+              let range = attributed.string.range(of: substring) else { return }
+
+        let nsRange = NSRange(range, in: attributed.string)
+        let mutable = NSMutableAttributedString(attributedString: attributed)
+        mutable.addAttribute(.font, value: typo.font, range: nsRange)
+        label.attributedText = mutable
+    }
+
     static func underlined(_ text: String, typo: TypoStyle, color: UIColor) -> NSAttributedString {
         NSAttributedString(string: text, attributes: [
             .font: typo.font as Any,
@@ -707,29 +749,47 @@ final class PaywallViewController: UIViewController {
 
     /// 가운뎃점과 본문을 나란히 둔 한 줄. 두 번째 줄부터도 본문 왼쪽에 맞춰 들어갑니다.
     static func bulletRow(_ text: String) -> UIView {
+        markedRow(marker: "•", text: text, typo: .SuitD3, color: .gray_600, markerWidth: 14)
+    }
+
+    /// 기호나 번호를 앞에 둔 한 줄. 유의사항 화면도 같은 걸 씁니다.
+    ///
+    /// `markerWidth` 는 기호와 본문 사이 간격까지 포함한 왼쪽 칸 전체의 너비입니다.
+    /// 폭 없이 두면 본문이 길어질 때 레이아웃이 기호 쪽을 0 으로 눌러 버려,
+    /// 긴 항목만 기호가 통째로 사라집니다.
+    /// 세로는 `firstBaseline` 으로 맞춥니다. 위를 맞추면 본문의 줄 상자가 기호보다
+    /// 높아서 기호만 한 줄 위로 떠 보입니다.
+    static func markedRow(marker: String,
+                          text: String,
+                          typo: TypoStyle,
+                          color: UIColor,
+                          markerWidth: CGFloat) -> UIView {
         let container = UIView()
 
-        let dot = UILabel().then {
-            $0.text = "•"
-            $0.font = TypoStyle.SuitD3.font
-            $0.textColor = .gray_600
+        let markerLabel = UILabel().then {
+            $0.text = marker
+            $0.textColor = color
         }
+        markerLabel.setTypoStyleWithMultiLine(typoStyle: typo)
 
         let body = UILabel().then {
             $0.numberOfLines = 0
             $0.text = text
-            $0.textColor = .gray_600
+            $0.textColor = color
         }
-        body.setTypoStyleWithMultiLine(typoStyle: .SuitD3)
+        body.setTypoStyleWithMultiLine(typoStyle: typo)
 
-        container.addSubview(dot)
+        container.addSubview(markerLabel)
         container.addSubview(body)
 
-        dot.snp.makeConstraints { make in
-            make.leading.top.equalToSuperview()
+        // 세로 위치는 본문이 정하고, 기호는 본문 첫 줄의 밑선에만 맞춥니다.
+        markerLabel.snp.makeConstraints { make in
+            make.leading.equalToSuperview()
+            make.width.equalTo(markerWidth)
+            make.firstBaseline.equalTo(body.snp.firstBaseline)
         }
         body.snp.makeConstraints { make in
-            make.leading.equalTo(dot.snp.trailing).offset(8)
+            make.leading.equalTo(markerLabel.snp.trailing)
             make.trailing.top.bottom.equalToSuperview()
         }
         return container
