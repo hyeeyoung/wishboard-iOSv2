@@ -123,4 +123,7 @@ public enum Image{
     public static let collectionBlack = UIImage(named: "collection_black")!
     public static let folderBlack = UIImage(named: "folder_black")!
     public static let folderGray = UIImage(named: "folder_gray")!
+
+    /// '컬렉션과 폴더, 어떻게 다른가요' 옆의 물음표.
+    public static let questionCircle = UIImage(named: "question_circle")!
 }

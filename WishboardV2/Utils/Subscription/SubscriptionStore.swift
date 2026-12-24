@@ -170,7 +170,14 @@ final class SubscriptionStore: ObservableObject {
     ///
     /// 빈 배열이 돌아오면 상품 ID 오타, 유료 계약 미체결, 번들 ID 불일치 중 하나입니다.
     func loadProducts() async {
-        guard products.isEmpty else { return }
+        // 두 요금제를 다 받아 올 때까지는 다시 시도합니다.
+        //
+        // 예전에는 하나라도 받으면 더 부르지 않았는데, 그러면 App Store 가 한쪽만
+        // 내려준 날에 그 상태로 굳어 버립니다. '약 17% 할인' 처럼 두 상품이 다 있어야
+        // 나오는 값은 그 뒤로 영영 안 나옵니다.
+        guard products.count < SubscriptionPlan.allCases.count else { return }
+        guard !isLoadingProducts else { return }
+
         isLoadingProducts = true
         defer { isLoadingProducts = false }
 
@@ -182,6 +189,15 @@ final class SubscriptionStore: ObservableObject {
             }
             products = mapped
 
+            #if DEBUG
+            let missing = SubscriptionPlan.allCases
+                .filter { mapped[$0] == nil }
+                .map(\.productID)
+            if !missing.isEmpty {
+                print("⚠️ App Store 에서 못 받은 상품: \(missing.joined(separator: ", "))")
+            }
+            #endif
+
             // 결제 화면에서 체험 안내 문구를 띄울지 정하는 데만 씁니다.
             // 마이페이지 메뉴 문구는 서버 응답을 따라야 해서 여기를 보지 않습니다.
             if let yearly = mapped[.yearly] {
@@ -189,7 +205,10 @@ final class SubscriptionStore: ObservableObject {
             }
         } catch {
             // 네트워크가 끊겼을 때입니다. 화면은 가격 없이 그려지고, 다시 들어오면 재시도합니다.
-            products = [:]
+            // 이미 받아 둔 게 있으면 지우지 않습니다. 지우면 보이던 가격까지 '-' 로 돌아갑니다.
+            #if DEBUG
+            print("⚠️ 상품 조회 실패: \(error)")
+            #endif
         }
     }
 
@@ -380,6 +399,12 @@ final class SubscriptionStore: ObservableObject {
         let perMonth = yearly.price / 12
         return perMonth.formatted(yearly.priceFormatStyle)
     }
+
+    /// 상품을 아직 못 받았을 때 '약 N% 할인' 에 쓰는 기본값.
+    ///
+    /// 국내 가격(연 19,000원 / 월 1,900원) 기준입니다. 딱지는 항상 떠야 해서 두는 값이고,
+    /// 상품이 들어오면 그 스토어프론트의 실제 가격으로 계산한 값으로 바뀝니다.
+    static let defaultYearlyDiscountPercent = 17
 
     /// 연간이 월간 12개월보다 몇 % 싼지. 두 상품이 다 있어야 계산됩니다.
     func yearlyDiscountPercent() -> Int? {

@@ -44,8 +44,8 @@ final class CollectionFolderGuideBottomSheet: DimmedBottomSheetViewController {
         컬렉션 안에는 원하는 만큼 폴더를 만들 수 있지만,
         폴더 안에 하위 폴더를 만들 수는 없어요!
         """
-        descriptionLabel.textColor = .gray_200
-        descriptionLabel.setTypoStyleWithMultiLine(typoStyle: .SuitD3)
+        descriptionLabel.textColor = .gray_300
+        descriptionLabel.setTypoStyleWithMultiLine(typoStyle: .SuitD2)
         descriptionBox.addSubview(descriptionLabel)
         descriptionLabel.snp.makeConstraints { make in
             make.edges.equalToSuperview().inset(16)
@@ -138,11 +138,12 @@ final class CollectionFolderGuideBottomSheet: DimmedBottomSheetViewController {
         }
 
         if let badge {
+            // 글씨가 커진 만큼 여백은 줄여, 다른 딱지들과 같은 22pt 높이로 맞춥니다.
             let pill = PillLabel(text: badge.text,
-                                 typo: .SuitH5,
+                                 typo: .SuitB2,
                                  textColor: badge.textColor,
                                  backgroundColor: badge.backgroundColor,
-                                 inset: UIEdgeInsets(top: 4, left: 10, bottom: 4, right: 10))
+                                 inset: UIEdgeInsets(top: 3, left: 8, bottom: 3, right: 8))
             container.addSubview(pill)
             pill.snp.makeConstraints { make in
                 make.leading.equalTo(titleLabel.snp.trailing).offset(12)

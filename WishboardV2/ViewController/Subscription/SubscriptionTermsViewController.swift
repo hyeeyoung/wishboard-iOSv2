@@ -51,7 +51,8 @@ final class SubscriptionTermsViewController: UIViewController {
 
     private let contentStack = UIStackView().then {
         $0.axis = .vertical
-        $0.spacing = 32
+        // 섹션 사이에 구분선이 한 줄 들어가므로 위아래로 같은 간격을 둡니다.
+        $0.spacing = 20
     }
 
     // MARK: - 생명주기
@@ -108,18 +109,30 @@ final class SubscriptionTermsViewController: UIViewController {
     private func buildContent() {
         contentStack.addArrangedSubview(makePriceHeader())
 
-        for section in Self.sections {
-            contentStack.addArrangedSubview(makeSection(section))
-        }
-
+        // 섹션끼리는 구분선으로 나눕니다. 가격 안내와 맨 아래 링크 앞에는 넣지 않습니다.
+        var sectionViews: [UIView] = Self.sections.map { makeSection($0) }
         // '구독이 끝나면' 은 라벨 + 설명 두 열이라 따로 만듭니다.
-        contentStack.addArrangedSubview(makeAfterEndSection())
+        sectionViews.append(makeAfterEndSection())
+        sectionViews.append(contentsOf: Self.trailingSections.map { makeSection($0) })
 
-        for section in Self.trailingSections {
-            contentStack.addArrangedSubview(makeSection(section))
+        for (index, sectionView) in sectionViews.enumerated() {
+            if index > 0 {
+                contentStack.addArrangedSubview(Self.separator())
+            }
+            contentStack.addArrangedSubview(sectionView)
         }
 
         contentStack.addArrangedSubview(makeFooter())
+    }
+
+    /// 섹션 사이를 가르는 1pt 선.
+    private static func separator() -> UIView {
+        let line = UIView()
+        line.backgroundColor = .gray_100
+        line.snp.makeConstraints { make in
+            make.height.equalTo(1)
+        }
+        return line
     }
 
     /// 회색 카드 안의 가격 안내. 금액은 모두 App Store 가 내려준 값입니다.
@@ -130,10 +143,10 @@ final class SubscriptionTermsViewController: UIViewController {
         }
 
         let badge = PillLabel(text: "Wish Board Plus",
-                              typo: .SuitH5,
+                              font: PaywallViewController.plusBadgeFont,
                               textColor: .white,
                               backgroundColor: .gray_700,
-                              inset: UIEdgeInsets(top: 7, left: 12, bottom: 7, right: 12))
+                              inset: UIEdgeInsets(top: 7, left: 11, bottom: 7, right: 11))
 
         let monthlyCard = Self.priceCard(title: "월간 구독",
                                          priceLabel: monthlyPriceLabel,
@@ -149,7 +162,7 @@ final class SubscriptionTermsViewController: UIViewController {
         }
 
         let footnote = footnoteLabel
-        footnote.textColor = .gray_300
+        footnote.textColor = .gray_600
 
         box.addSubview(badge)
         box.addSubview(cardStack)
@@ -213,16 +226,16 @@ final class SubscriptionTermsViewController: UIViewController {
         let titleLabel = UILabel().then {
             $0.text = title
             $0.font = TypoStyle.SuitD3.font
-            $0.textColor = .gray_300
+            $0.textColor = .gray_600
         }
         priceLabel.font = TypoStyle.SuitH1.font
-        priceLabel.textColor = .gray_700
+        priceLabel.textColor = .black_10
         priceLabel.adjustsFontSizeToFitWidth = true
         priceLabel.minimumScaleFactor = 0.7
         let captionLabel = UILabel().then {
             $0.text = caption
             $0.font = TypoStyle.SuitD3.font
-            $0.textColor = .gray_200
+            $0.textColor = .gray_300
         }
 
         [titleLabel, priceLabel, captionLabel].forEach { card.addSubview($0) }
@@ -250,8 +263,8 @@ final class SubscriptionTermsViewController: UIViewController {
 
         let titleLabel = UILabel().then {
             $0.text = section.title
-            $0.font = TypoStyle.SuitH2.font
-            $0.textColor = .gray_700
+            $0.font = TypoStyle.SuitH3.font
+            $0.textColor = .black_10
         }
 
         let itemStack = UIStackView().then {
@@ -284,8 +297,8 @@ final class SubscriptionTermsViewController: UIViewController {
 
         let titleLabel = UILabel().then {
             $0.text = "구독이 끝나면"
-            $0.font = TypoStyle.SuitH2.font
-            $0.textColor = .gray_700
+            $0.font = TypoStyle.SuitH3.font
+            $0.textColor = .black_10
         }
 
         let rowStack = UIStackView(arrangedSubviews: SubscriptionAfterEndRow.allRows.map {
@@ -316,11 +329,11 @@ final class SubscriptionTermsViewController: UIViewController {
         let contact = UIButton(type: .system)
 
         useTerm.setAttributedTitle(
-            PaywallViewController.underlined("이용약관", typo: .SuitD3, color: .gray_300), for: .normal)
+            PaywallViewController.underlined("이용약관", typo: .SuitD3, color: .gray_600), for: .normal)
         privacyTerm.setAttributedTitle(
-            PaywallViewController.underlined("개인정보처리방침", typo: .SuitD3, color: .gray_300), for: .normal)
+            PaywallViewController.underlined("개인정보처리방침", typo: .SuitD3, color: .gray_600), for: .normal)
         contact.setAttributedTitle(
-            PaywallViewController.underlined("문의하기", typo: .SuitD3, color: .gray_300), for: .normal)
+            PaywallViewController.underlined("문의하기", typo: .SuitD3, color: .gray_600), for: .normal)
 
         useTerm.addTarget(self, action: #selector(useTermTapped), for: .touchUpInside)
         privacyTerm.addTarget(self, action: #selector(privacyTermTapped), for: .touchUpInside)
@@ -343,32 +356,11 @@ final class SubscriptionTermsViewController: UIViewController {
 
     /// 기호 또는 번호가 앞에 붙는 한 줄.
     private static func markedRow(marker: String, text: String) -> UIView {
-        let container = UIView()
-
-        let markerLabel = UILabel().then {
-            $0.text = marker
-            $0.font = TypoStyle.SuitD2.font
-            $0.textColor = .gray_700
-        }
-        let body = UILabel().then {
-            $0.text = text
-            $0.textColor = .gray_700
-            $0.numberOfLines = 0
-        }
-        body.setTypoStyleWithMultiLine(typoStyle: .SuitD2)
-
-        container.addSubview(markerLabel)
-        container.addSubview(body)
-
-        markerLabel.snp.makeConstraints { make in
-            make.leading.top.equalToSuperview()
-            make.width.greaterThanOrEqualTo(14)
-        }
-        body.snp.makeConstraints { make in
-            make.leading.equalTo(markerLabel.snp.trailing).offset(8)
-            make.trailing.top.bottom.equalToSuperview()
-        }
-        return container
+        PaywallViewController.markedRow(marker: marker,
+                                        text: text,
+                                        typo: .SuitD2,
+                                        color: .gray_600,
+                                        markerWidth: 18)
     }
 
     // MARK: - 액션
