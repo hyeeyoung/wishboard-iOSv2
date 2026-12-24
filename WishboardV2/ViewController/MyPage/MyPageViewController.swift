@@ -43,9 +43,15 @@ class MypageViewController: UIViewController {
         
         setupMyPageView()
         setupBindings()
-        viewModel.fetchUserData() // 사용자 데이터 가져오기
     }
-    
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        // 탭 VC 는 한 번 만들어지면 계속 살아 있어 viewDidLoad 가 다시 돌지 않습니다.
+        // 구독 상태와 프로필은 다른 화면에서도 바뀌므로 들어올 때마다 다시 받습니다.
+        viewModel.fetchUserData()
+    }
+
     override func viewDidAppear(_ animated: Bool) {
         self.tabBarController?.tabBar.isHidden = false
     }

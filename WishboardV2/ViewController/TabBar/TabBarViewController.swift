@@ -9,6 +9,7 @@ import Foundation
 import UIKit
 import Core
 import WBNetwork
+import Kingfisher
 
 class TabBarViewController: UITabBarController {
     let seperator = UIView().then{
@@ -19,6 +20,9 @@ class TabBarViewController: UITabBarController {
     let folderVC = FolderViewController()
     let addVC = UIViewController()
     let myPageVC = MypageViewController()
+
+    /// MY 탭에 실제로 꽂히는 컨트롤러. 탭 아이콘은 이쪽 `tabBarItem` 에 설정해야 반영됩니다.
+    private var myPageNav: UINavigationController?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -51,10 +55,16 @@ class TabBarViewController: UITabBarController {
         let nav1 = UINavigationController(rootViewController: wishListVC)
         let nav2 = UINavigationController(rootViewController: folderVC)
         let nav3 = UINavigationController(rootViewController: myPageVC)
+        myPageNav = nav3
     
         setViewControllers([nav1, nav2, addVC, nav3], animated: false)
         
         setDelegates()
+
+        // 저장해 둔 주소로 먼저 그려 두고, 조회가 끝나면 바뀐 경우에만 다시 그립니다.
+        applyProfileTabIcon()
+        observeProfileUpdates()
+        refreshUserInfo()
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -82,6 +92,64 @@ class TabBarViewController: UITabBarController {
     }
 
     
+    // MARK: - 프로필 탭 아이콘
+
+    /// 앱이 켜질 때 유저 정보를 한 번 받아 둡니다.
+    ///
+    /// 프로필 사진뿐 아니라 구독 여부 판단도 이 응답을 기준으로 하게 되어 있어,
+    /// 마이페이지에 들어가기 전에도 최신 값을 갖고 있어야 합니다.
+    private func refreshUserInfo() {
+        Task { @MainActor in
+            do {
+                let data = try await GetUserInfoUseCase().execute()
+                guard UserManager.profileImageUrl != data.profileImgUrl else { return }
+                UserManager.profileImageUrl = data.profileImgUrl
+                applyProfileTabIcon()
+            } catch {
+                // 조회에 실패하면 저장해 둔 주소로 그린 아이콘을 그대로 둡니다.
+            }
+        }
+    }
+
+    private func observeProfileUpdates() {
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleProfileUpdated),
+            name: .UserProfileUpdated,
+            object: nil
+        )
+    }
+
+    @objc private func handleProfileUpdated() {
+        applyProfileTabIcon()
+    }
+
+    /// MY 탭 아이콘을 프로필 사진으로 바꿉니다. 사진이 없으면 기본 아이콘을 씁니다.
+    private func applyProfileTabIcon() {
+        guard let urlString = UserManager.profileImageUrl,
+              !urlString.isEmpty,
+              let url = URL(string: urlString) else {
+            setMyPageTabImage(Image.profileTab)
+            return
+        }
+
+        // 공용 `loadImage` 는 상품 사진용이라 어둡게 덧칠하는 처리가 붙어 있어, 여기서는 직접 받습니다.
+        KingfisherManager.shared.retrieveImage(
+            with: url,
+            options: [
+                .processor(DownsamplingImageProcessor(size: ProfileTabIcon.size)),
+                .scaleFactor(UIScreen.main.scale),
+            ]
+        ) { [weak self] result in
+            guard let self, case .success(let value) = result else { return }
+            self.setMyPageTabImage(ProfileTabIcon.make(from: value.image))
+        }
+    }
+
+    private func setMyPageTabImage(_ image: UIImage) {
+        (myPageNav ?? myPageVC).tabBarItem.image = image
+    }
+
     private func setDelegates() {
         self.delegate = self
         
@@ -125,5 +193,50 @@ extension TabBarViewController: UINavigationControllerDelegate {
         // 루트 VC라면 탭바를 보여주고, 아니라면 숨긴다
         let isRoot = navigationController.viewControllers.first == viewController
         self.tabBar.isHidden = !isRoot
+    }
+}
+
+/// 프로필 사진을 탭바 아이콘 모양으로 깎습니다.
+private enum ProfileTabIcon {
+    static let size = CGSize(width: 24, height: 24)
+    static let borderWidth: CGFloat = 1
+
+    /// 원형으로 자르고 `gray_150` 테두리를 두른 아이콘을 만듭니다.
+    ///
+    /// 탭바는 아이콘을 tintColor 로 덧칠하기 때문에, 사진은 `.alwaysOriginal` 로 돌려줘야
+    /// 원래 색으로 보입니다. 기본 아이콘은 지금처럼 덧칠되는 편이 맞아 그대로 둡니다.
+    static func make(from image: UIImage) -> UIImage {
+        let bounds = CGRect(origin: .zero, size: size)
+        // 테두리가 사진 위를 덮지 않도록 사진은 테두리 안쪽에만 그립니다.
+        let imageRect = bounds.insetBy(dx: borderWidth, dy: borderWidth)
+
+        let rendered = UIGraphicsImageRenderer(size: size).image { context in
+            context.cgContext.saveGState()
+            UIBezierPath(ovalIn: imageRect).addClip()
+            image.draw(in: aspectFillRect(for: image.size, in: imageRect))
+            context.cgContext.restoreGState()
+
+            UIColor.gray_150.setStroke()
+            let border = UIBezierPath(ovalIn: bounds.insetBy(dx: borderWidth / 2, dy: borderWidth / 2))
+            border.lineWidth = borderWidth
+            border.stroke()
+        }
+        return rendered.withRenderingMode(.alwaysOriginal)
+    }
+
+    /// 정사각형이 아닌 사진이 찌그러지지 않도록, 짧은 쪽을 채우고 넘치는 부분은 잘라 냅니다.
+    ///
+    /// 프로필 편집에 1:1 자르기가 들어가 있어 새로 올린 사진은 정사각형이지만,
+    /// 그 전에 올린 사진은 비율이 제각각입니다.
+    private static func aspectFillRect(for imageSize: CGSize, in rect: CGRect) -> CGRect {
+        guard imageSize.width > 0, imageSize.height > 0 else { return rect }
+        let scale = max(rect.width / imageSize.width, rect.height / imageSize.height)
+        let size = CGSize(width: imageSize.width * scale, height: imageSize.height * scale)
+        return CGRect(
+            x: rect.midX - size.width / 2,
+            y: rect.midY - size.height / 2,
+            width: size.width,
+            height: size.height
+        )
     }
 }

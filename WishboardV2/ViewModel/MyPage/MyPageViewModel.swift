@@ -77,6 +77,12 @@ class MypageViewModel {
                     
                     // email 저장
                     UserManager.email = data.email
+
+                    // 탭바 프로필 아이콘이 쓸 주소를 갱신합니다. 바뀐 경우에만 알립니다.
+                    if UserManager.profileImageUrl != data.profileImgUrl {
+                        UserManager.profileImageUrl = data.profileImgUrl
+                        NotificationCenter.default.post(name: .UserProfileUpdated, object: nil)
+                    }
                 }
             } catch {
                 throw error
