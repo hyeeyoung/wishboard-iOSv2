@@ -26,11 +26,12 @@ public struct UserInfoResponse: Decodable {
         public let expiresAt: String?
         /// 무료 체험 플래그.
         ///
-        /// TODO: 뜻을 서버와 확정해야 합니다. `membership` 안에서 `plan`·`expiresAt`·`store`
-        /// 와 나란히 있는 걸로 봐서 **"지금 이 구독이 무료 체험이다"** 로 읽고
-        /// `ServerTrialInfo.isInFreeTrial` 에 넣고 있습니다.
-        /// 만약 **"이 계정이 체험을 써 본 적 있다"(통산 이력)** 라는 뜻이면
-        /// `hasUsedFreeTrial` 쪽으로 옮겨야 합니다.
+        /// TODO: **아직 쓰지 않습니다.** 뜻을 서버와 확정해야 합니다.
+        ///   (가) "지금 이 구독이 무료 체험이다"      -> ServerTrialInfo.isInFreeTrial
+        ///   (나) "이 계정이 체험을 써 본 적 있다"     -> ServerTrialInfo.hasUsedFreeTrial
+        /// `membership` 안에서 `plan`·`expiresAt`·`store` 와 나란히 있는 걸로 봐서는
+        /// (가) 로 읽히지만, 확정 전에 넣으면 화면이 틀린 말을 합니다.
+        /// 체험 판단에는 두 값이 다 필요하니 나머지 하나도 같이 받아야 합니다.
         public let freeTrial: Bool?
         /// "APPLE" / "GOOGLE" 등. 어느 스토어에서 결제했는지.
         public let store: String?

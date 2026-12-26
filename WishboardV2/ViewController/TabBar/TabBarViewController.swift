@@ -103,13 +103,22 @@ class TabBarViewController: UITabBarController {
             do {
                 let data = try await GetUserInfoUseCase().execute()
 
-                // 서버가 보는 체험 상태를 StoreKit 레이어에 넘깁니다.
-                // 아래 프로필 비교에서 일찍 빠져나가도 이건 반영돼야 해서 앞에 둡니다.
-                if let membership = data.membership {
-                    SubscriptionStore.shared.applyServerTrialInfo(
-                        .init(hasUsedFreeTrial: false,
-                              isInFreeTrial: membership.freeTrial ?? false))
-                }
+                // TODO: 서버 membership 을 SubscriptionStore 로 넘기는 자리입니다.
+                // 체험 판단에는 플래그가 **두 개** 필요합니다.
+                //   - 지금이 체험 기간인가        -> isInFreeTrial
+                //   - 이 계정이 체험을 써 봤는가   -> hasUsedFreeTrial (통산 이력)
+                // 지금 서버는 `freeTrial` 하나만 내려주고, 그게 둘 중 어느 쪽인지도
+                // 확정되지 않았습니다. 잘못 넣으면 체험 중이 아닌 사람에게 "Plus 체험 중" 이
+                // 뜨거나, 체험을 못 받는 사람에게 체험 문구가 뜹니다. 그래서 아직 안 넘깁니다.
+                //
+                // 뜻이 확정되고 나머지 하나가 생기면 이렇게 넘기면 됩니다.
+                // 아래 프로필 비교 가드에서 일찍 빠져나가므로 **반드시 그 앞**이어야 합니다.
+                //
+                //     if let membership = data.membership {
+                //         SubscriptionStore.shared.applyServerTrialInfo(
+                //             .init(hasUsedFreeTrial: membership.hasUsedFreeTrial ?? false,
+                //                   isInFreeTrial: membership.freeTrial ?? false))
+                //     }
 
                 guard UserManager.profileImageUrl != data.profileImgUrl else { return }
                 UserManager.profileImageUrl = data.profileImgUrl
