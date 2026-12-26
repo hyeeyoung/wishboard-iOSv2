@@ -11,17 +11,35 @@ import Combine
 import UIKit
 import Core
 
+// MARK: - 무엇을 무엇으로 판단하는가
+
+// 판단의 근거는 **그 질문이 누구에 관한 것이냐** 로 갈립니다.
+//
+//   - **위시보드 계정**에 관한 질문  -> 우리 서버가 1순위. StoreKit 은 보조.
+//       구독 중인가, 체험을 써 봤는가, 지금 체험 중인가, 언제 만료인가
+//   - **Apple 계정**에 관한 질문     -> StoreKit 이 맞음.
+//       가격과 통화(해외 스토어프론트), 거래 서명 검증
+//
+// StoreKit 의 `Transaction.currentEntitlements` 는 **기기에 로그인된 Apple 계정** 기준이라,
+// 위시보드 계정을 갈아타도 그대로 남습니다. 그것만 보고 구독 여부를 정하면
+// 같은 Apple 계정에서 다른 위시보드 계정으로 로그인한 사람이 Plus 를 그냥 씁니다.
+// 반대로 Apple 계정을 바꾸면 돈 낸 사람에게 광고가 붙습니다.
+//
+// 서버는 위시보드 계정 ↔ 결제한 Apple 계정 매핑까지 들고 갈 예정입니다.
+
 // MARK: - 정해지지 않은 정책
 
-// TODO: App Store 와 위시보드 서버 중 무엇을 기준으로 삼을지 아직 정해지지 않았습니다.
+// TODO: 체험 관련 판단은 서버 작업이 끝날 때까지 홀딩입니다.
 //
 // 구독 정책은 위시보드 계정 기준으로 가기로 했지만, 애플이 쥐고 있어서 서버로는
 // 바꿀 수 없는 부분이 있습니다. 아래 다섯 가지는 정해지는 대로 이 파일부터 고치면 됩니다.
 //
-// 1. 무료 체험 이력
-//    서버가 위시보드 계정 기준으로 알려 줘야 하는데, 지금 응답에 그 필드가 없습니다.
-//    받을 자리는 `applyServerTrialInfo(_:)` 에 준비해 뒀고, 그때까지는
-//    '아직 안 써 봤다'로 보고 체험 문구를 띄웁니다.
+// 1. 무료 체험 (이력 / 진행 중 / 적격 여부)
+//    셋 다 **서버가 1순위**입니다. StoreKit 의 `isEligibleForIntroOffer` 는 참고용이고,
+//    최종 판단은 서버가 내려 줘야 합니다. 지금 응답의 `membership.freeTrial` 하나로는
+//    "지금 체험 중" 인지 "써 본 적 있음" 인지 구분이 안 되고, 서버도 아직 작업 전이라
+//    **전부 홀딩**입니다. 받을 자리는 `applyServerTrialInfo(_:)` 에 준비해 뒀고,
+//    그때까지는 '아직 안 써 봤다'로 보고 체험 문구를 띄웁니다.
 //
 // 2. 둘이 어긋날 때
 //    위시보드 계정은 체험 대상인데 그 기기의 Apple 계정이 이미 체험을 써 봤다면,
@@ -100,7 +118,17 @@ final class SubscriptionStore: ObservableObject {
     @Published private(set) var products: [SubscriptionPlan: Product] = [:]
 
     /// 지금 구독 중인지. 앱을 켠 직후에는 마지막으로 저장해 둔 값으로 시작합니다.
+    ///
+    /// 서버와 StoreKit 을 합친 결과입니다. 직접 쓰지 말고 `recomputeSubscribed()` 를 거칩니다.
     @Published private(set) var isSubscribed: Bool = UserManager.isPlusSubscriber
+
+    /// 서버 `/user` 가 알려 준 구독 여부. **아직 못 물어봤으면 nil** 입니다.
+    ///
+    /// nil 과 false 는 다릅니다. nil 은 "모른다", false 는 "서버가 구독 아니라고 했다" 입니다.
+    private var serverIsPlus: Bool?
+
+    /// StoreKit 권한으로 본 구독 여부. 서버 답이 없을 때만 씁니다.
+    private var storeKitSubscribed: Bool = UserManager.isPlusSubscriber
 
     /// 지금 결제하면 무료 체험이 붙는지.
     ///
@@ -153,6 +181,28 @@ final class SubscriptionStore: ObservableObject {
 
         let usedOnWishboard = serverTrialInfo?.hasUsedFreeTrial ?? false
         return isEligibleForTrial && !usedOnWishboard
+    }
+
+    /// 서버 `/user` 응답의 `membership.plan` 을 반영합니다.
+    ///
+    /// **`plan` 이 "PLUS" 여야 구독 중입니다.** 구독한 적이 없어 `membership` 이 통째로
+    /// 안 내려오면 `plan` 에 nil 을 넘기면 됩니다. 그것도 "서버가 구독 아니라고 답했다" 로
+    /// 기록돼서, "아직 안 물어봤다" 와 구분됩니다.
+    ///
+    /// 조회에 **실패했을 때는 부르지 마세요.** 부르면 구독자를 미구독으로 떨어뜨립니다.
+    func applyServerMembership(plan: String?) {
+        serverIsPlus = plan?.uppercased() == "PLUS"
+        recomputeSubscribed()
+    }
+
+    /// 서버와 StoreKit 을 합쳐 구독 여부를 정합니다.
+    private func recomputeSubscribed() {
+        // 서버가 1순위입니다. 아직 답을 못 받았을 때만(앱 첫 실행·오프라인) StoreKit 을 씁니다.
+        let subscribed = serverIsPlus ?? storeKitSubscribed
+
+        isSubscribed = subscribed
+        UserManager.isPlusSubscriber = subscribed
+        updateMembership()
     }
 
     /// 서버에서 받은 체험 정보를 반영합니다.
@@ -270,10 +320,9 @@ final class SubscriptionStore: ObservableObject {
             }
         }
 
-        isSubscribed = subscribed
+        storeKitSubscribed = subscribed
         startedWithTrialOffer = inTrial
-        UserManager.isPlusSubscriber = subscribed
-        updateMembership()
+        recomputeSubscribed()
     }
 
     /// 구독 여부와 체험 정보를 합쳐 마이페이지가 쓸 하나의 상태로 만듭니다.
@@ -346,6 +395,10 @@ final class SubscriptionStore: ObservableObject {
             // 못 받았더라도 애플 웹훅으로 다시 들어옵니다.
             await notifyServer(transactionID: transaction.id)
             await transaction.finish()
+
+            // 방금 산 건 서버가 아직 모를 수 있습니다. 다음 `/user` 조회로 확정될 때까지
+            // StoreKit 결과가 화면에 바로 반영되도록 서버 답을 비웁니다.
+            serverIsPlus = nil
             await refreshStatus()
             return .success
 
@@ -367,6 +420,9 @@ final class SubscriptionStore: ObservableObject {
     /// - Returns: 복원된 구독이 있으면 true.
     func restore() async throws -> Bool {
         try await AppStore.sync()
+
+        // 복원도 서버가 아직 모를 수 있어 결제와 같게 다룹니다.
+        serverIsPlus = nil
         await refreshStatus()
         return isSubscribed
     }

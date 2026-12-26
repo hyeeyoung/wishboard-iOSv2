@@ -103,22 +103,19 @@ class TabBarViewController: UITabBarController {
             do {
                 let data = try await GetUserInfoUseCase().execute()
 
-                // TODO: 서버 membership 을 SubscriptionStore 로 넘기는 자리입니다.
-                // 체험 판단에는 플래그가 **두 개** 필요합니다.
-                //   - 지금이 체험 기간인가        -> isInFreeTrial
-                //   - 이 계정이 체험을 써 봤는가   -> hasUsedFreeTrial (통산 이력)
-                // 지금 서버는 `freeTrial` 하나만 내려주고, 그게 둘 중 어느 쪽인지도
-                // 확정되지 않았습니다. 잘못 넣으면 체험 중이 아닌 사람에게 "Plus 체험 중" 이
-                // 뜨거나, 체험을 못 받는 사람에게 체험 문구가 뜹니다. 그래서 아직 안 넘깁니다.
+                // 구독 여부는 **위시보드 계정**에 관한 사실이라 서버가 1순위입니다.
+                // `membership.plan` 이 "PLUS" 여야 구독 중입니다. 구독한 적이 없으면
+                // membership 이 통째로 안 내려와서 nil 이 넘어가고, 그것도 "구독 아님" 입니다.
                 //
-                // 뜻이 확정되고 나머지 하나가 생기면 이렇게 넘기면 됩니다.
-                // 아래 프로필 비교 가드에서 일찍 빠져나가므로 **반드시 그 앞**이어야 합니다.
+                // 조회에 실패하면 catch 로 빠져서 안 부릅니다. 부르면 구독자를 미구독으로 떨어뜨려요.
                 //
-                //     if let membership = data.membership {
-                //         SubscriptionStore.shared.applyServerTrialInfo(
-                //             .init(hasUsedFreeTrial: membership.hasUsedFreeTrial ?? false,
-                //                   isInFreeTrial: membership.freeTrial ?? false))
-                //     }
+                // 아래 프로필 사진 비교에서 일찍 빠져나가므로 반드시 그 앞이어야 합니다.
+                SubscriptionStore.shared.applyServerMembership(plan: data.membership?.plan)
+
+                // TODO: 체험 관련(`membership.freeTrial`)은 홀딩입니다.
+                // 판단에 필요한 플래그가 두 개인데(지금 체험 중인가 / 써 본 적 있는가)
+                // 서버는 하나만 주고, 그게 어느 쪽인지도 확정 전입니다. 서버 작업이 끝나면
+                // `SubscriptionStore.applyServerTrialInfo(_:)` 로 여기서 같이 넘기면 됩니다.
 
                 guard UserManager.profileImageUrl != data.profileImgUrl else { return }
                 UserManager.profileImageUrl = data.profileImgUrl
