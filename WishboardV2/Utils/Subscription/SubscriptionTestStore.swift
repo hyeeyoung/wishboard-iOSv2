@@ -117,7 +117,7 @@ final class SubscriptionTestStore {
         case success(jws: String, transaction: Transaction, isVerified: Bool)
         /// 유저가 결제 시트를 닫음
         case cancelled
-        /// 가족 공유 승인 대기 등. 나중에 `Transaction.updates` 로 들어옵니다.
+        /// 구입 요청(Ask to Buy) 승인 대기 등. 나중에 `Transaction.updates` 로 들어옵니다.
         case pending
         case unknown
     }
@@ -246,7 +246,7 @@ final class SubscriptionTestStore {
 
     // MARK: - 자동 갱신 감시
 
-    /// 자동 갱신·환불·가족 공유 승인이 일어나면 애플이 여기로 거래를 밀어 넣습니다.
+    /// 자동 갱신·환불·구입 요청 승인이 일어나면 애플이 여기로 거래를 밀어 넣습니다.
     ///
     /// 샌드박스에서 1개월 상품은 5분마다 갱신되므로, 이 스트림만 보고 있으면
     /// 서버 웹훅(`DID_RENEW`)이 제때 오는지 대조할 수 있습니다.

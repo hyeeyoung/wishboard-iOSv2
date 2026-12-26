@@ -153,7 +153,7 @@ final class SubscriptionTestViewModel {
             case .cancelled:
                 self.log("유저가 결제 시트를 닫았습니다.")
             case .pending:
-                self.log("승인 대기 상태입니다. (가족 공유의 '구입 요청' 등)")
+                self.log("승인 대기 상태입니다. (자녀 계정의 '구입 요청' 등)")
                 self.log("승인되면 Transaction.updates 로 들어옵니다.")
             case .unknown:
                 self.log("알 수 없는 결과입니다.")

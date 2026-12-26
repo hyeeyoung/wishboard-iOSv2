@@ -110,7 +110,9 @@ class TabBarViewController: UITabBarController {
                 // 조회에 실패하면 catch 로 빠져서 안 부릅니다. 부르면 구독자를 미구독으로 떨어뜨려요.
                 //
                 // 아래 프로필 사진 비교에서 일찍 빠져나가므로 반드시 그 앞이어야 합니다.
-                SubscriptionStore.shared.applyServerMembership(plan: data.membership?.plan)
+                SubscriptionStore.shared.applyServerMembership(
+                    plan: data.membership?.plan,
+                    appAccountToken: data.membership?.appAccountToken)
 
                 // TODO: 체험 관련(`membership.freeTrial`)은 홀딩입니다.
                 // 판단에 필요한 플래그가 두 개인데(지금 체험 중인가 / 써 본 적 있는가)
