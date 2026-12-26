@@ -130,6 +130,12 @@ final class SubscriptionStore: ObservableObject {
     /// StoreKit 권한으로 본 구독 여부. 서버 답이 없을 때만 씁니다.
     private var storeKitSubscribed: Bool = UserManager.isPlusSubscriber
 
+    /// 서버가 내려준 결제 식별 토큰. 결제할 때 이 값을 그대로 넘겨야 합니다.
+    ///
+    /// 앱이 만들어 낸 값을 넘기면 서버가 못 알아봅니다. 그러면 A 구독이 만료된 뒤
+    /// B 계정으로 새로 결제해도 애플이 B 에 연결해 주지 않습니다.
+    private var serverAppAccountToken: UUID?
+
     /// 지금 결제하면 무료 체험이 붙는지.
     ///
     /// App Store 기준이라 "이 **기기의 Apple 계정**으로 결제하면 실제로 어떻게 되는가" 를 말합니다.
@@ -190,8 +196,11 @@ final class SubscriptionStore: ObservableObject {
     /// 기록돼서, "아직 안 물어봤다" 와 구분됩니다.
     ///
     /// 조회에 **실패했을 때는 부르지 마세요.** 부르면 구독자를 미구독으로 떨어뜨립니다.
-    func applyServerMembership(plan: String?) {
+    func applyServerMembership(plan: String?, appAccountToken: String? = nil) {
         serverIsPlus = plan?.uppercased() == "PLUS"
+        if let appAccountToken, let uuid = UUID(uuidString: appAccountToken) {
+            serverAppAccountToken = uuid
+        }
         recomputeSubscribed()
     }
 
@@ -231,7 +240,10 @@ final class SubscriptionStore: ObservableObject {
             for await verification in Transaction.updates {
                 guard let self else { return }
                 if case .verified(let transaction) = verification {
-                    await transaction.finish()
+                    // 자동 갱신·가족 승인도 서버가 알아야 합니다. 여기서도 200 일 때만 끝냅니다.
+                    if case .verified = await self.verifyWithServer(transactionID: transaction.id) {
+                        await transaction.finish()
+                    }
                 }
                 await self.refreshStatus()
             }
@@ -239,6 +251,7 @@ final class SubscriptionStore: ObservableObject {
 
         _Concurrency.Task {
             await loadProducts()
+            await resendUnfinishedTransactions()
             await refreshStatus()
         }
     }
@@ -360,6 +373,23 @@ final class SubscriptionStore: ObservableObject {
         case cancelled
         /// 가족 공유 승인 대기 등. 승인되면 `Transaction.updates` 로 들어옵니다.
         case pending
+        /// 결제는 됐지만 서버가 아직 확인하지 못했습니다. 다음 실행 때 다시 보냅니다.
+        case verifyPending
+        /// 결제는 됐지만 서버가 받아 주지 않았습니다. 다시 보내도 같습니다.
+        case verifyRejected(isConflict: Bool)
+    }
+
+    /// `/verify` 한 번의 결과.
+    ///
+    /// **`verified` 일 때만 `transaction.finish()` 를 부릅니다.** 끝내 버리면 그 거래는
+    /// `Transaction.unfinished` 에서도 사라져서 다시 보낼 방법이 없어집니다.
+    /// 청구는 됐는데 혜택이 없는 상태로 굳는다는 뜻이라, 성공이 확실할 때만 끝냅니다.
+    private enum VerifyOutcome {
+        case verified
+        /// 지금은 실패했지만 다시 보내면 되는 경우. 거래를 남겨 둡니다.
+        case retryable
+        /// 다시 보내도 소용없는 경우. `isConflict` 는 409(다른 계정의 구독)입니다.
+        case rejected(isConflict: Bool)
     }
 
     enum StoreError: LocalizedError {
@@ -379,8 +409,12 @@ final class SubscriptionStore: ObservableObject {
     func purchase(_ plan: SubscriptionPlan) async throws -> PurchaseOutcome {
         guard let product = products[plan] else { throw StoreError.productUnavailable }
 
+        // 서버가 내려준 값을 그대로 넘깁니다. 앱이 만든 값은 서버가 못 알아봅니다.
+        //
+        // TODO: 아직 `/user` 를 못 불렀으면 토큰이 없어 그냥 결제합니다.
+        // 구매 직전 조회(이중 결제 차단)를 붙이면 그때 반드시 채워집니다.
         var options: Set<Product.PurchaseOption> = []
-        if let token = SubscriptionTestStore.appAccountToken() {
+        if let token = serverAppAccountToken {
             options.insert(.appAccountToken(token))
         }
 
@@ -391,16 +425,27 @@ final class SubscriptionStore: ObservableObject {
             guard case .verified(let transaction) = verification else {
                 throw StoreError.notVerified
             }
-            // 서버에 알리는 건 실패해도 결제 자체는 끝난 상태라 흐름을 막지 않습니다.
-            // 못 받았더라도 애플 웹훅으로 다시 들어옵니다.
-            await notifyServer(transactionID: transaction.id)
-            await transaction.finish()
+            switch await verifyWithServer(transactionID: transaction.id) {
+            case .verified:
+                // 서버가 구독을 계정에 붙였습니다. 이제 거래를 끝내도 됩니다.
+                // 응답에 딸려 온 membership 은 이미 반영됐습니다.
+                await transaction.finish()
+                await refreshStatus()
+                return .success
 
-            // 방금 산 건 서버가 아직 모를 수 있습니다. 다음 `/user` 조회로 확정될 때까지
-            // StoreKit 결과가 화면에 바로 반영되도록 서버 답을 비웁니다.
-            serverIsPlus = nil
-            await refreshStatus()
-            return .success
+            case .retryable:
+                // 결제는 됐고 서버가 아직 모를 뿐입니다. 거래를 남겨 두면 다음 실행 때
+                // 다시 보냅니다. 그 사이 화면이 미구독으로 보이지 않게 StoreKit 을 씁니다.
+                serverIsPlus = nil
+                await refreshStatus()
+                return .verifyPending
+
+            case .rejected(let isConflict):
+                // 이 구독이 우리 계정 것이 아닐 수 있습니다(409). StoreKit 으로 떨어뜨리면
+                // 남의 구독을 우리 것처럼 보여 주게 되므로 서버가 알려 준 값을 그대로 둡니다.
+                await refreshStatus()
+                return .verifyRejected(isConflict: isConflict)
+            }
 
         case .userCancelled:
             return .cancelled
@@ -421,8 +466,19 @@ final class SubscriptionStore: ObservableObject {
     func restore() async throws -> Bool {
         try await AppStore.sync()
 
-        // 복원도 서버가 아직 모를 수 있어 결제와 같게 다룹니다.
-        serverIsPlus = nil
+        // 스펙상 복원 때도 `/verify` 를 불러야 서버가 이 계정에 구독을 붙입니다.
+        //
+        // 여기서 `serverIsPlus` 를 비우지 않는 이유는, 다른 스토어에서 결제한 사람이
+        // 복원을 눌렀을 때 StoreKit 에는 아무것도 없어서 PLUS 가 지워지기 때문입니다.
+        for await verification in Transaction.currentEntitlements {
+            guard case .verified(let transaction) = verification else { continue }
+            guard SubscriptionProduct.all.contains(transaction.productID) else { continue }
+            guard transaction.revocationDate == nil else { continue }
+            if case .verified = await verifyWithServer(transactionID: transaction.id) {
+                await transaction.finish()
+            }
+        }
+
         await refreshStatus()
         return isSubscribed
     }
@@ -464,8 +520,53 @@ final class SubscriptionStore: ObservableObject {
     ///
     /// 정식 Moya 타겟·UseCase 는 서버 구독 스펙(#228) 과 함께 들어올 예정이라,
     /// 지금은 테스트 화면이 쓰던 호출을 그대로 씁니다.
-    private func notifyServer(transactionID: UInt64) async {
-        _ = try? await SubscriptionTestServer.verify(transactionId: transactionID)
+    private func verifyWithServer(transactionID: UInt64) async -> VerifyOutcome {
+        let response: SubscriptionTestServer.Response
+        do {
+            response = try await SubscriptionTestServer.verify(transactionId: transactionID)
+        } catch {
+            // 네트워크가 끊겼거나 토큰이 없습니다. 다음에 다시 보냅니다.
+            return .retryable
+        }
+
+        if response.isSuccess {
+            // 200 의 data 가 곧 membership 입니다. `/user` 를 한 번 더 부를 필요가 없습니다.
+            if let membership = response.membership {
+                applyServerMembership(plan: membership.plan,
+                                      appAccountToken: membership.appAccountToken)
+            }
+            return .verified
+        }
+
+        switch response.statusCode {
+        case 400, 401:
+            // 확인할 수 없는 구매, 값 누락, 토큰 문제. 다시 보내도 같습니다.
+            return .rejected(isConflict: false)
+        case 409:
+            // 두 가지가 같은 409 로 옵니다.
+            //   가. 다른 계정에서 이용 중인 구독
+            //   나. 다른 요청이 같은 데이터를 수정 중 — 잠시 후 다시 보내면 되는 경우
+            // 상태 코드만으로는 둘을 못 가릅니다. 스펙대로 즉시 재시도는 하지 않습니다.
+            // 나. 였다면 거래를 끝내지 않았으니 다음 실행 때 다시 올라갑니다.
+            return .rejected(isConflict: true)
+        default:
+            // 500·502·503 과 그 밖의 응답. 잠시 후 다시 보내면 됩니다.
+            return .retryable
+        }
+    }
+
+    /// 앱을 켤 때, 서버에 아직 못 알린 거래를 다시 보냅니다.
+    ///
+    /// `finish()` 를 안 부른 거래는 여기에 남아 있습니다. 결제 직후 통신이 끊겼거나
+    /// 서버가 잠깐 죽었던 경우가 여기로 들어옵니다.
+    private func resendUnfinishedTransactions() async {
+        for await verification in Transaction.unfinished {
+            guard case .verified(let transaction) = verification else { continue }
+            guard SubscriptionProduct.all.contains(transaction.productID) else { continue }
+            if case .verified = await verifyWithServer(transactionID: transaction.id) {
+                await transaction.finish()
+            }
+        }
     }
 
     // MARK: - 화면에 쓰는 문구

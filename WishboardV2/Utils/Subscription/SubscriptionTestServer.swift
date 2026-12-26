@@ -28,6 +28,12 @@ enum SubscriptionTestServer {
     struct Membership {
         let plan: String
         let expiresAt: String?
+        /// 무료 체험 플래그. 뜻이 확정되기 전까지 아무 데도 쓰지 않습니다.
+        let freeTrial: Bool?
+        /// "APPLE" / "GOOGLE". FREE 면 null 입니다.
+        let store: String?
+        /// 결제를 위시보드 계정에 묶는 값. 결제할 때 이걸 그대로 넘겨야 합니다.
+        let appAccountToken: String?
 
         var isPaid: Bool { plan.uppercased() != "FREE" }
 
@@ -150,7 +156,11 @@ enum SubscriptionTestServer {
         guard let data = json?["data"] as? [String: Any] else { return nil }
         let source = (data["membership"] as? [String: Any]) ?? data
         guard let plan = source["plan"] as? String else { return nil }
-        return Membership(plan: plan, expiresAt: source["expiresAt"] as? String)
+        return Membership(plan: plan,
+                          expiresAt: source["expiresAt"] as? String,
+                          freeTrial: source["freeTrial"] as? Bool,
+                          store: source["store"] as? String,
+                          appAccountToken: source["appAccountToken"] as? String)
     }
 
     /// 경로 앞의 슬래시를 맞추고, 실수로 적은 /v2 · /v3 접두사를 걷어냅니다.

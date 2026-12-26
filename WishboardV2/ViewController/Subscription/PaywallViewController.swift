@@ -656,8 +656,19 @@ final class PaywallViewController: UIViewController {
                     DispatchQueue.main.async { [weak self] in
                         self?.presentUsageConsentIfNeeded()
                     }
-                case .cancelled, .pending:
+                case .cancelled:
                     break
+
+                case .pending:
+                    // 가족 공유의 구입 요청입니다. 아무 반응이 없으면 실패한 줄 알고 또 누릅니다.
+                    SnackBar.shared.show(type: .purchasePending)
+
+                case .verifyPending:
+                    // 결제는 됐습니다. 거래를 남겨 뒀으니 다음 실행 때 서버에 다시 보냅니다.
+                    SnackBar.shared.show(type: .verifyRetrying)
+
+                case .verifyRejected(let isConflict):
+                    SnackBar.shared.show(type: isConflict ? .verifyConflict : .errorMessage)
                 }
             } catch {
                 SnackBar.shared.show(type: .errorMessage)

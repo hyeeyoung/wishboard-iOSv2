@@ -46,6 +46,9 @@ public enum SnackBarType {
     case subscriptionCancelled
     case restoreSubscriptionSuccess
     case restoreSubscriptionEmpty
+    case purchasePending
+    case verifyRetrying
+    case verifyConflict
     
     public var message: String {
         switch self {
@@ -87,6 +90,9 @@ public enum SnackBarType {
         case .subscriptionCancelled: return "구독이 해지됐어요. 언제든 다시 시작할 수 있어요."
         case .restoreSubscriptionSuccess: return "구독을 복원했어요!"
         case .restoreSubscriptionEmpty: return "복원할 구독 내역이 없어요."
+        case .purchasePending: return "구입 요청을 보냈어요. 승인되면 Plus가 적용돼요."
+        case .verifyRetrying: return "결제를 확인하고 있어요. 잠시 후에도 Plus가 적용되지 않으면 구매 복원을 눌러 주세요."
+        case .verifyConflict: return "다른 계정에서 이용 중인 구독이에요."
         }
     }
 }
