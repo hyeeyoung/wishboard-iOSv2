@@ -231,7 +231,7 @@ final class SubscriptionStore: ObservableObject {
 
     /// 앱이 켜질 때 한 번 부릅니다.
     ///
-    /// 자동 갱신·환불·가족 공유 승인은 앱이 꺼져 있는 동안에도 일어나기 때문에,
+    /// 자동 갱신·환불·구입 요청 승인은 앱이 꺼져 있는 동안에도 일어나기 때문에,
     /// `Transaction.updates` 를 계속 듣고 있어야 상태가 어긋나지 않습니다.
     func start() {
         guard updatesTask == nil else { return }
@@ -240,7 +240,7 @@ final class SubscriptionStore: ObservableObject {
             for await verification in Transaction.updates {
                 guard let self else { return }
                 if case .verified(let transaction) = verification {
-                    // 자동 갱신·가족 승인도 서버가 알아야 합니다. 여기서도 200 일 때만 끝냅니다.
+                    // 자동 갱신·구입 요청 승인도 서버가 알아야 합니다. 여기서도 200 일 때만 끝냅니다.
                     if case .verified = await self.verifyWithServer(transactionID: transaction.id) {
                         await transaction.finish()
                     }
@@ -371,7 +371,10 @@ final class SubscriptionStore: ObservableObject {
         case success
         /// 결제 시트를 닫음
         case cancelled
-        /// 가족 공유 승인 대기 등. 승인되면 `Transaction.updates` 로 들어옵니다.
+        /// 구입 요청(Ask to Buy) 승인 대기 등. 승인되면 `Transaction.updates` 로 들어옵니다.
+        ///
+        /// 자녀 계정이 보호자 승인을 받아야 하는 경우입니다. 우리가 구독에 가족 공유를
+        /// 켰는지와는 상관없이, 구매자 쪽 Apple 계정 설정으로 생깁니다.
         case pending
         /// 결제는 됐지만 서버가 아직 확인하지 못했습니다. 다음 실행 때 다시 보냅니다.
         case verifyPending

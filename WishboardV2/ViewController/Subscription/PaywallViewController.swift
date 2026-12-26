@@ -660,7 +660,8 @@ final class PaywallViewController: UIViewController {
                     break
 
                 case .pending:
-                    // 가족 공유의 구입 요청입니다. 아무 반응이 없으면 실패한 줄 알고 또 누릅니다.
+                    // 구입 요청(Ask to Buy) 승인 대기입니다. 보호자 승인이 필요한 자녀 계정에서
+                    // 생깁니다. 아무 반응이 없으면 실패한 줄 알고 또 누릅니다.
                     SnackBar.shared.show(type: .purchasePending)
 
                 case .verifyPending:
