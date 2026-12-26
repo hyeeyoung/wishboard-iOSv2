@@ -60,6 +60,8 @@ public enum SnackBarType: Equatable {
     case purchaseRestricted
     case cancelOnGooglePlay
     case cancelOnOtherStore
+    case alreadySubscribed
+    case alreadySubscribedOnGooglePlay
     
     public var message: String {
         switch self {
@@ -108,6 +110,8 @@ public enum SnackBarType: Equatable {
         case .purchaseRestricted: return "이 기기에서 인앱 구입이 제한돼 있어요. 설정 > 스크린 타임에서 확인해 주세요."
         case .cancelOnGooglePlay: return "Google Play에서 결제한 구독이에요. 결제한 Google 계정에서 해지해 주세요."
         case .cancelOnOtherStore: return "다른 스토어에서 결제한 구독이에요. 결제한 스토어에서 해지해 주세요."
+        case .alreadySubscribed: return "이미 Plus를 이용 중이에요."
+        case .alreadySubscribedOnGooglePlay: return "이미 Plus를 이용 중이에요. Google Play에서 결제한 구독이라 해지·변경은 안드로이드에서 할 수 있어요."
         }
     }
 }

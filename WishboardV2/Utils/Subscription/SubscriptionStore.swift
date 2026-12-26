@@ -128,7 +128,11 @@ final class SubscriptionStore: ObservableObject {
     private var serverIsPlus: Bool?
 
     /// StoreKit 권한으로 본 구독 여부. 서버 답이 없을 때만 씁니다.
-    private var storeKitSubscribed: Bool = UserManager.isPlusSubscriber
+    ///
+    /// 바꿔 말하면 **지금 기기의 Apple 계정에 이 앱의 활성 구독이 있는지** 입니다.
+    /// 월간↔연간 변경이 가능한지는 이 값으로만 알 수 있습니다. 서버는 어느 Apple 계정이
+    /// 이 기기에 로그인돼 있는지 모르기 때문입니다.
+    private(set) var storeKitSubscribed: Bool = UserManager.isPlusSubscriber
 
     /// 이 구독을 어느 스토어에서 결제했는지.
     enum PurchasedStore {
@@ -241,6 +245,25 @@ final class SubscriptionStore: ObservableObject {
         isSubscribed = subscribed
         UserManager.isPlusSubscriber = subscribed
         updateMembership()
+    }
+
+    /// 서버에 지금 구독 상태를 다시 물어봅니다.
+    ///
+    /// 결제 화면에 들어올 때와 결제 직전에 부릅니다. 앱을 켤 때 받은 값만 믿으면,
+    /// 그 사이 다른 기기나 안드로이드에서 결제한 걸 모른 채 또 결제시킬 수 있습니다.
+    ///
+    /// 조회에 실패하면 아무것도 바꾸지 않고 `false` 를 돌려줍니다.
+    /// 마지막으로 알던 값을 그대로 두는 편이 미구독으로 떨어뜨리는 것보다 안전합니다.
+    @discardableResult
+    func refreshServerMembership() async -> Bool {
+        guard let response = try? await SubscriptionTestServer.status(),
+              response.isSuccess,
+              let membership = response.membership else { return false }
+
+        applyServerMembership(plan: membership.plan,
+                              store: membership.store,
+                              appAccountToken: membership.appAccountToken)
+        return true
     }
 
     /// 서버에서 받은 체험 정보를 반영합니다.

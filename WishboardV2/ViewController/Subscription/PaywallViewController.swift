@@ -188,6 +188,15 @@ final class PaywallViewController: UIViewController {
         }
     }
 
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+
+        // 화면에 들어올 때 서버에 구독 상태를 다시 물어봅니다.
+        // 다른 기기나 안드로이드에서 방금 결제했을 수 있어, 앱을 켤 때 받은 값만 믿으면
+        // 결제 버튼을 그대로 보여 주게 됩니다.
+        _Concurrency.Task { await store.refreshServerMembership() }
+    }
+
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         gradientLayer.frame = gradientView.bounds
@@ -654,6 +663,22 @@ final class PaywallViewController: UIViewController {
                 self.isPurchasing = false
                 self.updateCTAAvailability()
             }
+
+            // 결제 직전에 한 번 더 물어봅니다. 화면을 열어 둔 채로 다른 기기에서
+            // 결제했을 수 있습니다.
+            await store.refreshServerMembership()
+
+            // 이미 구독 중인데 이 Apple 계정에는 구독이 없다면, 다른 스토어나 다른
+            // Apple 계정에서 결제한 구독입니다. 여기서 또 사면 양쪽에서 돈이 나갑니다.
+            //
+            // 반대로 이 Apple 계정에 구독이 있으면 월간↔연간 변경이라 막지 않습니다.
+            if store.isSubscribed, !store.storeKitSubscribed {
+                SnackBar.shared.show(type: store.purchasedStore == .google
+                                     ? .alreadySubscribedOnGooglePlay
+                                     : .alreadySubscribed)
+                return
+            }
+
             do {
                 let outcome = try await store.purchase(selectedPlan)
                 switch outcome {
