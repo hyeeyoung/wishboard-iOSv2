@@ -484,6 +484,13 @@ final class PaywallViewController: UIViewController {
             }
             .store(in: &cancellables)
 
+        // `isEligibleForTrial` 은 `products` 가 채워진 **뒤에** 비동기로 정해집니다.
+        // `$products` 만 구독하면 문구가 옛 값으로 굳으므로 따로 받습니다.
+        store.$isEligibleForTrial
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.updateFloatingTexts() }
+            .store(in: &cancellables)
+
         store.$isLoadingProducts
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.updateCTAAvailability() }
@@ -527,7 +534,7 @@ final class PaywallViewController: UIViewController {
 
     private func updatePlanCards() {
         let monthlyEquivalent = store.monthlyEquivalentText()
-        let trialDays = store.trialDays()
+        let trialDays = store.trialDays(for: .yearly)
 
         var yearlyCaption = ""
         if let monthlyEquivalent {
@@ -540,11 +547,21 @@ final class PaywallViewController: UIViewController {
         }
 
         yearlyCard.configure(price: store.priceText(for: .yearly), caption: yearlyCaption)
+
+        // TODO: 월간 카드 설명에 체험 언급을 넣을지 디자인 확인 중입니다.
+        // 무료 체험은 월간·연간 둘 다에 붙는데(App Store Connect 신규 구독 특가, 무료 1주),
+        // 목업에는 연간만 "N일 무료 체험 후 매년 결제" 이고 월간은 "매월 결제" 입니다.
+        // 그래서 월간을 고르면 카드는 체험을 안 알리는데 아래 플로팅 문구는 알리는 모양이 됩니다.
+        // 디자이너 누락으로 확인되면 연간과 같은 형태로 맞추면 됩니다. 연간 쪽 코드를 그대로 쓰면 돼요:
+        //     let days = store.trialDays(for: .monthly)
+        //     monthlyCaption = days.map { "\($0)일 무료 체험 후 매월 결제" } ?? "매월 결제"
+        // 확인 전까지는 목업 그대로 둡니다.
         monthlyCard.configure(price: store.priceText(for: .monthly), caption: "매월 결제")
 
-        // 딱지는 항상 띄웁니다. 상품을 받으면 그 가격으로 계산한 퍼센트로 바뀝니다.
+        // 딱지는 연간을 고른 동안에만 띄웁니다. 월간을 고르면 테두리만 옮겨 가고 딱지는 숨깁니다.
+        // 유저 상태(체험 이력·구독 여부)와는 무관하고, 상품을 받으면 퍼센트 숫자만 바뀝니다.
         let percent = store.yearlyDiscountPercent() ?? SubscriptionStore.defaultYearlyDiscountPercent
-        yearlyCard.setDiscountBadge("약 \(percent)% 할인 🎉")
+        yearlyCard.setDiscountBadge("약 \(percent)% 할인 🎉", isHidden: selectedPlan != .yearly)
 
         yearlyCard.setSelected(selectedPlan == .yearly)
         monthlyCard.setSelected(selectedPlan == .monthly)
@@ -554,19 +571,30 @@ final class PaywallViewController: UIViewController {
     private func updateFloatingTexts() {
         let plan = selectedPlan
         let price = store.priceText(for: plan) ?? "-"
-        let trialDays = store.trialDays()
 
-        // TODO: 무료 체험 이력이 있는 사용자는 체험 없이 바로 결제됩니다.
-        // 그 경우의 문구가 아직 정해지지 않아, 지금은 체험 대상 문구를 그대로 씁니다.
-        // 대상인지 아닌지는 `store.isEligibleForTrial` 이 알려 줍니다. 결제가 실제로
-        // 어떻게 되는지를 묻는 자리라 App Store 값을 쓰는 게 맞습니다. 문구만 정해지면 됩니다.
-        let endDate = store.trialEndDateText() ?? "-"
-        // 날짜부터 금액까지는 굵게 보여 줍니다.
-        let emphasis = "\(endDate)부터 \(plan.renewalPhrase) \(price)"
-        let notice = """
-        체험이 끝나는 \(emphasis)이 자동 결제돼요. 체험 중 해지하면 결제되지 않아요.
-        아래 버튼을 누르면 체험 후 유료 전환에 동의하게 돼요.
-        """
+        // 굵게 보여 줄 구간, 안내 문구, 버튼 글씨가 체험 대상이냐에 따라 함께 갈립니다.
+        let emphasis: String
+        let notice: String
+        let buttonTitle: String
+
+        if store.canStartFreeTrial(for: plan) {
+            let endDate = store.trialEndDateText(for: plan) ?? "-"
+            emphasis = "\(endDate)부터 \(plan.renewalPhrase) \(price)"
+            notice = """
+            체험이 끝나는 \(emphasis)이 자동 결제돼요. 체험 중 해지하면 결제되지 않아요.
+            아래 버튼을 누르면 체험 후 유료 전환에 동의하게 돼요.
+            """
+            let days = store.trialDays(for: plan) ?? 7
+            buttonTitle = "\(days)일 무료 체험 후 \(plan.title) Plus 시작하기"
+        } else {
+            // 체험 이력이 있어 첫 결제부터 돈이 빠지는 경우입니다.
+            emphasis = "\(plan.chargeCyclePhrase) \(price)"
+            notice = """
+            \(emphasis)이 자동 결제돼요.
+            아래 버튼을 누르면 체험 후 유료 전환에 동의하게 돼요.
+            """
+            buttonTitle = "\(plan.title) Plus 시작하기"
+        }
 
         floatingNoticeLabel.text = notice
         floatingNoticeLabel.textColor = .gray_600
@@ -574,8 +602,6 @@ final class PaywallViewController: UIViewController {
         Self.centerAlign(floatingNoticeLabel)
         Self.emphasize(floatingNoticeLabel, substring: emphasis, typo: .SuitH5)
 
-        let days = trialDays ?? 7
-        let buttonTitle = "\(days)일 무료 체험 후 \(plan.title) Plus 시작하기"
         ctaButton.setAttributedTitle(
             NSAttributedString(string: buttonTitle, attributes: [
                 .font: TypoStyle.SuitH3.font as Any,

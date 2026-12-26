@@ -76,6 +76,14 @@ enum SubscriptionPlan: CaseIterable {
         case .monthly: return "월마다"
         }
     }
+
+    /// 체험 없이 바로 결제될 때 쓰는 주기 표현. "매년 19,000원이 자동 결제돼요" 의 앞부분입니다.
+    var chargeCyclePhrase: String {
+        switch self {
+        case .yearly: return "매년"
+        case .monthly: return "매월"
+        }
+    }
 }
 
 /// Wish Board Plus 구독을 다루는 StoreKit 2 레이어.
@@ -124,6 +132,27 @@ final class SubscriptionStore: ObservableObject {
         let hasUsedFreeTrial: Bool
         /// 지금이 무료 체험 기간인지.
         let isInFreeTrial: Bool
+    }
+
+    /// 지금 이 사용자가 무료 체험으로 시작할 수 있는지.
+    ///
+    /// 규칙은 **스토어 체험 가능 && 위시보드 계정 체험 미사용** 입니다.
+    /// 결제 화면 문구를 고르는 데 씁니다.
+    ///
+    /// TODO: 뒷항(`hasUsedFreeTrial`)은 서버 응답이 들어오기 전까지 늘 '미사용' 입니다.
+    /// 그래서 지금은 App Store 판단만 반영돼, 같은 위시보드 계정이라도 Apple 계정을
+    /// 새로 만들면 체험 문구가 다시 뜹니다. 서버 필드가 생기면 그대로 막힙니다.
+    ///
+    /// 문구를 막는 것과 실제 체험을 막는 건 다른 문제입니다. 실제로 막으려면
+    /// 서버가 `allowIntroductoryOffer: false` 로 서명한 JWS 를 내려 주고,
+    /// 결제할 때 `Product.PurchaseOption.introductoryOfferEligibility(compactJWS:)`
+    /// 로 넘겨야 합니다.
+    func canStartFreeTrial(for plan: SubscriptionPlan) -> Bool {
+        // 이 요금제에 체험 혜택이 아예 안 달려 있으면(월간이 그렇습니다) 거기서 끝입니다.
+        guard trialDays(for: plan) != nil else { return false }
+
+        let usedOnWishboard = serverTrialInfo?.hasUsedFreeTrial ?? false
+        return isEligibleForTrial && !usedOnWishboard
     }
 
     /// 서버에서 받은 체험 정보를 반영합니다.
@@ -419,8 +448,8 @@ final class SubscriptionStore: ObservableObject {
     }
 
     /// 무료 체험 일수. 상품에 체험 혜택이 없으면 nil 입니다.
-    func trialDays() -> Int? {
-        guard let offer = products[.yearly]?.subscription?.introductoryOffer,
+    func trialDays(for plan: SubscriptionPlan) -> Int? {
+        guard let offer = products[plan]?.subscription?.introductoryOffer,
               offer.paymentMode == .freeTrial else { return nil }
 
         let value = offer.period.value
@@ -434,8 +463,8 @@ final class SubscriptionStore: ObservableObject {
     }
 
     /// 체험이 끝나는 날. "12월 26일" 형태입니다.
-    func trialEndDateText() -> String? {
-        guard let days = trialDays(),
+    func trialEndDateText(for plan: SubscriptionPlan) -> String? {
+        guard let days = trialDays(for: plan),
               let endDate = Calendar.current.date(byAdding: .day, value: days, to: Date()) else { return nil }
 
         let formatter = DateFormatter()
