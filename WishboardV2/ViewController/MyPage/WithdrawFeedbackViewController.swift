@@ -103,48 +103,23 @@ final class WithdrawFeedbackViewController: UIViewController, ToolBarDelegate {
     /// '탈퇴하기' 탭
     ///
     /// 피드백을 먼저 남기고 탈퇴합니다. 피드백이 실패해도 탈퇴는 그대로 진행합니다.
+    ///
+    /// TODO: 구독 중인 사용자에게는 탈퇴 전 알럿을 띄워야 합니다. (#221)
+    /// 케이스가 셋이고 목업도 이슈에 붙어 있습니다.
+    ///   1. 활성 구독 + 갱신 예정       -> 구독 관리로 보내는 검정 버튼 + '그대로 탈퇴하기'
+    ///   2. 체험으로 시작 + 첫 결제 전   -> 결제 이력이 없어 구독 중인 줄 모르는 경우
+    ///   3. 활성 구독 + 갱신 안 함       -> 결제 경고 없이 남은 혜택만 안내
+    /// 문구에 들어가는 스토어 이름은 `membership.store` 를 따라갑니다.
+    ///
+    /// 지금 못 하는 건 서버 필드 둘이 없어서입니다.
+    ///   - 갱신 예정 여부: 1번과 3번을 가릅니다. 이 Apple 계정 구독이면 StoreKit 으로도
+    ///     알 수 있지만(`SubscriptionStore.willAutoRenew()`), 다른 스토어나 다른 Apple
+    ///     계정에서 결제한 구독은 서버만 압니다.
+    ///   - 지금 체험 중인지: 2번에 필요합니다. `membership.freeTrial` 의 뜻이 확정돼야 합니다.
     private func requestWithdraw() {
         guard !isWithdrawing else { return }
         guard let reason = withdrawFeedbackView.selectedReason else { return }
 
-        // 탈퇴해도 스토어 구독은 그대로 남아 계속 결제됩니다. 위시보드 계정을 지우는 것과
-        // App Store / Google Play 의 구독을 끊는 건 별개라서, 먼저 알려 줍니다.
-        guard !SubscriptionStore.shared.isSubscribed else {
-            presentSubscriptionNotice(reason: reason)
-            return
-        }
-
-        performWithdraw(reason: reason)
-    }
-
-    /// 구독 중인 사람이 탈퇴하려 할 때 먼저 띄우는 안내.
-    ///
-    /// 막지는 않습니다. 해지를 먼저 할지 그냥 탈퇴할지는 사용자가 정할 일이고,
-    /// 다른 스토어에서 결제했다면 이 앱에서는 해지해 줄 수도 없습니다.
-    private func presentSubscriptionNotice(reason: WithdrawReason) {
-        let storeName: String
-        switch SubscriptionStore.shared.purchasedStore {
-        case .some(.google): storeName = "Google Play"
-        case .some(.other): storeName = "결제한 스토어"
-        case .some(.apple), .none: storeName = "App Store"
-        }
-
-        let alert = AlertViewController(alertType: .custom(
-            title: "구독이 해지되지 않아요",
-            message: "탈퇴해도 Plus 구독은 자동으로 해지되지 않아요.\n\(storeName)에서 먼저 해지해 주세요.",
-            buttonTitles: ["취소", "그래도 탈퇴"],
-            buttonColors: [.gray_600, .pink_700]
-        ))
-        alert.buttonHandlers = [
-            { _ in },
-            { [weak self] _ in self?.performWithdraw(reason: reason) },
-        ]
-        alert.modalTransitionStyle = .crossDissolve
-        alert.modalPresentationStyle = .overFullScreen
-        present(alert, animated: true)
-    }
-
-    private func performWithdraw(reason: WithdrawReason) {
         view.endEditing(true)
         isWithdrawing = true
 
