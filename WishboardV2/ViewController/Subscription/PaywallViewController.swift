@@ -542,9 +542,10 @@ final class PaywallViewController: UIViewController {
         yearlyCard.configure(price: store.priceText(for: .yearly), caption: yearlyCaption)
         monthlyCard.configure(price: store.priceText(for: .monthly), caption: "매월 결제")
 
-        // 딱지는 항상 띄웁니다. 상품을 받으면 그 가격으로 계산한 퍼센트로 바뀝니다.
+        // 딱지는 연간을 고른 동안에만 띄웁니다. 월간을 고르면 테두리만 옮겨 가고 딱지는 숨깁니다.
+        // 유저 상태(체험 이력·구독 여부)와는 무관하고, 상품을 받으면 퍼센트 숫자만 바뀝니다.
         let percent = store.yearlyDiscountPercent() ?? SubscriptionStore.defaultYearlyDiscountPercent
-        yearlyCard.setDiscountBadge("약 \(percent)% 할인 🎉")
+        yearlyCard.setDiscountBadge("약 \(percent)% 할인 🎉", isHidden: selectedPlan != .yearly)
 
         yearlyCard.setSelected(selectedPlan == .yearly)
         monthlyCard.setSelected(selectedPlan == .monthly)

@@ -337,11 +337,12 @@ final class SubscriptionPlanCard: UIControl {
 
     /// 카드 위에 걸치는 '약 17% 할인 🎉' 딱지.
     ///
-    /// 구독 상태나 상품 조회 결과와 상관없이 항상 보입니다. 바뀌는 건 퍼센트 숫자뿐이라
-    /// 이미 붙어 있으면 글자만 갈아 끼웁니다.
-    func setDiscountBadge(_ text: String) {
+    /// 구독 상태나 상품 조회 결과와는 상관없지만, **연간을 고른 동안에만** 보입니다.
+    /// 월간을 고르면 숨깁니다. 바뀌는 건 퍼센트 숫자뿐이라 이미 붙어 있으면 글자만 갈아 끼웁니다.
+    func setDiscountBadge(_ text: String, isHidden: Bool) {
         if let discountBadge {
             discountBadge.setText(text)
+            discountBadge.isHidden = isHidden
             return
         }
 
@@ -350,6 +351,7 @@ final class SubscriptionPlanCard: UIControl {
                               textColor: .gray_700,
                               backgroundColor: .green_500,
                               inset: UIEdgeInsets(top: 4, left: 10, bottom: 4, right: 10))
+        badge.isHidden = isHidden
         addSubview(badge)
         badge.snp.makeConstraints { make in
             make.leading.equalToSuperview().offset(12)
