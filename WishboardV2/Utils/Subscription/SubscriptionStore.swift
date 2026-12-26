@@ -147,7 +147,10 @@ final class SubscriptionStore: ObservableObject {
     /// 서버가 `allowIntroductoryOffer: false` 로 서명한 JWS 를 내려 주고,
     /// 결제할 때 `Product.PurchaseOption.introductoryOfferEligibility(compactJWS:)`
     /// 로 넘겨야 합니다.
-    var canStartFreeTrial: Bool {
+    func canStartFreeTrial(for plan: SubscriptionPlan) -> Bool {
+        // 이 요금제에 체험 혜택이 아예 안 달려 있으면(월간이 그렇습니다) 거기서 끝입니다.
+        guard trialDays(for: plan) != nil else { return false }
+
         let usedOnWishboard = serverTrialInfo?.hasUsedFreeTrial ?? false
         return isEligibleForTrial && !usedOnWishboard
     }
@@ -445,8 +448,8 @@ final class SubscriptionStore: ObservableObject {
     }
 
     /// 무료 체험 일수. 상품에 체험 혜택이 없으면 nil 입니다.
-    func trialDays() -> Int? {
-        guard let offer = products[.yearly]?.subscription?.introductoryOffer,
+    func trialDays(for plan: SubscriptionPlan) -> Int? {
+        guard let offer = products[plan]?.subscription?.introductoryOffer,
               offer.paymentMode == .freeTrial else { return nil }
 
         let value = offer.period.value
@@ -460,8 +463,8 @@ final class SubscriptionStore: ObservableObject {
     }
 
     /// 체험이 끝나는 날. "12월 26일" 형태입니다.
-    func trialEndDateText() -> String? {
-        guard let days = trialDays(),
+    func trialEndDateText(for plan: SubscriptionPlan) -> String? {
+        guard let days = trialDays(for: plan),
               let endDate = Calendar.current.date(byAdding: .day, value: days, to: Date()) else { return nil }
 
         let formatter = DateFormatter()

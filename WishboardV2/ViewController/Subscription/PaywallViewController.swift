@@ -534,7 +534,7 @@ final class PaywallViewController: UIViewController {
 
     private func updatePlanCards() {
         let monthlyEquivalent = store.monthlyEquivalentText()
-        let trialDays = store.trialDays()
+        let trialDays = store.trialDays(for: .yearly)
 
         var yearlyCaption = ""
         if let monthlyEquivalent {
@@ -568,14 +568,14 @@ final class PaywallViewController: UIViewController {
         let notice: String
         let buttonTitle: String
 
-        if store.canStartFreeTrial {
-            let endDate = store.trialEndDateText() ?? "-"
+        if store.canStartFreeTrial(for: plan) {
+            let endDate = store.trialEndDateText(for: plan) ?? "-"
             emphasis = "\(endDate)부터 \(plan.renewalPhrase) \(price)"
             notice = """
             체험이 끝나는 \(emphasis)이 자동 결제돼요. 체험 중 해지하면 결제되지 않아요.
             아래 버튼을 누르면 체험 후 유료 전환에 동의하게 돼요.
             """
-            let days = store.trialDays() ?? 7
+            let days = store.trialDays(for: plan) ?? 7
             buttonTitle = "\(days)일 무료 체험 후 \(plan.title) Plus 시작하기"
         } else {
             // 체험 이력이 있어 첫 결제부터 돈이 빠지는 경우입니다.
