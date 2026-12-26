@@ -484,6 +484,13 @@ final class PaywallViewController: UIViewController {
             }
             .store(in: &cancellables)
 
+        // `isEligibleForTrial` 은 `products` 가 채워진 **뒤에** 비동기로 정해집니다.
+        // `$products` 만 구독하면 문구가 옛 값으로 굳으므로 따로 받습니다.
+        store.$isEligibleForTrial
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.updateFloatingTexts() }
+            .store(in: &cancellables)
+
         store.$isLoadingProducts
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.updateCTAAvailability() }
@@ -555,19 +562,30 @@ final class PaywallViewController: UIViewController {
     private func updateFloatingTexts() {
         let plan = selectedPlan
         let price = store.priceText(for: plan) ?? "-"
-        let trialDays = store.trialDays()
 
-        // TODO: 무료 체험 이력이 있는 사용자는 체험 없이 바로 결제됩니다.
-        // 그 경우의 문구가 아직 정해지지 않아, 지금은 체험 대상 문구를 그대로 씁니다.
-        // 대상인지 아닌지는 `store.isEligibleForTrial` 이 알려 줍니다. 결제가 실제로
-        // 어떻게 되는지를 묻는 자리라 App Store 값을 쓰는 게 맞습니다. 문구만 정해지면 됩니다.
-        let endDate = store.trialEndDateText() ?? "-"
-        // 날짜부터 금액까지는 굵게 보여 줍니다.
-        let emphasis = "\(endDate)부터 \(plan.renewalPhrase) \(price)"
-        let notice = """
-        체험이 끝나는 \(emphasis)이 자동 결제돼요. 체험 중 해지하면 결제되지 않아요.
-        아래 버튼을 누르면 체험 후 유료 전환에 동의하게 돼요.
-        """
+        // 굵게 보여 줄 구간, 안내 문구, 버튼 글씨가 체험 대상이냐에 따라 함께 갈립니다.
+        let emphasis: String
+        let notice: String
+        let buttonTitle: String
+
+        if store.canStartFreeTrial {
+            let endDate = store.trialEndDateText() ?? "-"
+            emphasis = "\(endDate)부터 \(plan.renewalPhrase) \(price)"
+            notice = """
+            체험이 끝나는 \(emphasis)이 자동 결제돼요. 체험 중 해지하면 결제되지 않아요.
+            아래 버튼을 누르면 체험 후 유료 전환에 동의하게 돼요.
+            """
+            let days = store.trialDays() ?? 7
+            buttonTitle = "\(days)일 무료 체험 후 \(plan.title) Plus 시작하기"
+        } else {
+            // 체험 이력이 있어 첫 결제부터 돈이 빠지는 경우입니다.
+            emphasis = "\(plan.chargeCyclePhrase) \(price)"
+            notice = """
+            \(emphasis)이 자동 결제돼요.
+            아래 버튼을 누르면 체험 후 유료 전환에 동의하게 돼요.
+            """
+            buttonTitle = "\(plan.title) Plus 시작하기"
+        }
 
         floatingNoticeLabel.text = notice
         floatingNoticeLabel.textColor = .gray_600
@@ -575,8 +593,6 @@ final class PaywallViewController: UIViewController {
         Self.centerAlign(floatingNoticeLabel)
         Self.emphasize(floatingNoticeLabel, substring: emphasis, typo: .SuitH5)
 
-        let days = trialDays ?? 7
-        let buttonTitle = "\(days)일 무료 체험 후 \(plan.title) Plus 시작하기"
         ctaButton.setAttributedTitle(
             NSAttributedString(string: buttonTitle, attributes: [
                 .font: TypoStyle.SuitH3.font as Any,
