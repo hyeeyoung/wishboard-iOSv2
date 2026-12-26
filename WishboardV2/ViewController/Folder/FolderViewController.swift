@@ -23,6 +23,12 @@ final class FolderViewController: UIViewController, ItemDetailDelegate {
     private let newFolderSheetView = NewFolderOrCollectionBottomSheet()
     private let backgroundDimView = UIView()
     private var cancellables = Set<AnyCancellable>()
+
+    /// 바텀시트가 올라와 있는지.
+    ///
+    /// 뷰의 `isHidden` 으로 판단하면 안 됩니다. 시트는 처음엔 화면 밖에 내려가 있을 뿐
+    /// `isHidden` 이 false 라, 앱을 켜자마자 하단바가 숨겨져 버립니다.
+    private var isBottomSheetPresented = false
     
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -43,7 +49,10 @@ final class FolderViewController: UIViewController, ItemDetailDelegate {
     
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        self.tabBarController?.tabBar.isHidden = false
+        // 시트를 띄워 둔 채로 돌아오는 길이 있습니다. 컬렉션을 고르고 '추가' 를 눌러
+        // 결제 유도 화면으로 갔다가 닫고 오는 경우입니다. 그 화면은 `.fullScreen` 이라
+        // 닫히면 여기가 다시 불립니다. 그때 하단바를 되돌리면 시트 아래쪽을 덮습니다.
+        self.tabBarController?.tabBar.isHidden = isBottomSheetPresented
     }
     
     override func viewDidDisappear(_ animated: Bool) {
@@ -246,6 +255,7 @@ final class FolderViewController: UIViewController, ItemDetailDelegate {
     /// - Parameter folder: 폴더 정보 - nil이라면 '새 폴더 추가' / nil이 아니라면 '폴더명 수정'
     private func showBottomSheet(for folder: FolderListResponse? = nil) {
         DispatchQueue.main.async {
+            self.isBottomSheetPresented = true
             self.tabBarController?.tabBar.isHidden = true
             self.bottomSheetView.initView()
             
@@ -262,6 +272,7 @@ final class FolderViewController: UIViewController, ItemDetailDelegate {
     
     private func hideBottomSheet() {
         DispatchQueue.main.async {
+            self.isBottomSheetPresented = false
             self.tabBarController?.tabBar.isHidden = false
             self.bottomSheetView.resetView()
             
@@ -310,6 +321,7 @@ final class FolderViewController: UIViewController, ItemDetailDelegate {
 
     private func showNewFolderSheet() {
         DispatchQueue.main.async {
+            self.isBottomSheetPresented = true
             self.tabBarController?.tabBar.isHidden = true
             // 지난번에 고른 선택지와 입력값이 남지 않도록 비우고 나서 띄웁니다.
             self.newFolderSheetView.resetView()
@@ -327,6 +339,7 @@ final class FolderViewController: UIViewController, ItemDetailDelegate {
 
     private func hideNewFolderSheet() {
         DispatchQueue.main.async {
+            self.isBottomSheetPresented = false
             self.tabBarController?.tabBar.isHidden = false
             self.newFolderSheetView.resetView()
 
