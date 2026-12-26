@@ -186,11 +186,16 @@ final class NewFolderOrCollectionBottomSheet: UIView {
         guideContainer.addGestureRecognizer(
             UITapGestureRecognizer(target: self, action: #selector(guideTapped))
         )
-        // 시트 아무 데나 누르면 키보드를 내립니다. 카드와 버튼은 UIControl 이라
-        // 이 제스처에 가려지지 않고 자기 탭을 그대로 받습니다.
-        addGestureRecognizer(
-            UITapGestureRecognizer(target: self, action: #selector(dismissKeyboard))
-        )
+        // 시트의 빈 곳을 누르면 키보드를 내립니다.
+        //
+        // `cancelsTouchesInView` 를 꼭 꺼야 합니다. 켜져 있으면(기본값) 이 제스처가
+        // 탭을 알아보는 순간 아래에 깔린 뷰에 touchesCancelled 가 가서, 선택지 카드가
+        // `.touchUpInside` 를 못 받습니다. UIButton 은 UIKit 이 따로 봐 주지만
+        // 카드처럼 직접 만든 UIControl 은 그대로 막힙니다.
+        let dismissTap = UITapGestureRecognizer(target: self, action: #selector(dismissKeyboard))
+        dismissTap.cancelsTouchesInView = false
+        dismissTap.delegate = self
+        addGestureRecognizer(dismissTap)
     }
 
     private func setupConstraints() {
@@ -356,6 +361,26 @@ final class NewFolderOrCollectionBottomSheet: UIView {
         actionButton.stopAnimation()
         self.removeObservers()
         self.isHidden = true
+    }
+}
+
+// MARK: - 제스처
+
+extension NewFolderOrCollectionBottomSheet: UIGestureRecognizerDelegate {
+
+    /// 눌러서 반응해야 하는 것(카드, 안내 링크, 버튼) 위에서는 이 제스처를 아예 받지 않습니다.
+    ///
+    /// 받아도 동작은 하지만, 선택지를 바꾸려고 카드를 누를 때마다 키보드가 같이 내려가
+    /// 이름을 다시 눌러 입력해야 합니다.
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                           shouldReceive touch: UITouch) -> Bool {
+        guard let touched = touch.view else { return true }
+        var view: UIView? = touched
+        while let current = view, current !== self {
+            if current is UIControl || current === guideContainer { return false }
+            view = current.superview
+        }
+        return true
     }
 }
 
