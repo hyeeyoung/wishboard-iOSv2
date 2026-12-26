@@ -130,6 +130,26 @@ final class SubscriptionStore: ObservableObject {
     /// StoreKit 권한으로 본 구독 여부. 서버 답이 없을 때만 씁니다.
     private var storeKitSubscribed: Bool = UserManager.isPlusSubscriber
 
+    /// 이 구독을 어느 스토어에서 결제했는지.
+    enum PurchasedStore {
+        case apple
+        case google
+        /// 서버가 우리가 모르는 값을 준 경우입니다.
+        case other
+    }
+
+    /// 서버가 알려 준 결제 스토어. 구독한 적이 없거나 아직 못 물어봤으면 nil 입니다.
+    ///
+    /// 해지는 **결제한 스토어에서만** 됩니다. 안드로이드에서 결제한 구독을 아이폰에서
+    /// 해지할 수는 없어서, 애플 구독 관리 화면으로 보내면 빈 화면만 보게 됩니다.
+    private(set) var purchasedStore: PurchasedStore?
+
+    /// 이 기기에서 결제를 승인할 수 있는지.
+    ///
+    /// 스크린 타임의 '콘텐츠 및 개인정보 보호 제한' 에서 인앱 구입을 꺼 두면 `false` 입니다.
+    /// 애플 문서는 `false` 면 인앱 결제를 권하지 말라고 합니다.
+    var canMakePayments: Bool { AppStore.canMakePayments }
+
     /// 서버가 내려준 결제 식별 토큰. 결제할 때 이 값을 그대로 넘겨야 합니다.
     ///
     /// 앱이 만들어 낸 값을 넘기면 서버가 못 알아봅니다. 그러면 A 구독이 만료된 뒤
@@ -196,8 +216,17 @@ final class SubscriptionStore: ObservableObject {
     /// 기록돼서, "아직 안 물어봤다" 와 구분됩니다.
     ///
     /// 조회에 **실패했을 때는 부르지 마세요.** 부르면 구독자를 미구독으로 떨어뜨립니다.
-    func applyServerMembership(plan: String?, appAccountToken: String? = nil) {
+    func applyServerMembership(plan: String?, store: String? = nil, appAccountToken: String? = nil) {
         serverIsPlus = plan?.uppercased() == "PLUS"
+
+        // FREE 면 null 이 옵니다. 그때는 해지할 것도 없어 비워 둡니다.
+        switch store?.uppercased() {
+        case "APPLE": purchasedStore = .apple
+        case "GOOGLE": purchasedStore = .google
+        case .some(let raw) where !raw.isEmpty: purchasedStore = .other
+        default: purchasedStore = nil
+        }
+
         if let appAccountToken, let uuid = UUID(uuidString: appAccountToken) {
             serverAppAccountToken = uuid
         }
@@ -564,6 +593,7 @@ final class SubscriptionStore: ObservableObject {
             // 200 의 data 가 곧 membership 입니다. `/user` 를 한 번 더 부를 필요가 없습니다.
             if let membership = response.membership {
                 applyServerMembership(plan: membership.plan,
+                                      store: membership.store,
                                       appAccountToken: membership.appAccountToken)
             }
             return .verified
