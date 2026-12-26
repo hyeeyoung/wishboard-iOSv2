@@ -30,6 +30,9 @@ enum PaywallEntryPoint {
 // MARK: - 알약 딱지
 
 /// 글자 둘레에 여백을 둔 둥근 딱지. 'Wish Board Plus', '지금 보는 기능', '약 17% 할인' 에 씁니다.
+///
+/// 기본은 알약이고, `cornerRadius` 를 주면 그 값으로 각진 박스가 됩니다.
+/// '지금 보는 기능' 만 박스(6)이고 나머지는 알약입니다.
 final class PillLabel: UIView {
 
     private let label = UILabel()
@@ -142,11 +145,13 @@ final class PaywallBenefitRow: UIView {
 
         // '지금 보는 기능' 은 어디서 들어왔는지에 따라 한 줄에만 붙습니다.
         if let badgeText {
+            // 이 딱지만 알약이 아니라 살짝 각진 박스입니다.
             let badge = PillLabel(text: badgeText,
                                   typo: .SuitH5,
                                   textColor: .green_700,
                                   backgroundColor: .green_200,
-                                  inset: UIEdgeInsets(top: 4, left: 8, bottom: 4, right: 8))
+                                  inset: UIEdgeInsets(top: 4, left: 8, bottom: 4, right: 8),
+                                  cornerRadius: 6)
             addSubview(badge)
             badge.snp.makeConstraints { make in
                 make.leading.equalTo(titleLabel.snp.trailing).offset(6)

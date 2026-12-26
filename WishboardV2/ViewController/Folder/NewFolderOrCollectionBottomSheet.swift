@@ -255,21 +255,26 @@ final class NewFolderOrCollectionBottomSheet: UIView {
             make.height.equalTo(46)
         }
 
-        textCountLabel.snp.makeConstraints { make in
-            make.top.equalTo(textField.snp.bottom).offset(6)
-            make.trailing.equalTo(textField)
-        }
-
-        errorMessageLabel.snp.makeConstraints { make in
-            make.top.equalTo(textField.snp.bottom).offset(6)
-            make.leading.equalTo(textField)
-            make.trailing.equalTo(textCountLabel.snp.leading)
-        }
-
         actionButton.snp.makeConstraints { make in
             make.bottom.equalToSuperview().offset(-34)
             make.leading.trailing.equalToSuperview().inset(inset)
             make.height.equalTo(50)
+        }
+
+        // 글자 수는 입력란이 아니라 **버튼에서 거꾸로** 띄웁니다.
+        //
+        // 디자인이 정한 값은 '(0/20)자 아래와 추가 버튼 위 사이 36' 입니다.
+        // 입력란에 매달아 아래로 쌓으면 이 36이 글꼴 줄높이에 따라 달라집니다.
+        // (그렇게 뒀을 때 실제로 약 31.7 로 나왔습니다.)
+        textCountLabel.snp.makeConstraints { make in
+            make.bottom.equalTo(actionButton.snp.top).offset(-36)
+            make.trailing.equalTo(textField)
+        }
+
+        errorMessageLabel.snp.makeConstraints { make in
+            make.centerY.equalTo(textCountLabel)
+            make.leading.equalTo(textField)
+            make.trailing.equalTo(textCountLabel.snp.leading)
         }
     }
 
