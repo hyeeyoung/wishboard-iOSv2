@@ -379,7 +379,19 @@ final class SubscriptionStore: ObservableObject {
         /// 결제는 됐지만 서버가 아직 확인하지 못했습니다. 다음 실행 때 다시 보냅니다.
         case verifyPending
         /// 결제는 됐지만 서버가 받아 주지 않았습니다. 다시 보내도 같습니다.
-        case verifyRejected(isConflict: Bool)
+        ///
+        /// `message` 는 서버가 내려준 문구입니다. 409 일 때만 사용자에게 보여 줍니다.
+        case verifyRejected(isConflict: Bool, message: String?)
+    }
+
+    /// 구매 복원 결과.
+    enum RestoreOutcome {
+        /// 구독을 이 계정에 붙였습니다.
+        case restored
+        /// 이 Apple 계정에 복원할 구독이 없습니다.
+        case empty
+        /// 서버가 받아 주지 않았습니다. 다른 계정에서 이용 중인 구독인 경우입니다.
+        case rejected(message: String?)
     }
 
     /// `/verify` 한 번의 결과.
@@ -392,7 +404,7 @@ final class SubscriptionStore: ObservableObject {
         /// 지금은 실패했지만 다시 보내면 되는 경우. 거래를 남겨 둡니다.
         case retryable
         /// 다시 보내도 소용없는 경우. `isConflict` 는 409(다른 계정의 구독)입니다.
-        case rejected(isConflict: Bool)
+        case rejected(isConflict: Bool, message: String?)
     }
 
     enum StoreError: LocalizedError {
@@ -443,11 +455,11 @@ final class SubscriptionStore: ObservableObject {
                 await refreshStatus()
                 return .verifyPending
 
-            case .rejected(let isConflict):
+            case .rejected(let isConflict, let message):
                 // 이 구독이 우리 계정 것이 아닐 수 있습니다(409). StoreKit 으로 떨어뜨리면
                 // 남의 구독을 우리 것처럼 보여 주게 되므로 서버가 알려 준 값을 그대로 둡니다.
                 await refreshStatus()
-                return .verifyRejected(isConflict: isConflict)
+                return .verifyRejected(isConflict: isConflict, message: message)
             }
 
         case .userCancelled:
@@ -466,24 +478,40 @@ final class SubscriptionStore: ObservableObject {
     /// TODO: 복원한 구독을 어느 위시보드 계정 것으로 볼지 미정입니다. 파일 맨 위 3번.
     ///
     /// - Returns: 복원된 구독이 있으면 true.
-    func restore() async throws -> Bool {
+    func restore() async throws -> RestoreOutcome {
         try await AppStore.sync()
 
         // 스펙상 복원 때도 `/verify` 를 불러야 서버가 이 계정에 구독을 붙입니다.
         //
         // 여기서 `serverIsPlus` 를 비우지 않는 이유는, 다른 스토어에서 결제한 사람이
         // 복원을 눌렀을 때 StoreKit 에는 아무것도 없어서 PLUS 가 지워지기 때문입니다.
+        var sawConflict = false
+        var conflictMessage: String?
+
         for await verification in Transaction.currentEntitlements {
             guard case .verified(let transaction) = verification else { continue }
             guard SubscriptionProduct.all.contains(transaction.productID) else { continue }
             guard transaction.revocationDate == nil else { continue }
-            if case .verified = await verifyWithServer(transactionID: transaction.id) {
+
+            switch await verifyWithServer(transactionID: transaction.id) {
+            case .verified:
                 await transaction.finish()
+            case .retryable:
+                // 서버가 잠깐 답을 못 줬습니다. 거래를 남겨 두면 다음 실행 때 다시 보냅니다.
+                break
+            case .rejected(let isConflict, let message):
+                if isConflict {
+                    sawConflict = true
+                    conflictMessage = message
+                }
             }
         }
 
         await refreshStatus()
-        return isSubscribed
+
+        // 다른 계정이 쓰고 있는 구독이면 복원됐다고 말하면 안 됩니다.
+        if sawConflict { return .rejected(message: conflictMessage) }
+        return isSubscribed ? .restored : .empty
     }
 
     /// 자동 갱신이 켜져 있는지.
@@ -544,14 +572,18 @@ final class SubscriptionStore: ObservableObject {
         switch response.statusCode {
         case 400, 401:
             // 확인할 수 없는 구매, 값 누락, 토큰 문제. 다시 보내도 같습니다.
-            return .rejected(isConflict: false)
+            // 이쪽 문구는 사용자에게 보여 줄 말이 아니라 그대로 넘기지 않습니다.
+            return .rejected(isConflict: false, message: nil)
         case 409:
             // 두 가지가 같은 409 로 옵니다.
             //   가. 다른 계정에서 이용 중인 구독
             //   나. 다른 요청이 같은 데이터를 수정 중 — 잠시 후 다시 보내면 되는 경우
             // 상태 코드만으로는 둘을 못 가릅니다. 스펙대로 즉시 재시도는 하지 않습니다.
             // 나. 였다면 거래를 끝내지 않았으니 다음 실행 때 다시 올라갑니다.
-            return .rejected(isConflict: true)
+            //
+            // 둘을 코드로는 못 가르지만 서버가 각각 다른 문구를 주므로,
+            // 그대로 띄우면 사용자에게는 맞는 말이 보입니다.
+            return .rejected(isConflict: true, message: response.serverMessage)
         default:
             // 500·502·503 과 그 밖의 응답. 잠시 후 다시 보내면 됩니다.
             return .retryable
