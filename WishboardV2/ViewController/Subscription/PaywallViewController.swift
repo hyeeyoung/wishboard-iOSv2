@@ -41,6 +41,10 @@ final class PaywallViewController: UIViewController {
     private var cancellables = Set<AnyCancellable>()
 
     private var selectedPlan: SubscriptionPlan = .yearly
+
+    /// 구독 중인지. `store.isSubscribed` 를 직접 보지 않는 이유는, `@Published` 가 값이
+    /// 바뀌기 **전에** 발행해서 sink 안에서 읽으면 옛 값이 나오기 때문입니다.
+    private var isSubscribed = false
     private var isPurchasing = false
 
     // MARK: - 뷰
@@ -513,6 +517,7 @@ final class PaywallViewController: UIViewController {
 
     /// 구독 중이면 플로팅 영역 대신 해지 버튼을 보여 줍니다.
     private func applySubscribedState(_ isSubscribed: Bool) {
+        self.isSubscribed = isSubscribed
         floatingContainer.isHidden = isSubscribed
         cancelButton.isHidden = !isSubscribed
 
@@ -522,12 +527,11 @@ final class PaywallViewController: UIViewController {
                 .foregroundColor: UIColor.gray_700,
             ]), for: .normal)
 
-        // 이미 구독 중이면 요금제를 고를 일이 없어 터치를 받지 않습니다.
-        //
-        // TODO: 구독 중인 사용자에게 연간/월간 카드를 어떻게 보여 줄지는 아직 정해지지 않았습니다.
-        // 지금은 디자인 그대로 두되 선택만 막아 둡니다.
+        // 이미 구독 중이면 요금제를 고를 일이 없습니다.
+        // 터치를 막고, 테두리도 두 장 다 회색으로 둡니다.
         yearlyCard.isUserInteractionEnabled = !isSubscribed
         monthlyCard.isUserInteractionEnabled = !isSubscribed
+        updatePlanCards()
 
         view.setNeedsLayout()
     }
@@ -563,8 +567,10 @@ final class PaywallViewController: UIViewController {
         let percent = store.yearlyDiscountPercent() ?? SubscriptionStore.defaultYearlyDiscountPercent
         yearlyCard.setDiscountBadge("약 \(percent)% 할인 🎉", isHidden: selectedPlan != .yearly)
 
-        yearlyCard.setSelected(selectedPlan == .yearly)
-        monthlyCard.setSelected(selectedPlan == .monthly)
+        // 구독 중이면 고를 일이 없으니 어느 쪽도 고르지 않은 모양(회색 테두리)으로 둡니다.
+        let showsSelection = !isSubscribed
+        yearlyCard.setSelected(showsSelection && selectedPlan == .yearly)
+        monthlyCard.setSelected(showsSelection && selectedPlan == .monthly)
     }
 
     /// 고른 요금제에 맞춰 플로팅 영역 문구와 버튼 글씨를 바꿉니다.

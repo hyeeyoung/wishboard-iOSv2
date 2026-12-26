@@ -102,6 +102,15 @@ class TabBarViewController: UITabBarController {
         Task { @MainActor in
             do {
                 let data = try await GetUserInfoUseCase().execute()
+
+                // 서버가 보는 체험 상태를 StoreKit 레이어에 넘깁니다.
+                // 아래 프로필 비교에서 일찍 빠져나가도 이건 반영돼야 해서 앞에 둡니다.
+                if let membership = data.membership {
+                    SubscriptionStore.shared.applyServerTrialInfo(
+                        .init(hasUsedFreeTrial: false,
+                              isInFreeTrial: membership.freeTrial ?? false))
+                }
+
                 guard UserManager.profileImageUrl != data.profileImgUrl else { return }
                 UserManager.profileImageUrl = data.profileImgUrl
                 applyProfileTabIcon()
