@@ -126,4 +126,11 @@ public enum Image{
 
     /// '컬렉션과 폴더, 어떻게 다른가요' 옆의 물음표.
     public static let questionCircle = UIImage(named: "question_circle")!
+
+    /// '새 폴더/컬렉션 추가' 시트의 선택지 아이콘.
+    ///
+    /// 연한 회색 둥근 사각형 배경까지 svg 안에 들어 있어 36x36 그대로 씁니다.
+    /// 트리 안내 시트의 `folderBlack` / `collectionBlack` 과는 다른 리소스입니다.
+    public static let folderIcon = UIImage(named: "folder_icon")!
+    public static let collectionIcon = UIImage(named: "collection_icon")!
 }
