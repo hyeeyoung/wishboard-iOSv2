@@ -1,0 +1,500 @@
+//
+//  NewFolderOrCollectionBottomSheet.swift
+//  WishboardV2
+//
+//  폴더 탭 우측 상단 '+' 를 눌렀을 때 뜨는 '새 폴더/컬렉션 추가' 바텀시트.
+//
+//  Created by gomin on 12/26/26.
+//
+
+import Foundation
+import UIKit
+import SnapKit
+import Then
+
+import Core
+
+/// 이 시트에서 무엇을 만들지.
+enum NewFolderOrCollectionKind {
+    case folder
+    case collection
+}
+
+/// '새 폴더/컬렉션 추가' 바텀시트.
+///
+/// 기존 `FolderBottomSheet` 과 모양이 비슷하지만 **다른 뷰** 입니다.
+/// `FolderBottomSheet` 은 폴더명 수정과 컬렉션 상세의 폴더 추가에서 계속 쓰고 있어,
+/// 거기에 선택지를 끼워 넣으면 그 화면들까지 바뀌어 버립니다.
+///
+/// 구독 여부와 상관없이 **누구에게나 똑같이** 보여 줍니다.
+/// 구독하지 않은 사람이 컬렉션을 고르고 '추가' 를 누르면 그때 결제 유도 화면으로 보냅니다.
+final class NewFolderOrCollectionBottomSheet: UIView {
+
+    // MARK: - 바깥으로 알리는 것
+
+    var onClose: (() -> Void)?
+    /// '추가' 를 눌렀을 때. 무엇을 만들지와 입력한 이름을 넘깁니다.
+    var onActionButtonTap: ((NewFolderOrCollectionKind, String) -> Void)?
+    /// '컬렉션과 폴더, 어떻게 다른가요' 를 눌렀을 때.
+    var onGuideTapped: (() -> Void)?
+
+    // MARK: - 치수
+    //
+    // 목업(375x812 기준)에서 잰 값입니다. 시트 높이가 고정이라 상수로 둡니다.
+
+    /// 시트 전체 높이.
+    static let sheetHeight: CGFloat = 473
+    private static let horizontalInset: CGFloat = 16
+    private static let cardHeight: CGFloat = 72
+
+    private var maxTextLength = 20
+
+    private(set) var selectedKind: NewFolderOrCollectionKind = .folder
+
+    // MARK: - UI
+
+    private let titleLabel = UILabel().then {
+        $0.text = "새 폴더/컬렉션 추가"
+        $0.font = TypoStyle.SuitH3.font
+        $0.textColor = .gray_700
+        $0.textAlignment = .center
+    }
+
+    private let closeButton = UIButton(type: .system).then {
+        $0.setImage(Image.quit, for: .normal)
+        $0.tintColor = .gray_700
+    }
+
+    private let folderCard = NewFolderOrCollectionOptionCard(
+        icon: Image.folderIcon,
+        title: "폴더",
+        description: "위시템을 직접 담아 정리하는 공간"
+    )
+
+    private let collectionCard = NewFolderOrCollectionOptionCard(
+        icon: Image.collectionIcon,
+        title: "컬렉션",
+        description: "여러 폴더를 하나로 모아 관리하는 공간"
+    )
+
+    /// '컬렉션과 폴더, 어떻게 다른가요 ?' 묶음.
+    ///
+    /// 버튼의 이미지 여백 API 가 사용 중단돼 라벨과 아이콘을 직접 놓고 탭 제스처를 겁니다.
+    private let guideContainer = UIView()
+    private let guideLabel = UILabel()
+    private let guideIcon = UIImageView(image: Image.questionCircle).then {
+        $0.contentMode = .scaleAspectFit
+    }
+
+    private let textField = UITextField().then {
+        $0.font = TypoStyle.SuitD1.font
+        $0.textColor = .gray_700
+        $0.backgroundColor = .gray_50
+        $0.layer.cornerRadius = 6
+        $0.setLeftPaddingPoints(12)
+        $0.clipsToBounds = true
+        $0.autocorrectionType = .no
+        $0.autocapitalizationType = .none
+        $0.clearButtonMode = .always
+        $0.spellCheckingType = .no
+    }
+
+    private let textCountLabel = UILabel().then {
+        $0.text = "(0/20)자"
+        $0.font = TypoStyle.SuitD3.font
+        $0.textColor = .gray_200
+        $0.textAlignment = .right
+    }
+
+    private let errorMessageLabel = UILabel().then {
+        $0.font = TypoStyle.SuitD3.font
+        $0.textColor = .pink_700
+        $0.isHidden = true
+    }
+
+    let actionButton = AnimatedButton().then {
+        $0.setTitle(Button.add, for: .normal)
+        $0.backgroundColor = .gray_100
+        $0.setTitleColor(.gray_300, for: .normal)
+        $0.titleLabel?.font = TypoStyle.SuitH3.font
+        $0.layer.cornerRadius = 12
+        $0.clipsToBounds = true
+    }
+
+    /// 키보드 뒤를 덮는 배경의 높이. 어떤 기기의 키보드보다도 크게 잡아 둡니다.
+    private static let keyboardBackdropHeight: CGFloat = 400
+
+    /// 키보드가 올라와 시트가 위로 밀렸을 때, 시트 아래쪽을 시트와 같은 색으로 덮습니다.
+    ///
+    /// 키보드의 위쪽 모서리가 둥글어 그 틈으로 뒤에 깔린 딤뷰가 비칩니다.
+    /// 시트 바깥으로 나가는 뷰라 터치는 받지 않습니다.
+    private let keyboardBackdropView = UIView().then {
+        $0.backgroundColor = .white
+        $0.isUserInteractionEnabled = false
+    }
+
+    // MARK: - 생성
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        setupView()
+        setupConstraints()
+        setupTextField()
+        applySelection()
+        // `AnimatedButton` 은 `isEnabled` 의 didSet 에서 색을 바꿉니다.
+        // UIButton 의 기본값이 true 라 한 번 내려 주지 않으면 눌리는 상태로 시작합니다.
+        actionButton.isEnabled = false
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    // MARK: - 뷰 구성
+
+    private func setupView() {
+        backgroundColor = .white
+        layer.cornerRadius = 20
+        layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
+
+        guideLabel.attributedText = NSAttributedString(
+            string: "컬렉션과 폴더, 어떻게 다른가요",
+            attributes: [
+                .font: TypoStyle.SuitD3.font as Any,
+                .foregroundColor: UIColor.gray_300,
+                .underlineStyle: NSUnderlineStyle.single.rawValue,
+            ]
+        )
+
+        addSubview(keyboardBackdropView)
+        addSubview(titleLabel)
+        addSubview(closeButton)
+        addSubview(folderCard)
+        addSubview(collectionCard)
+        guideContainer.addSubview(guideLabel)
+        guideContainer.addSubview(guideIcon)
+        addSubview(guideContainer)
+        addSubview(textField)
+        addSubview(textCountLabel)
+        addSubview(errorMessageLabel)
+        addSubview(actionButton)
+
+        closeButton.addTarget(self, action: #selector(closeButtonTapped), for: .touchUpInside)
+        actionButton.addTarget(self, action: #selector(actionButtonTapped), for: .touchUpInside)
+        folderCard.addTarget(self, action: #selector(folderCardTapped), for: .touchUpInside)
+        collectionCard.addTarget(self, action: #selector(collectionCardTapped), for: .touchUpInside)
+        guideContainer.addGestureRecognizer(
+            UITapGestureRecognizer(target: self, action: #selector(guideTapped))
+        )
+        // 시트 아무 데나 누르면 키보드를 내립니다. 카드와 버튼은 UIControl 이라
+        // 이 제스처에 가려지지 않고 자기 탭을 그대로 받습니다.
+        addGestureRecognizer(
+            UITapGestureRecognizer(target: self, action: #selector(dismissKeyboard))
+        )
+    }
+
+    private func setupConstraints() {
+        let inset = Self.horizontalInset
+
+        // 화면 밖으로 넘치는 부분은 보이지 않으므로 넉넉하게 내려 둡니다.
+        keyboardBackdropView.snp.makeConstraints { make in
+            make.top.equalTo(self.snp.bottom)
+            make.leading.trailing.equalToSuperview()
+            make.height.equalTo(Self.keyboardBackdropHeight)
+        }
+
+        titleLabel.snp.makeConstraints { make in
+            make.top.equalToSuperview().offset(16)
+            make.centerX.equalToSuperview()
+        }
+
+        closeButton.snp.makeConstraints { make in
+            make.width.height.equalTo(24)
+            make.centerY.equalTo(titleLabel)
+            make.trailing.equalToSuperview().offset(-inset)
+        }
+
+        // 카드는 시트 위쪽에서 잰 값으로 고정합니다. 제목 글자 높이에 따라
+        // 밀리면 아래 입력란까지 전부 틀어져서, 기준을 시트 자체로 잡았습니다.
+        folderCard.snp.makeConstraints { make in
+            make.top.equalToSuperview().offset(73)
+            make.leading.trailing.equalToSuperview().inset(inset)
+            make.height.equalTo(Self.cardHeight)
+        }
+
+        collectionCard.snp.makeConstraints { make in
+            make.top.equalTo(folderCard.snp.bottom).offset(12)
+            make.leading.trailing.height.equalTo(folderCard)
+        }
+
+        guideLabel.snp.makeConstraints { make in
+            make.leading.centerY.equalToSuperview()
+        }
+
+        guideIcon.snp.makeConstraints { make in
+            make.leading.equalTo(guideLabel.snp.trailing).offset(6)
+            make.centerY.equalToSuperview()
+            make.width.height.equalTo(12)
+            make.trailing.equalToSuperview()
+        }
+
+        guideContainer.snp.makeConstraints { make in
+            make.top.equalTo(collectionCard.snp.bottom).offset(8)
+            make.trailing.equalToSuperview().offset(-inset)
+            make.height.equalTo(22)
+        }
+
+        textField.snp.makeConstraints { make in
+            make.top.equalTo(guideContainer.snp.bottom).offset(32)
+            make.leading.trailing.equalToSuperview().inset(inset)
+            make.height.equalTo(46)
+        }
+
+        textCountLabel.snp.makeConstraints { make in
+            make.top.equalTo(textField.snp.bottom).offset(6)
+            make.trailing.equalTo(textField)
+        }
+
+        errorMessageLabel.snp.makeConstraints { make in
+            make.top.equalTo(textField.snp.bottom).offset(6)
+            make.leading.equalTo(textField)
+            make.trailing.equalTo(textCountLabel.snp.leading)
+        }
+
+        actionButton.snp.makeConstraints { make in
+            make.bottom.equalToSuperview().offset(-34)
+            make.leading.trailing.equalToSuperview().inset(inset)
+            make.height.equalTo(50)
+        }
+    }
+
+    private func setupTextField() {
+        textField.delegate = self
+        textField.addTarget(self, action: #selector(textFieldEditingChanged(_:)), for: .editingChanged)
+    }
+
+    // MARK: - 선택 상태
+
+    private func applySelection() {
+        folderCard.isOn = (selectedKind == .folder)
+        collectionCard.isOn = (selectedKind == .collection)
+
+        let placeholder = selectedKind == .folder
+            ? "폴더명을 입력해 주세요."
+            : "컬렉션명을 입력해 주세요."
+        textField.attributedPlaceholder = NSAttributedString(
+            string: placeholder,
+            attributes: [.foregroundColor: UIColor.gray_300]
+        )
+    }
+
+    private func select(_ kind: NewFolderOrCollectionKind) {
+        guard selectedKind != kind else { return }
+        selectedKind = kind
+        // 폴더에 쓰려던 이름을 컬렉션에 그대로 쓰는 경우도 있어 입력값은 두고,
+        // 이전 선택에서 받은 오류 문구만 지웁니다.
+        errorMessageLabel.isHidden = true
+        applySelection()
+    }
+
+    // MARK: - 동작
+
+    @objc private func folderCardTapped() { select(.folder) }
+
+    @objc private func collectionCardTapped() { select(.collection) }
+
+    @objc private func guideTapped() { onGuideTapped?() }
+
+    @objc private func closeButtonTapped() { onClose?() }
+
+    @objc private func actionButtonTapped() {
+        guard let text = textField.text, !text.isEmpty else {
+            displayErrorMessage(selectedKind == .folder
+                                ? "폴더명을 입력해 주세요."
+                                : "컬렉션명을 입력해 주세요.")
+            return
+        }
+        onActionButtonTap?(selectedKind, text)
+    }
+
+    @objc private func textFieldEditingChanged(_ textField: UITextField) {
+        guard let text = textField.text else { return }
+        let limitedText = String(text.prefix(maxTextLength))
+        textField.text = limitedText
+        textCountLabel.text = "(\(limitedText.count)/\(maxTextLength))자"
+        errorMessageLabel.isHidden = true
+        actionButton.isEnabled = (1...maxTextLength).contains(limitedText.count)
+    }
+
+    @objc func dismissKeyboard() {
+        self.endEditing(true)
+    }
+
+    // MARK: - 바깥에서 부르는 것
+
+    func displayErrorMessage(_ message: String) {
+        DispatchQueue.main.async {
+            self.errorMessageLabel.text = message
+            self.errorMessageLabel.isHidden = false
+        }
+    }
+
+    /// 시트를 띄우기 직전에 부릅니다.
+    func initView() {
+        self.setUpObservers()
+        self.isHidden = false
+    }
+
+    /// 항상 '폴더' 가 골라진 빈 상태로 되돌립니다.
+    func resetView() {
+        selectedKind = .folder
+        applySelection()
+        textField.text = ""
+        textCountLabel.text = "(0/\(maxTextLength))자"
+        errorMessageLabel.isHidden = true
+        actionButton.isEnabled = false
+        actionButton.stopAnimation()
+        self.removeObservers()
+        self.isHidden = true
+    }
+}
+
+// MARK: - TextField Delegate
+
+extension NewFolderOrCollectionBottomSheet: UITextFieldDelegate {
+    func textField(_ textField: UITextField,
+                   shouldChangeCharactersIn range: NSRange,
+                   replacementString string: String) -> Bool {
+        let currentText = textField.text ?? ""
+        let newText = (currentText as NSString).replacingCharacters(in: range, with: string)
+        return newText.count <= maxTextLength
+    }
+}
+
+// MARK: - 키보드
+
+extension NewFolderOrCollectionBottomSheet {
+
+    private func setUpObservers() {
+        NotificationCenter.default.addObserver(self,
+                                               selector: #selector(keyboardWillShow),
+                                               name: UIResponder.keyboardWillShowNotification,
+                                               object: nil)
+        NotificationCenter.default.addObserver(self,
+                                               selector: #selector(keyboardWillHide),
+                                               name: UIResponder.keyboardWillHideNotification,
+                                               object: nil)
+    }
+
+    private func removeObservers() {
+        NotificationCenter.default.removeObserver(self,
+                                                  name: UIResponder.keyboardWillShowNotification,
+                                                  object: nil)
+        NotificationCenter.default.removeObserver(self,
+                                                  name: UIResponder.keyboardWillHideNotification,
+                                                  object: nil)
+    }
+
+    @objc private func keyboardWillShow(notification: Notification) {
+        guard let userInfo = notification.userInfo,
+              let keyboardFrame = userInfo[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+
+        // 홈 인디케이터 영역만큼은 이미 버튼 아래 여백으로 들어가 있어 빼 줍니다.
+        let safeBottom = window?.safeAreaInsets.bottom ?? 0
+        let offset = keyboardFrame.height - safeBottom
+        UIView.animate(withDuration: 0.3) {
+            self.transform = CGAffineTransform(translationX: 0, y: -offset)
+        }
+    }
+
+    @objc private func keyboardWillHide(notification: Notification) {
+        UIView.animate(withDuration: 0.3) {
+            self.transform = .identity
+        }
+    }
+}
+
+// MARK: - 선택지 카드
+
+/// '폴더' / '컬렉션' 중 하나를 고르는 카드.
+///
+/// 고른 쪽은 테두리가 진해지고 오른쪽에 검정 체크가 붙습니다.
+final class NewFolderOrCollectionOptionCard: UIControl {
+
+    var isOn: Bool = false {
+        didSet { applyState() }
+    }
+
+    private let iconView = UIImageView().then {
+        $0.contentMode = .scaleAspectFit
+    }
+
+    private let titleLabel = UILabel().then {
+        $0.font = TypoStyle.SuitH4.font
+        $0.textColor = .gray_700
+    }
+
+    private let descriptionLabel = UILabel().then {
+        $0.font = TypoStyle.SuitD3.font
+        $0.textColor = .gray_300
+    }
+
+    private let checkView = UIImageView(image: Image.checkCircle).then {
+        $0.contentMode = .scaleAspectFit
+        $0.isHidden = true
+    }
+
+    init(icon: UIImage, title: String, description: String) {
+        super.init(frame: .zero)
+
+        iconView.image = icon
+        titleLabel.text = title
+        descriptionLabel.text = description
+
+        backgroundColor = .white
+        layer.cornerRadius = 12
+        layer.borderWidth = 1
+        clipsToBounds = true
+
+        let textStack = UIStackView(arrangedSubviews: [titleLabel, descriptionLabel]).then {
+            $0.axis = .vertical
+            $0.spacing = 3
+            $0.alignment = .leading
+            // 카드 전체가 하나의 버튼이라 글자가 탭을 가로채면 안 됩니다.
+            $0.isUserInteractionEnabled = false
+        }
+
+        addSubview(iconView)
+        addSubview(textStack)
+        addSubview(checkView)
+
+        iconView.snp.makeConstraints { make in
+            make.leading.equalToSuperview().offset(16)
+            make.centerY.equalToSuperview()
+            make.width.height.equalTo(36)
+        }
+
+        textStack.snp.makeConstraints { make in
+            make.leading.equalTo(iconView.snp.trailing).offset(12)
+            make.centerY.equalToSuperview()
+            make.trailing.lessThanOrEqualTo(checkView.snp.leading).offset(-8)
+        }
+
+        checkView.snp.makeConstraints { make in
+            make.trailing.equalToSuperview().offset(-16)
+            make.centerY.equalToSuperview()
+            make.width.height.equalTo(24)
+        }
+
+        applyState()
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    private func applyState() {
+        layer.borderColor = (isOn ? UIColor.gray_700 : UIColor.gray_100).cgColor
+        checkView.isHidden = !isOn
+    }
+}
