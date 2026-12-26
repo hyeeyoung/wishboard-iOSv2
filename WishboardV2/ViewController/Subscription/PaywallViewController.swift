@@ -547,6 +547,15 @@ final class PaywallViewController: UIViewController {
         }
 
         yearlyCard.configure(price: store.priceText(for: .yearly), caption: yearlyCaption)
+
+        // TODO: 월간 카드 설명에 체험 언급을 넣을지 디자인 확인 중입니다.
+        // 무료 체험은 월간·연간 둘 다에 붙는데(App Store Connect 신규 구독 특가, 무료 1주),
+        // 목업에는 연간만 "N일 무료 체험 후 매년 결제" 이고 월간은 "매월 결제" 입니다.
+        // 그래서 월간을 고르면 카드는 체험을 안 알리는데 아래 플로팅 문구는 알리는 모양이 됩니다.
+        // 디자이너 누락으로 확인되면 연간과 같은 형태로 맞추면 됩니다. 연간 쪽 코드를 그대로 쓰면 돼요:
+        //     let days = store.trialDays(for: .monthly)
+        //     monthlyCaption = days.map { "\($0)일 무료 체험 후 매월 결제" } ?? "매월 결제"
+        // 확인 전까지는 목업 그대로 둡니다.
         monthlyCard.configure(price: store.priceText(for: .monthly), caption: "매월 결제")
 
         // 딱지는 연간을 고른 동안에만 띄웁니다. 월간을 고르면 테두리만 옮겨 가고 딱지는 숨깁니다.
