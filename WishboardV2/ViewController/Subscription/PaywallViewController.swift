@@ -668,8 +668,9 @@ final class PaywallViewController: UIViewController {
                     // 결제는 됐습니다. 거래를 남겨 뒀으니 다음 실행 때 서버에 다시 보냅니다.
                     SnackBar.shared.show(type: .verifyRetrying)
 
-                case .verifyRejected(let isConflict):
-                    SnackBar.shared.show(type: isConflict ? .verifyConflict : .errorMessage)
+                case .verifyRejected(let isConflict, let message):
+                    SnackBar.shared.show(type: Self.rejectionSnackBar(isConflict: isConflict,
+                                                                      message: message))
                 }
             } catch {
                 SnackBar.shared.show(type: .errorMessage)
@@ -677,12 +678,34 @@ final class PaywallViewController: UIViewController {
         }
     }
 
+    /// 서버가 받아 주지 않았을 때 띄울 스낵바를 고릅니다.
+    ///
+    /// 409 는 서버 문구를 그대로 보여 줍니다. "다른 계정에서 이용 중인 구독이에요" 와
+    /// "다른 요청이 같은 데이터를 수정 중입니다" 가 같은 409 로 오는데, 코드로는 못 가르고
+    /// 서버 문구는 각각 맞는 말이라 그대로 띄우는 쪽이 정확합니다.
+    ///
+    /// 400·401 문구는 사용자에게 보여 줄 말이 아니라 일반 오류로 갈음합니다.
+    private static func rejectionSnackBar(isConflict: Bool, message: String?) -> SnackBarType {
+        guard isConflict else { return .errorMessage }
+        guard let message, !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return .verifyConflict
+        }
+        return .custom(message)
+    }
+
     @objc private func restoreTapped() {
         _Concurrency.Task { @MainActor in
             do {
-                let restored = try await store.restore()
-                // 복원할 게 없었을 때도 결과를 알려 줘야 사용자가 다시 누르지 않습니다.
-                SnackBar.shared.show(type: restored ? .restoreSubscriptionSuccess : .restoreSubscriptionEmpty)
+                switch try await store.restore() {
+                case .restored:
+                    SnackBar.shared.show(type: .restoreSubscriptionSuccess)
+                case .empty:
+                    // 복원할 게 없었을 때도 알려 줘야 사용자가 다시 누르지 않습니다.
+                    SnackBar.shared.show(type: .restoreSubscriptionEmpty)
+                case .rejected(let message):
+                    SnackBar.shared.show(type: Self.rejectionSnackBar(isConflict: true,
+                                                                      message: message))
+                }
             } catch {
                 SnackBar.shared.show(type: .errorMessage)
             }

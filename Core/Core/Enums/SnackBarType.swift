@@ -7,7 +7,10 @@
 
 import Foundation
 
-public enum SnackBarType {
+/// 연관값이 있는 케이스(`custom`)가 생겨서 `Equatable` 을 직접 적어 줍니다.
+/// 연관값이 하나도 없을 때는 자동으로 붙지만, 생기는 순간 선언해야 합성됩니다.
+/// `SnackBar` 가 `type == .networkCheck` 와 `contains(type)` 을 쓰고 있어 없으면 안 됩니다.
+public enum SnackBarType: Equatable {
     case login
     case networkCheck
     case addFolder
@@ -49,6 +52,11 @@ public enum SnackBarType {
     case purchasePending
     case verifyRetrying
     case verifyConflict
+    /// 서버가 내려준 문구를 그대로 띄웁니다.
+    ///
+    /// 사용자에게 보여도 되는 문구일 때만 쓰세요. 서버 메시지에는 "허용하지 않는
+    /// User-Agent의 요청입니다" 처럼 내부용도 섞여 있습니다.
+    case custom(String)
     
     public var message: String {
         switch self {
@@ -93,6 +101,7 @@ public enum SnackBarType {
         case .purchasePending: return "구입 요청을 보냈어요. 승인되면 Plus가 적용돼요."
         case .verifyRetrying: return "결제를 확인하고 있어요. 잠시 후에도 Plus가 적용되지 않으면 구매 복원을 눌러 주세요."
         case .verifyConflict: return "다른 계정에서 이용 중인 구독이에요."
+        case .custom(let message): return message
         }
     }
 }
