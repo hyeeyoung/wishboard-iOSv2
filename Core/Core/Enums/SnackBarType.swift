@@ -57,6 +57,9 @@ public enum SnackBarType: Equatable {
     /// 사용자에게 보여도 되는 문구일 때만 쓰세요. 서버 메시지에는 "허용하지 않는
     /// User-Agent의 요청입니다" 처럼 내부용도 섞여 있습니다.
     case custom(String)
+    case purchaseRestricted
+    case cancelOnGooglePlay
+    case cancelOnOtherStore
     
     public var message: String {
         switch self {
@@ -102,6 +105,9 @@ public enum SnackBarType: Equatable {
         case .verifyRetrying: return "결제를 확인하고 있어요. 잠시 후에도 Plus가 적용되지 않으면 구매 복원을 눌러 주세요."
         case .verifyConflict: return "다른 계정에서 이용 중인 구독이에요."
         case .custom(let message): return message
+        case .purchaseRestricted: return "이 기기에서 인앱 구입이 제한돼 있어요. 설정 > 스크린 타임에서 확인해 주세요."
+        case .cancelOnGooglePlay: return "Google Play에서 결제한 구독이에요. 결제한 Google 계정에서 해지해 주세요."
+        case .cancelOnOtherStore: return "다른 스토어에서 결제한 구독이에요. 결제한 스토어에서 해지해 주세요."
         }
     }
 }

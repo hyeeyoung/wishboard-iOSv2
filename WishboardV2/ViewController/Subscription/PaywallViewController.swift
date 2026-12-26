@@ -638,6 +638,13 @@ final class PaywallViewController: UIViewController {
     }
 
     @objc private func purchaseTapped() {
+        // 스크린 타임에서 인앱 구입을 꺼 둔 기기입니다. 눌러 봐야 결제가 안 돼서
+        // 시트를 띄우는 대신 왜 안 되는지 알려 줍니다.
+        guard store.canMakePayments else {
+            SnackBar.shared.show(type: .purchaseRestricted)
+            return
+        }
+
         guard !isPurchasing else { return }
         isPurchasing = true
         ctaButton.isEnabled = false
@@ -725,6 +732,22 @@ final class PaywallViewController: UIViewController {
     }
 
     @objc private func cancelTapped() {
+        // 해지는 결제한 스토어에서만 됩니다. 다른 스토어에서 결제한 구독을 애플 구독 관리
+        // 화면으로 보내면 아무것도 없는 화면만 보게 됩니다.
+        //
+        // 서버 답을 아직 못 받았으면(nil) 이 기기에서 결제한 것으로 봅니다.
+        // 구독 중으로 보이는 근거가 StoreKit 권한뿐인 상황이라 그쪽이 맞습니다.
+        switch store.purchasedStore {
+        case .none, .some(.apple):
+            break
+        case .some(.google):
+            SnackBar.shared.show(type: .cancelOnGooglePlay)
+            return
+        case .some(.other):
+            SnackBar.shared.show(type: .cancelOnOtherStore)
+            return
+        }
+
         let sheet = CancelSubscriptionBottomSheet()
         sheet.onConfirmCancel = { [weak self] in
             _Concurrency.Task { @MainActor in

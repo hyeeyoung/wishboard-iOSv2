@@ -112,6 +112,7 @@ class TabBarViewController: UITabBarController {
                 // 아래 프로필 사진 비교에서 일찍 빠져나가므로 반드시 그 앞이어야 합니다.
                 SubscriptionStore.shared.applyServerMembership(
                     plan: data.membership?.plan,
+                    store: data.membership?.store,
                     appAccountToken: data.membership?.appAccountToken)
 
                 // TODO: 체험 관련(`membership.freeTrial`)은 홀딩입니다.
