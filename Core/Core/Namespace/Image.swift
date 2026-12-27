@@ -135,4 +135,7 @@ public enum Image{
     /// 트리 안내 시트의 `folderBlack` / `collectionBlack` 과는 다른 리소스입니다.
     public static let folderIcon = UIImage(named: "folder_icon")!
     public static let collectionIcon = UIImage(named: "collection_icon")!
+
+    /// 결제 내역 상세의 '주문 번호 복사' 아이콘. 16x18 입니다.
+    public static let copyIcon = UIImage(named: "ic_copy")!
 }
