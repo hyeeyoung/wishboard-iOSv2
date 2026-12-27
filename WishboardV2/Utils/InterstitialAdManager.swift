@@ -81,6 +81,31 @@ final class InterstitialAdManager: NSObject {
         loader.load(Request())
     }
 
+    /// 광고가 준비될 때까지 잠깐 기다립니다.
+    ///
+    /// 미리 받아 두긴 하지만 받아 오는 데 1~3초가 걸립니다. 등록 화면을 열자마자
+    /// 저장하면 아직 안 왔을 수 있고, 그대로 두면 미구독 사용자인데도 광고가 그냥
+    /// 지나갑니다. 저장이 끝난 뒤 이 메서드로 잠깐 기다렸다가 띄웁니다.
+    ///
+    /// 저장 로딩뷰가 떠 있는 동안 부르세요. 기다리는 티가 따로 나지 않습니다.
+    ///
+    /// 끝까지 안 오면 그냥 돌아옵니다. 광고를 못 받는 날(노출 물량이 없는 경우)까지
+    /// 붙잡아 두면 저장이 끝나도 화면이 안 닫힙니다.
+    func waitUntilReady(timeout: TimeInterval = 3) async {
+        guard !isSubscribed,
+              Self.adUnitID != nil,
+              loadedAd == nil else { return }
+
+        // 앞서 받다가 실패했을 수도 있습니다. 그때는 여기서 한 번 더 시작합니다.
+        if !isLoading { preload() }
+
+        let deadline = Date().addingTimeInterval(timeout)
+        while loadedAd == nil, isLoading, Date() < deadline {
+            // 프로젝트에 `Task` 모델 타입이 따로 있어 동시성 쪽을 명시합니다.
+            try? await _Concurrency.Task.sleep(nanoseconds: 50_000_000)
+        }
+    }
+
     /// 준비된 광고가 있으면 띄우고, 닫힌 뒤에 `completion` 을 부릅니다.
     ///
     /// 준비된 광고가 없거나 띄우지 못하면 기다리지 않고 바로 `completion` 을 부릅니다.

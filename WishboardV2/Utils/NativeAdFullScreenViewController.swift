@@ -32,8 +32,19 @@ final class NativeAdFullScreenViewController: UIViewController {
     private static let sideInset: CGFloat = 16
     private static let iconSize: CGFloat = 48
     private static let ctaHeight: CGFloat = 56
-    /// 미디어가 화면을 다 먹지 않도록 둡니다. 세로로 긴 광고가 오면 폭이 줄어듭니다.
-    private static let mediaMaxHeightRatio: CGFloat = 0.5
+
+    /// 미디어가 놓이는 검은 상자의 높이. 기획이 360 으로 못 박았습니다.
+    ///
+    /// 광고마다 가로세로 비율이 다른데 상자는 늘 같은 높이라, 비율을 지키면 위아래나
+    /// 양옆이 남습니다. 그 남는 자리를 검정으로 채웁니다. 늘리거나 찌그러뜨리는 게
+    /// 아니라서 정책에 걸리지 않습니다.
+    private static let mediaBoxHeight: CGFloat = 360
+
+    /// 동영상 광고가 내려오려면 미디어 자리가 가로세로 모두 이보다 커야 합니다.
+    ///
+    /// 상자가 (화면폭 - 32) x 360 이라 어떤 비율이 와도 넉넉히 넘습니다.
+    /// 상자 크기를 줄일 일이 생기면 이 값을 확인해야 합니다.
+    private static let mediaMinSide: CGFloat = 120
 
     private let nativeAd: NativeAd
     private let onClose: () -> Void
@@ -45,9 +56,14 @@ final class NativeAdFullScreenViewController: UIViewController {
     /// 재료를 끼워 넣는 틀. 이 안에 넣고 아웃렛으로 이어 줘야 클릭이 집계됩니다.
     private let adView = NativeAdView()
 
+    /// 닫기 버튼.
+    ///
+    /// 광고를 한 번 누르기 전에는 잠가 둡니다. 기획이 정한 동작입니다.
+    /// 잠긴 동안에도 숨기지는 않습니다. 정책이 닫기 버튼은 또렷이 보여야 한다고 합니다.
     private let closeButton = UIButton(type: .system).then {
         $0.setImage(Image.quit, for: .normal)
-        $0.tintColor = .gray_700
+        $0.tintColor = .gray_200
+        $0.isEnabled = false
     }
 
     /// 광고임을 알리는 딱지. SDK 가 아니라 우리가 그려야 합니다.
@@ -67,7 +83,11 @@ final class NativeAdFullScreenViewController: UIViewController {
     /// AdChoices 가 그려질 자리. 내용은 SDK 가 채웁니다.
     private let adChoicesView = AdChoicesView()
 
-    private let mediaContainer = UIView()
+    /// 미디어가 놓이는 검은 상자. 비율을 지키고 남는 자리가 이 색으로 보입니다.
+    private let mediaContainer = UIView().then {
+        $0.backgroundColor = .black
+        $0.clipsToBounds = true
+    }
     private let mediaView = MediaView()
 
     private let iconImageView = UIImageView().then {
@@ -213,35 +233,35 @@ final class NativeAdFullScreenViewController: UIViewController {
         }
 
         mediaContainer.snp.makeConstraints { make in
-            make.horizontalEdges.equalToSuperview()
+            make.horizontalEdges.equalToSuperview().inset(inset)
             make.top.equalTo(adChoicesView.snp.bottom).offset(12)
-            make.bottom.equalTo(contentStack.snp.top).offset(-24)
+            make.height.equalTo(Self.mediaBoxHeight).priority(.high)
+            // 작은 화면에서는 360 을 다 쓰면 아래 글자와 겹칩니다. 그때는 상자가 줄어듭니다.
+            make.bottom.lessThanOrEqualTo(contentStack.snp.top).offset(-24)
         }
     }
 
-    /// 미디어 뷰 크기를 광고가 알려 준 비율에 맞춥니다.
+    /// 미디어를 검은 상자 안에 비율 그대로 넣습니다.
     ///
-    /// 비율을 바꿔 늘리거나 찌그러뜨리는 건 정책 위반이라, 비율은 그대로 두고
-    /// 남는 자리 안에 들어가도록 폭이나 높이 중 하나를 줄입니다.
+    /// 비율을 바꿔 늘리거나 찌그러뜨리는 건 정책 위반입니다. 그래서 비율은 고정하고,
+    /// 상자를 벗어나지 않는 선에서 최대한 키웁니다. 가로로 넓은 광고는 위아래가,
+    /// 세로로 긴 광고는 양옆이 검게 남습니다.
     private func layoutMediaView() {
         let ratio = CGFloat(nativeAd.mediaContent.aspectRatio)
 
         mediaView.snp.remakeConstraints { make in
             make.center.equalToSuperview()
-            make.width.lessThanOrEqualToSuperview().offset(-Self.sideInset * 2)
+            make.width.lessThanOrEqualToSuperview()
             make.height.lessThanOrEqualToSuperview()
-            make.height.lessThanOrEqualTo(view).multipliedBy(Self.mediaMaxHeightRatio)
 
             if ratio > 0 {
                 make.width.equalTo(mediaView.snp.height).multipliedBy(ratio)
-                // 자리가 허락하는 한 가로를 꽉 채웁니다. 모자라면 위의 상한이 이깁니다.
-                make.width.equalToSuperview().offset(-Self.sideInset * 2).priority(.high)
+                // 상자를 세로로 꽉 채우는 걸 먼저 노립니다. 그러면 가로가 넘칠 때만
+                // 위의 상한이 이겨서 가로에 맞춰 줄어듭니다.
+                make.height.equalToSuperview().priority(.high)
             } else {
-                // 비율을 모르면 가로만 맞추고 높이는 상한까지 씁니다.
-                // 높이는 '되도록' 입니다. 본문이 길어 남는 자리가 좁으면 위의 상한이
-                // 이겨야 하는데, 여기서도 꼭 그만큼이라고 하면 서로 부딪칩니다.
-                make.width.equalToSuperview().offset(-Self.sideInset * 2)
-                make.height.equalTo(view).multipliedBy(Self.mediaMaxHeightRatio).priority(.high)
+                // 비율을 모르면 상자를 그대로 씁니다.
+                make.width.height.equalToSuperview()
             }
         }
     }
@@ -281,6 +301,10 @@ final class NativeAdFullScreenViewController: UIViewController {
         // 늦으면 SDK 가 우리가 잡아 둔 자리를 무시하고 기본 모서리에 그립니다.
         adView.adChoicesView = adChoicesView
 
+        // 광고를 누른 걸 알아야 닫기 버튼을 풀 수 있습니다. CTA 버튼은 터치를 꺼 둬서
+        // `addTarget` 으로는 알 수 없고, SDK 가 알려 주는 이 길뿐입니다.
+        nativeAd.delegate = self
+
         // 누르면 열리는 화면을 띄울 주인입니다. 광고를 미리 받아 둘 때는 이 화면이
         // 아직 없어서, 띄우기 직전인 여기서 넘겨 줍니다.
         nativeAd.rootViewController = self
@@ -292,6 +316,15 @@ final class NativeAdFullScreenViewController: UIViewController {
 
     // MARK: - 동작
 
+    /// 닫기 버튼을 풉니다.
+    private func unlockCloseButton() {
+        guard !closeButton.isEnabled else { return }
+        closeButton.isEnabled = true
+        UIView.transition(with: closeButton, duration: 0.2, options: .transitionCrossDissolve) {
+            self.closeButton.tintColor = .gray_700
+        }
+    }
+
     @objc private func closeTapped() {
         guard !hasClosed else { return }
         hasClosed = true
@@ -299,5 +332,17 @@ final class NativeAdFullScreenViewController: UIViewController {
         dismiss(animated: true) { [weak self] in
             self?.onClose()
         }
+    }
+}
+
+extension NativeAdFullScreenViewController: NativeAdDelegate {
+
+    /// 광고를 누르면 닫기 버튼을 풉니다.
+    ///
+    /// SDK 는 '눌렸다' 만 알려 주고 **어느 재료가** 눌렸는지는 알려 주지 않습니다.
+    /// 그래서 제목이나 이미지를 눌러도 같이 풀립니다. 기획 문구는 'CTA 를 누른 경우' 지만,
+    /// 광고를 눌렀다는 점은 같고 사용자에게 더 너그러운 쪽이라 이렇게 뒀습니다.
+    func nativeAdDidRecordClick(_ nativeAd: NativeAd) {
+        unlockCloseButton()
     }
 }

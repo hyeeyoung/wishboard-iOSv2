@@ -919,6 +919,11 @@ extension AddViewController: AddToolBarDelegate {
                     try await self.viewModel.modifyItem(idx: itemIdx)
                 }
 
+                // 미구독 사용자에게는 광고가 반드시 보여야 합니다. 등록 화면을 열자마자
+                // 저장하면 아직 광고가 안 와 있을 수 있어서, 로딩뷰를 띄워 둔 채로 잠깐
+                // 기다립니다. 끝까지 안 오면 기다리지 않고 넘어갑니다.
+                await InterstitialAdManager.shared.waitUntilReady()
+
                 self.addView.hideLoading()
 
                 self.dismiss(animated: true) {
