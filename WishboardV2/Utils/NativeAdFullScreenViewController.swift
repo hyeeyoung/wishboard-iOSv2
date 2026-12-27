@@ -109,9 +109,14 @@ final class NativeAdFullScreenViewController: UIViewController {
         $0.numberOfLines = 1
     }
 
+    /// 광고 본문.
+    ///
+    /// 줄 수가 4 인 이유는 정책 때문입니다. 본문은 90자까지 잘리면 안 되는데,
+    /// SUIT 12pt 한글 90자는 가용 폭(화면폭 - 32)에서 2.8줄입니다. 2줄로 두면 잘립니다.
+    /// 줄바꿈이 단어 경계에서 일어나 밀릴 수 있어 한 줄을 더 둡니다.
     private let bodyLabel = UILabel().then {
         $0.textColor = .gray_600
-        $0.numberOfLines = 2
+        $0.numberOfLines = 4
     }
 
     /// 아이콘과 글자를 한 줄로 묶습니다.
