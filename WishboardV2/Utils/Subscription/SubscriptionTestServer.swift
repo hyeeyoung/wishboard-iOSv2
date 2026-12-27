@@ -2,9 +2,12 @@
 //  SubscriptionTestServer.swift
 //  WishboardV2
 //
-//  구독 검증 / 상태 조회 호출. 서버 v2.25.1 스펙 기준입니다.
+//  마이페이지 디버그 '구독 결제 테스트' 화면 전용 호출.
 //
-//  정식 구독 기능을 붙일 때는 Moya 타겟 + UseCase 로 옮기고 이 파일은 지우면 됩니다.
+//  실제 구매 흐름은 `VerifyMembershipUseCase` 로 옮겼습니다. 여기 남은 것은
+//  테스트 화면이 상태 코드와 응답 본문을 날것 그대로 보여 주기 위한 것이라
+//  일부러 URLSession 을 직접 씁니다. **운영 코드에서 쓰지 마세요.**
+//  토큰 갱신과 공통 에러 처리를 타지 않습니다.
 //
 
 import Foundation

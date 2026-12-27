@@ -109,11 +109,23 @@ final class WithdrawFeedbackViewController: UIViewController, ToolBarDelegate {
 
         view.endEditing(true)
 
+        // 구독 상태를 서버에서 다시 받아 오는 동안 버튼이 한 번 더 눌리지 않게 막습니다.
+        // 네트워크를 타는 구간이라 열어 두면 탈퇴 요청이 두 번 나갈 수 있습니다.
+        isWithdrawing = true
+        withdrawFeedbackView.showLoading()
+
         // 위시보드 계정을 지워도 **스토어 구독은 그대로 남습니다.** 애플·구글은 계속
         // 돈을 받아 가기 때문에, 구독 중이면 탈퇴하기 전에 한 번 알려 줍니다.
         Task { @MainActor [weak self] in
             guard let self = self else { return }
-            guard let warning = await SubscriptionStore.shared.withdrawWarning() else {
+
+            let warning = await SubscriptionStore.shared.withdrawWarning()
+
+            // 실제 탈퇴는 `performWithdraw` 가 로딩과 플래그를 다시 세웁니다.
+            self.withdrawFeedbackView.hideLoading()
+            self.isWithdrawing = false
+
+            guard let warning = warning else {
                 self.performWithdraw(reason: reason)
                 return
             }
