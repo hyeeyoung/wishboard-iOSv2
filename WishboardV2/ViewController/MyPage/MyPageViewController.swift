@@ -33,6 +33,7 @@ enum SettingID {
     case pushNotification
     case changePassword
     case plus
+    case paymentHistory
     case usageConsent
     case bulkRegister
     case howToUse
@@ -197,6 +198,10 @@ extension MypageViewController: MypageViewDelegate {
             // 구독 상태와 상관없이 결제 유도 화면으로 들어갑니다.
             // 구독 중이면 그 화면이 혜택 안내와 해지 버튼을 보여 줍니다.
             present(PaywallViewController.makePresentable(entryPoint: .myPage), animated: true)
+
+        case .paymentHistory:
+            let vc = PaymentHistoryViewController()
+            self.navigationController?.pushViewController(vc, animated: true)
 
         case .bulkRegister:
             let webVC = BulkRegisterWebViewController()
