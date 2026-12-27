@@ -145,8 +145,16 @@ final class FolderViewController: UIViewController, ItemDetailDelegate {
         let name = entry.name ?? ""
         let isCollection = (type == .collection)
 
+        // 컬렉션 이름을 고치는 건 유료 기능이라, 구독하지 않은 사람에게는 메뉴에서 뺍니다.
+        // 서버도 `PUT /v3/folder/{id}` 를 403 으로 막습니다.
+        //
+        // **지우는 것은 구독과 무관하게 됩니다.** 서버에 403 이 없습니다. 돈을 안 낸다고
+        // 이미 만들어 둔 것을 치우지도 못하게 묶어 두면 안 되기 때문입니다.
+        // 최상위 폴더는 유료 기능이 아니라 이름 수정도 그대로 둡니다.
+        let canRename = !isCollection || SubscriptionStore.shared.isSubscribed
+
         let actionSheet = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
-        
+
         let renameAction = UIAlertAction(title: isCollection ? "컬렉션명 수정" : "폴더명 수정",
                                          style: .default) { [weak self] _ in
             actionSheet.dismiss(animated: true)
@@ -170,7 +178,9 @@ final class FolderViewController: UIViewController, ItemDetailDelegate {
         }
         let cancelAction = UIAlertAction(title: "취소", style: .cancel, handler: nil)
         
-        actionSheet.addAction(renameAction)
+        if canRename {
+            actionSheet.addAction(renameAction)
+        }
         actionSheet.addAction(deleteAction)
         
         // 컬렉션은 안의 폴더 사진을 모아 보여 주므로 대표 사진을 따로 고르지 않습니다.
