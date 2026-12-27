@@ -81,6 +81,16 @@ public final class API {
         plugins: plugins(auth: true, loading: true)
     )
     
+    public static let FolderV3 = WBProvider<FolderV3API>(
+        session: Session(configuration: configuration, interceptor: interceptor),
+        plugins: plugins(auth: true, loading: true)
+    )
+    
+    public static let ItemV3 = WBProvider<ItemV3API>(
+        session: Session(configuration: configuration, interceptor: interceptor),
+        plugins: plugins(auth: true, loading: true)
+    )
+    
     public static let Notice = WBProvider<NotiAPI>(
         session: Session(configuration: configuration, interceptor: interceptor),
         plugins: plugins(auth: true, loading: true)
