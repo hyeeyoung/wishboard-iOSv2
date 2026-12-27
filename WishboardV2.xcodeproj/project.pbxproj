@@ -191,6 +191,7 @@
 		A1460006000000000000146A /* FolderThumbnailViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1460005000000000000146A /* FolderThumbnailViewController.swift */; };
 		A1460008000000000000146A /* FolderThumbnailViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1460007000000000000146A /* FolderThumbnailViewModel.swift */; };
 		A1470002000000000000147A /* WithdrawFeedbackViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1470001000000000000147A /* WithdrawFeedbackViewController.swift */; };
+		A1650042000000000000165W /* WithdrawSubscriptionAlertViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1650041000000000000165W /* WithdrawSubscriptionAlertViewController.swift */; };
 		A1470004000000000000147A /* WithdrawFeedbackView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1470003000000000000147A /* WithdrawFeedbackView.swift */; };
 		A1650008000000000000165W /* WithdrawFeedbackViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1650007000000000000165W /* WithdrawFeedbackViewModel.swift */; };
 		ABA02E876FCAF0121D93AD5C /* ItemSelectionViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F16DF78A977F21589344BD66 /* ItemSelectionViewModel.swift */; };
@@ -442,6 +443,7 @@
 		A1460005000000000000146A /* FolderThumbnailViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderThumbnailViewController.swift; sourceTree = "<group>"; };
 		A1460007000000000000146A /* FolderThumbnailViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderThumbnailViewModel.swift; sourceTree = "<group>"; };
 		A1470001000000000000147A /* WithdrawFeedbackViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WithdrawFeedbackViewController.swift; sourceTree = "<group>"; };
+		A1650041000000000000165W /* WithdrawSubscriptionAlertViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WithdrawSubscriptionAlertViewController.swift; sourceTree = "<group>"; };
 		A1470003000000000000147A /* WithdrawFeedbackView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WithdrawFeedbackView.swift; sourceTree = "<group>"; };
 		A1650007000000000000165W /* WithdrawFeedbackViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WithdrawFeedbackViewModel.swift; sourceTree = "<group>"; };
 		B64917113960340291378C2B /* ItemSelectionFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemSelectionFlow.swift; sourceTree = "<group>"; };
@@ -902,6 +904,7 @@
 				23F0F5382C83FC24001ABAA9 /* ModiftyProfileViewController.swift */,
 				23798B6E2C8C24E300F6DA90 /* ModifyPasswordViewController.swift */,
 				A1470001000000000000147A /* WithdrawFeedbackViewController.swift */,
+				A1650041000000000000165W /* WithdrawSubscriptionAlertViewController.swift */,
 			);
 			path = MyPage;
 			sourceTree = "<group>";
@@ -1467,6 +1470,7 @@
 				238595132C71BF3900B85CBC /* FolderView.swift in Sources */,
 				23798B6F2C8C24E300F6DA90 /* ModifyPasswordViewController.swift in Sources */,
 				A1470002000000000000147A /* WithdrawFeedbackViewController.swift in Sources */,
+				A1650042000000000000165W /* WithdrawSubscriptionAlertViewController.swift in Sources */,
 				A1470004000000000000147A /* WithdrawFeedbackView.swift in Sources */,
 				237468B62D77183D00959E09 /* EmailInputViewController.swift in Sources */,
 				23D5B6632C7A309F00B73174 /* AlertViewController.swift in Sources */,

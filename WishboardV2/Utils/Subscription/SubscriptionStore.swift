@@ -184,6 +184,37 @@ final class SubscriptionStore: ObservableObject {
     /// 연간으로 바뀝니다.
     @Published private(set) var currentPeriod: SubscriptionPlan?
 
+    /// 지금 구독이 끝나는 시각. 서버가 알려 줍니다.
+    ///
+    /// 자동 갱신이 켜져 있으면 **다음 결제일**이고, 꺼져 있으면 **권한이 사라지는 날**입니다.
+    /// 구독 중이 아니면 nil 입니다.
+    ///
+    /// StoreKit 의 만료일 대신 이 값을 쓰는 이유는, 서버가 다른 Apple 계정이나
+    /// 안드로이드에서 결제한 구독의 만료일도 알고 있기 때문입니다.
+    @Published private(set) var currentExpiresAt: Date?
+
+    /// 서버가 주는 시각 문자열을 날짜로 바꿉니다.
+    ///
+    /// `"2027-01-07 12:00:00"` 형태이고 **한국 시간** 기준입니다. ISO8601 이 아니라
+    /// 형식을 직접 지정해야 합니다.
+    private static func parseServerDate(_ text: String?) -> Date? {
+        guard let text, !text.isEmpty else { return nil }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "Asia/Seoul")
+        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        return formatter.date(from: text)
+    }
+
+    /// 화면에 띄울 `2027.01.12` 형태로 바꿉니다.
+    static func displayDate(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "ko_KR")
+        formatter.timeZone = TimeZone(identifier: "Asia/Seoul")
+        formatter.dateFormat = "yyyy.MM.dd"
+        return formatter.string(from: date)
+    }
+
     /// 서버 기준 무료 체험 정보.
     /// 서버가 내려주는 무료 체험 상태. 계정당 한 번이고 iOS·Android 를 합쳐서 봅니다.
     enum ServerFreeTrialStatus: String {
@@ -248,14 +279,16 @@ final class SubscriptionStore: ObservableObject {
                               store: membership?.store,
                               appAccountToken: membership?.appAccountToken,
                               period: membership?.period,
-                              freeTrialStatus: membership?.freeTrialStatus)
+                              freeTrialStatus: membership?.freeTrialStatus,
+                              expiresAt: membership?.expiresAt)
     }
 
     func applyServerMembership(plan: String?,
                                store: String? = nil,
                                appAccountToken: String? = nil,
                                period: String? = nil,
-                               freeTrialStatus: String? = nil) {
+                               freeTrialStatus: String? = nil,
+                               expiresAt: String? = nil) {
         // 등급이 늘어날 수 있습니다. 서버 설명대로 **모르는 값은 FREE 가 아니라 유료**로 봅니다.
         // 새 등급이 생겼을 때 돈 낸 사람을 미구독으로 떨어뜨리지 않기 위해서입니다.
         // 값 자체가 없으면(구독한 적이 없어 membership 이 통째로 안 내려온 경우) 미구독입니다.
@@ -264,6 +297,8 @@ final class SubscriptionStore: ObservableObject {
         } else {
             serverIsPlus = false
         }
+
+        currentExpiresAt = Self.parseServerDate(expiresAt)
 
         switch period?.uppercased() {
         case "MONTHLY": currentPeriod = .monthly
@@ -649,6 +684,76 @@ final class SubscriptionStore: ObservableObject {
             }
         }
         return nil
+    }
+
+    // MARK: - 탈퇴 전 안내 (#221)
+
+    /// 탈퇴하기 전에 먼저 알려 줘야 하는 구독 상태.
+    ///
+    /// 탈퇴해도 **스토어 구독은 그대로 남습니다.** 위시보드 계정과 스토어 구독은 서로
+    /// 다른 것이라, 계정을 지워도 애플·구글은 계속 돈을 받아 갑니다. 그래서 탈퇴 전에
+    /// 한 번 세워 둡니다.
+    enum WithdrawWarning: Equatable {
+        /// 자동 갱신이 켜져 있어 탈퇴 후에도 결제가 이어집니다.
+        case autoRenewing(storeName: String, nextChargeDate: String?, price: String?)
+        /// 무료 체험 중입니다. 체험이 끝나면 첫 결제가 나갑니다.
+        case freeTrial(storeName: String, firstChargeDate: String?, price: String?)
+        /// 이미 해지해 더 결제되지 않습니다. 남은 기간만 잃습니다.
+        case cancelled(usableUntil: String?)
+    }
+
+    /// 탈퇴 버튼을 눌렀을 때 세워야 할 안내. 없으면 nil 이고 그대로 탈퇴합니다.
+    func withdrawWarning() async -> WithdrawWarning? {
+        guard isSubscribed else { return nil }
+
+        let date = currentExpiresAt.map(Self.displayDate)
+        let autoRenew = await willAutoRenew()
+
+        // 이미 해지한 사람에게 "결제가 계속돼요" 라고 하면 안 됩니다. 그래서 먼저 봅니다.
+        // 체험 중에 해지한 경우도 여기로 옵니다. 더 나갈 돈이 없는 건 같습니다.
+        if autoRenew == false {
+            return .cancelled(usableUntil: date)
+        }
+
+        // 체험 중이면 아직 한 번도 결제된 적이 없어서, 본인이 '구독 중'인 줄 모릅니다.
+        // 그래서 따로 떼어 안내합니다.
+        if serverTrialInfo?.isInFreeTrial == true {
+            return .freeTrial(storeName: storeDisplayName,
+                              firstChargeDate: date,
+                              price: currentPriceText)
+        }
+
+        // `autoRenew` 가 nil 이면 이 기기의 StoreKit 이 모르는 구독입니다.
+        // 다른 Apple 계정이나 안드로이드에서 결제한 경우인데, 서버는 구독 중이라고
+        // 하므로 **결제가 이어진다고 보고** 경고합니다. 경고를 빠뜨려 돈이 계속
+        // 빠지는 쪽이, 이미 해지한 사람이 경고를 한 번 더 보는 쪽보다 나쁩니다.
+        return .autoRenewing(storeName: storeDisplayName,
+                             nextChargeDate: date,
+                             price: currentPriceText)
+    }
+
+    /// 결제한 스토어 이름. 해지하러 갈 곳을 가리킵니다.
+    ///
+    /// 서버 답이 없으면 이 기기에서 결제한 것으로 보고 App Store 라고 합니다.
+    private var storeDisplayName: String {
+        switch purchasedStore {
+        case .some(.google): return "Google Play"
+        case .none, .some(.apple), .some(.other): return "App Store"
+        }
+    }
+
+    /// `월 1,900원` 처럼 주기를 앞에 붙인 가격.
+    ///
+    /// 서버가 알려 준 주기(`currentPeriod`)로 어느 상품인지 고르고, 가격은 App Store 에서
+    /// 받은 값을 씁니다. 서버에는 가격이 없습니다.
+    ///
+    /// 주기를 모르면(서버가 모르는 상품) nil 입니다. 가격 줄을 빼고 보여 줍니다.
+    private var currentPriceText: String? {
+        guard let plan = currentPeriod, let price = priceText(for: plan) else { return nil }
+        switch plan {
+        case .monthly: return "월 \(price)"
+        case .yearly: return "연 \(price)"
+        }
     }
 
     /// 애플이 제공하는 구독 관리 시트. 해지는 여기서 이뤄집니다.
