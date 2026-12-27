@@ -29,33 +29,29 @@ import Core
 
 // MARK: - 정해지지 않은 정책
 
-// TODO: 체험 관련 판단은 서버 작업이 끝날 때까지 홀딩입니다.
+// TODO: 아래 네 가지는 정해지는 대로 이 파일부터 고치면 됩니다.
 //
 // 구독 정책은 위시보드 계정 기준으로 가기로 했지만, 애플이 쥐고 있어서 서버로는
-// 바꿀 수 없는 부분이 있습니다. 아래 다섯 가지는 정해지는 대로 이 파일부터 고치면 됩니다.
+// 바꿀 수 없는 부분이 있습니다.
 //
-// 1. 무료 체험 (이력 / 진행 중 / 적격 여부)
-//    셋 다 **서버가 1순위**입니다. StoreKit 의 `isEligibleForIntroOffer` 는 참고용이고,
-//    최종 판단은 서버가 내려 줘야 합니다. 지금 응답의 `membership.freeTrial` 하나로는
-//    "지금 체험 중" 인지 "써 본 적 있음" 인지 구분이 안 되고, 서버도 아직 작업 전이라
-//    **전부 홀딩**입니다. 받을 자리는 `applyServerTrialInfo(_:)` 에 준비해 뒀고,
-//    그때까지는 '아직 안 써 봤다'로 보고 체험 문구를 띄웁니다.
+// (체험 이력 / 진행 중 / 적격 여부는 서버의 `membership.freeTrialStatus` 로 해결됐습니다.
+//  `ServerFreeTrialStatus` 를 보세요.)
 //
-// 2. 둘이 어긋날 때
+// 1. 둘이 어긋날 때
 //    위시보드 계정은 체험 대상인데 그 기기의 Apple 계정이 이미 체험을 써 봤다면,
 //    애플은 체험을 주지 않고 바로 결제합니다. 마이페이지는 "무료 체험하기"라고
 //    적혀 있는데 결제가 바로 되는 상황입니다. 결제 화면 문구는 애플 기준을 따라
 //    체험 없는 쪽으로 떨어지지만(`isEligibleForTrial`), 그 전에 따로 안내할지는 미정입니다.
 //
-// 3. 구매 복원
+// 2. 구매 복원
 //    복원은 Apple 계정에 묶인 거래를 불러옵니다. 다른 위시보드 계정으로 로그인한
 //    기기에서 복원했을 때 그 구독을 누구 것으로 볼지 정해야 합니다.
 //
-// 4. 구독 해지
+// 3. 구독 해지
 //    해지는 App Store 설정에서 일어나서 서버가 바로 알 수 없습니다.
 //    서버가 애플 알림(App Store Server Notifications)을 받을지 정해야 합니다.
 //
-// 5. 환불
+// 4. 환불
 //    애플이 환불하면 기기에서는 권한이 빠지지만, 서버 상태를 언제 어떻게 맞출지
 //    정해지지 않았습니다.
 
@@ -180,7 +176,34 @@ final class SubscriptionStore: ObservableObject {
     /// (`SubscriptionTestServer.Membership`), 체험 관련 판단을 할 수 없습니다.
     private var serverTrialInfo: ServerTrialInfo?
 
+    /// 지금 구독의 결제 주기. 서버가 알려 줍니다.
+    ///
+    /// 구독 중이 아니면 nil 입니다. 구독 중이어도 서버가 모르는 상품이면 nil 일 수 있어서,
+    /// 있는 값으로만 써야 합니다. Apple 에서 월간 → 연간으로 바꾸면 **다음 갱신일부터**
+    /// 연간으로 바뀝니다.
+    @Published private(set) var currentPeriod: SubscriptionPlan?
+
     /// 서버 기준 무료 체험 정보.
+    /// 서버가 내려주는 무료 체험 상태. 계정당 한 번이고 iOS·Android 를 합쳐서 봅니다.
+    enum ServerFreeTrialStatus: String {
+        /// 체험을 쓴 적이 없음. **스토어도 체험 대상이라고 할 때만** 체험 문구를 보여 줍니다.
+        case notUsed = "NOT_USED"
+        /// 지금 체험 중. 이때 `plan` 은 PLUS 입니다.
+        case inProgress = "IN_PROGRESS"
+        /// 체험을 썼고 끝남. FREE 가 되어도 이 값은 유지됩니다.
+        ///
+        /// 체험 뒤 첫 결제가 실패한 유예 기간도 여기에 들어갑니다.
+        case used = "USED"
+
+        /// 이 상태가 뜻하는 체험 정보.
+        ///
+        /// 체험 중인 사람도 체험을 '다시' 받을 수는 없으므로 `hasUsedFreeTrial` 은 참입니다.
+        var trialInfo: ServerTrialInfo {
+            ServerTrialInfo(hasUsedFreeTrial: self != .notUsed,
+                            isInFreeTrial: self == .inProgress)
+        }
+    }
+
     struct ServerTrialInfo {
         /// 이 위시보드 계정이 무료 체험을 이미 써 봤는지.
         let hasUsedFreeTrial: Bool
@@ -193,11 +216,10 @@ final class SubscriptionStore: ObservableObject {
     /// 규칙은 **스토어 체험 가능 && 위시보드 계정 체험 미사용** 입니다.
     /// 결제 화면 문구를 고르는 데 씁니다.
     ///
-    /// TODO: 뒷항(`hasUsedFreeTrial`)은 서버 응답이 들어오기 전까지 늘 '미사용' 입니다.
-    /// 그래서 지금은 App Store 판단만 반영돼, 같은 위시보드 계정이라도 Apple 계정을
-    /// 새로 만들면 체험 문구가 다시 뜹니다. 서버 필드가 생기면 그대로 막힙니다.
+    /// 뒷항(`hasUsedFreeTrial`)은 서버의 `membership.freeTrialStatus` 에서 옵니다.
+    /// 그래서 같은 위시보드 계정이면 Apple 계정을 새로 만들어도 체험 문구가 뜨지 않습니다.
     ///
-    /// 문구를 막는 것과 실제 체험을 막는 건 다른 문제입니다. 실제로 막으려면
+    /// TODO: 문구를 막는 것과 실제 체험을 막는 건 다른 문제입니다. 실제로 막으려면
     /// 서버가 `allowIntroductoryOffer: false` 로 서명한 JWS 를 내려 주고,
     /// 결제할 때 `Product.PurchaseOption.introductoryOfferEligibility(compactJWS:)`
     /// 로 넘겨야 합니다.
@@ -216,8 +238,30 @@ final class SubscriptionStore: ObservableObject {
     /// 기록돼서, "아직 안 물어봤다" 와 구분됩니다.
     ///
     /// 조회에 **실패했을 때는 부르지 마세요.** 부르면 구독자를 미구독으로 떨어뜨립니다.
-    func applyServerMembership(plan: String?, store: String? = nil, appAccountToken: String? = nil) {
-        serverIsPlus = plan?.uppercased() == "PLUS"
+    func applyServerMembership(plan: String?,
+                               store: String? = nil,
+                               appAccountToken: String? = nil,
+                               period: String? = nil,
+                               freeTrialStatus: String? = nil) {
+        // 등급이 늘어날 수 있습니다. 서버 설명대로 **모르는 값은 FREE 가 아니라 유료**로 봅니다.
+        // 새 등급이 생겼을 때 돈 낸 사람을 미구독으로 떨어뜨리지 않기 위해서입니다.
+        // 값 자체가 없으면(구독한 적이 없어 membership 이 통째로 안 내려온 경우) 미구독입니다.
+        if let plan = plan?.uppercased(), !plan.isEmpty {
+            serverIsPlus = plan != "FREE"
+        } else {
+            serverIsPlus = false
+        }
+
+        switch period?.uppercased() {
+        case "MONTHLY": currentPeriod = .monthly
+        case "YEARLY": currentPeriod = .yearly
+        default: currentPeriod = nil
+        }
+
+        // 모르는 값이 오면 반영하지 않습니다. 틀린 체험 문구를 띄우느니 그대로 두는 편이 낫습니다.
+        if let status = freeTrialStatus.flatMap({ ServerFreeTrialStatus(rawValue: $0.uppercased()) }) {
+            serverTrialInfo = status.trialInfo
+        }
 
         // FREE 면 null 이 옵니다. 그때는 해지할 것도 없어 비워 둡니다.
         switch store?.uppercased() {
@@ -376,15 +420,13 @@ final class SubscriptionStore: ObservableObject {
         let state: MembershipState
 
         if isSubscribed {
-            // TODO: 체험 중인지도 서버가 알려 줘야 합니다.
-            // 그 전까지는 지금 거래가 체험 혜택으로 시작했는지로 봅니다.
-            // 이건 Apple 계정 이력이 아니라 지금 기기의 거래 자체라 그나마 어긋날 여지가 적습니다.
+            // 서버의 `freeTrialStatus` 가 1순위입니다. 아직 `/user` 를 못 불렀을 때만
+            // 지금 거래가 체험 혜택으로 시작했는지로 대신 봅니다.
             let inTrial = serverTrialInfo?.isInFreeTrial ?? startedWithTrialOffer
             state = inTrial ? .freeTrial : .subscribed
         } else {
-            // TODO: 체험 이력은 서버 응답이 들어오기 전까지 알 수 없습니다.
-            // 그때까지는 '아직 안 써 봤다'로 보고 체험 문구를 띄웁니다.
-            // 그래서 지금은 저장해 두는 값에도 '체험을 써 봤다'가 들어갈 일이 없습니다.
+            // 서버가 체험 이력을 알려 주기 전에는 '아직 안 써 봤다'로 둡니다.
+            // 그래야 처음 들어온 사람에게 체험 문구가 뜹니다.
             let hasUsedTrial = serverTrialInfo?.hasUsedFreeTrial ?? false
             state = .none(trialAvailable: !hasUsedTrial)
         }
@@ -594,7 +636,9 @@ final class SubscriptionStore: ObservableObject {
             if let membership = response.membership {
                 applyServerMembership(plan: membership.plan,
                                       store: membership.store,
-                                      appAccountToken: membership.appAccountToken)
+                                      appAccountToken: membership.appAccountToken,
+                                      period: membership.period,
+                                      freeTrialStatus: membership.freeTrialStatus)
             }
             return .verified
         }

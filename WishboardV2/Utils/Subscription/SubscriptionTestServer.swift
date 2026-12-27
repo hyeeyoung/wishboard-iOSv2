@@ -28,8 +28,10 @@ enum SubscriptionTestServer {
     struct Membership {
         let plan: String
         let expiresAt: String?
-        /// 무료 체험 플래그. 뜻이 확정되기 전까지 아무 데도 쓰지 않습니다.
-        let freeTrial: Bool?
+        /// 무료 체험 상태. `NOT_USED` / `IN_PROGRESS` / `USED`.
+        let freeTrialStatus: String?
+        /// 결제 주기. `MONTHLY` / `YEARLY`. FREE 면 null 입니다.
+        let period: String?
         /// "APPLE" / "GOOGLE". FREE 면 null 입니다.
         let store: String?
         /// 결제를 위시보드 계정에 묶는 값. 결제할 때 이걸 그대로 넘겨야 합니다.
@@ -38,7 +40,14 @@ enum SubscriptionTestServer {
         var isPaid: Bool { plan.uppercased() != "FREE" }
 
         var summary: String {
-            isPaid ? "\(plan) · 만료 \(expiresAt ?? "-")" : "FREE"
+            let trial = "체험 " + (freeTrialStatus ?? "-")
+            guard isPaid else { return "FREE · " + trial }
+
+            var parts = [plan]
+            if let period { parts.append(period) }
+            parts.append("만료 " + (expiresAt ?? "-"))
+            parts.append(trial)
+            return parts.joined(separator: " · ")
         }
     }
 
@@ -158,7 +167,8 @@ enum SubscriptionTestServer {
         guard let plan = source["plan"] as? String else { return nil }
         return Membership(plan: plan,
                           expiresAt: source["expiresAt"] as? String,
-                          freeTrial: source["freeTrial"] as? Bool,
+                          freeTrialStatus: source["freeTrialStatus"] as? String,
+                          period: source["period"] as? String,
                           store: source["store"] as? String,
                           appAccountToken: source["appAccountToken"] as? String)
     }
