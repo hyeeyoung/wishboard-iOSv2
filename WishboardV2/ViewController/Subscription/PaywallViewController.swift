@@ -104,7 +104,7 @@ final class PaywallViewController: UIViewController {
 
     private let noticeTitleLabel = UILabel().then {
         $0.text = "결제 전 꼭 확인해 주세요"
-        $0.font = TypoStyle.SuitH4.font
+        $0.font = TypoStyle.SuitH2.font
         $0.textColor = .gray_700
     }
 
@@ -351,9 +351,9 @@ final class PaywallViewController: UIViewController {
 
     private func setupTermLinks() {
         useTermButton.setAttributedTitle(
-            Self.underlined("이용약관", typo: .SuitD3, color: .gray_600), for: .normal)
+            Self.underlined("이용약관", typo: .SuitB4, color: .gray_600), for: .normal)
         privacyTermButton.setAttributedTitle(
-            Self.underlined("개인정보처리방침", typo: .SuitD3, color: .gray_600), for: .normal)
+            Self.underlined("개인정보처리방침", typo: .SuitB4, color: .gray_600), for: .normal)
 
         let linkStack = UIStackView(arrangedSubviews: [useTermButton, privacyTermButton]).then {
             $0.axis = .horizontal
@@ -560,15 +560,14 @@ final class PaywallViewController: UIViewController {
     /// 콜아웃 상자의 내용을 상태에 맞춰 바꿉니다.
     ///
     /// 미구독일 때는 결제 전 확인 사항을 글머리표로 늘어놓고, 구독 중일 때는
-    /// 요금제를 바꾸는 방법을 한 문단으로 안내합니다. 제목 크기도 달라집니다.
-    /// 아래 '구독 유의사항 전체 보기' 는 두 경우 모두 그대로 둡니다.
+    /// 요금제를 바꾸는 방법을 한 문단으로 안내합니다. 바뀌는 건 내용뿐이고
+    /// 글씨(제목 `SuitH2`, 본문 `SuitD3`)와 아래 '구독 유의사항 전체 보기' 는 그대로입니다.
     private func updateNoticeBox(_ isSubscribed: Bool) {
         noticeBulletStack.isHidden = isSubscribed
         noticeBodyLabel.isHidden = !isSubscribed
 
         if isSubscribed {
             noticeTitleLabel.text = "요금제를 바꾸고 싶다면"
-            noticeTitleLabel.font = TypoStyle.SuitH2.font
 
             noticeBodyLabel.text = "지금 구독을 해지하고, 이용 기간이 끝난 뒤 새 요금제로 구독해 주세요. "
                 + "해지해도 남은 기간에는 Plus를 계속 쓸 수 있어요."
@@ -576,7 +575,6 @@ final class PaywallViewController: UIViewController {
             noticeBodyLabel.setTypoStyleWithMultiLine(typoStyle: .SuitD3)
         } else {
             noticeTitleLabel.text = "결제 전 꼭 확인해 주세요"
-            noticeTitleLabel.font = TypoStyle.SuitH4.font
         }
     }
 
