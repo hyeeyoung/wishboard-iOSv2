@@ -62,9 +62,6 @@ public class UserManager {
     @UserDefault(key: UserDefaultKey.isPlusSubscriber, defaultValue: false, storage: sharedDefaults)
     public static var isPlusSubscriber: Bool
 
-    /// 이용 기록 제공 동의 시트에 한 번이라도 답했는지. 결제 직후 한 번만 띄우기 위한 값입니다.
-    @UserDefault(key: UserDefaultKey.hasAnsweredUsageConsent, defaultValue: false, storage: sharedDefaults)
-    public static var hasAnsweredUsageConsent: Bool
 
     /// 마지막으로 확인한 구독 상태. App Store 응답이 오기 전에 마이페이지를 그리는 데 씁니다.
     /// 값의 뜻은 `SubscriptionStore.MembershipState` 가 정합니다.
@@ -91,7 +88,6 @@ public class UserManager {
         sharedDefaults.removeObject(forKey: UserDefaultKey.userId)
         // 구독은 애플 계정에 묶여 있지만, 화면에 쓰는 캐시는 계정별로 다시 받아야 합니다.
         sharedDefaults.removeObject(forKey: UserDefaultKey.isPlusSubscriber)
-        sharedDefaults.removeObject(forKey: UserDefaultKey.hasAnsweredUsageConsent)
         sharedDefaults.removeObject(forKey: UserDefaultKey.plusMembership)
         sharedDefaults.removeObject(forKey: UserDefaultKey.profileImageUrl)
         sharedDefaults.removeObject(forKey: legacyPasswordKey)
@@ -119,6 +115,5 @@ public struct UserDefaultKey {
     public static let userId = "userId"
     public static let profileImageUrl = "profileImageUrl"
     public static let isPlusSubscriber = "isPlusSubscriber"
-    public static let hasAnsweredUsageConsent = "hasAnsweredUsageConsent"
     public static let plusMembership = "plusMembership"
 }

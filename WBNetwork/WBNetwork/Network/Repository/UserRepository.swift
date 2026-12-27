@@ -13,6 +13,8 @@ public protocol UserRepositoryInterface {
     func deleteUser() async throws -> EmptyResponse
     func getWithdrawalReasons() async throws -> [WithdrawalReasonResponse]
     func postWithdrawalFeedback(request: WithdrawalFeedbackRequest) async throws -> EmptyResponse
+    func getRefundDataSharingConsent() async throws -> RefundDataSharingConsentResponse
+    func updateRefundDataSharingConsent(agreed: Bool, version: String) async throws -> EmptyResponse
     func modifyProfile(profileImg: Data?, nickname: String?) async throws -> EmptyResponse
     func modifyPassword(password: String) async throws -> EmptyResponse
 }
@@ -38,6 +40,14 @@ public final class UserRepository: UserRepositoryInterface {
     
     public func postWithdrawalFeedback(request: WithdrawalFeedbackRequest) async throws -> EmptyResponse {
         return try await UserAPIManager.shared.postWithdrawalFeedback(request: request)
+    }
+
+    public func getRefundDataSharingConsent() async throws -> RefundDataSharingConsentResponse {
+        return try await UserAPIManager.shared.getRefundDataSharingConsent()
+    }
+
+    public func updateRefundDataSharingConsent(agreed: Bool, version: String) async throws -> EmptyResponse {
+        return try await UserAPIManager.shared.updateRefundDataSharingConsent(agreed: agreed, version: version)
     }
     
     public func modifyProfile(profileImg: Data?, nickname: String?) async throws -> EmptyResponse {

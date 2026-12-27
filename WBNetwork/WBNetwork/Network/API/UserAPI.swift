@@ -40,6 +40,14 @@ public enum UserAPI {
     case getWithdrawalReasons
     /// 탈퇴 피드백 등록
     case postWithdrawalFeedback(request: WithdrawalFeedbackRequest)
+
+    /// 환불 심사용 이용 기록 제공 동의가 필요한지 조회
+    case getRefundDataSharingConsent
+
+    /// 환불 심사용 이용 기록 제공 동의·미동의 저장
+    ///
+    /// `version` 은 시트에 실제로 보여 준 콜아웃 버전입니다.
+    case updateRefundDataSharingConsent(agreed: Bool, version: String)
 }
 
 extension UserAPI: TargetType, AccessTokenAuthorizable {
@@ -64,6 +72,8 @@ extension UserAPI: TargetType, AccessTokenAuthorizable {
             return "/withdrawal-reasons"
         case .postWithdrawalFeedback:
             return "/withdrawal-feedback"
+        case .getRefundDataSharingConsent, .updateRefundDataSharingConsent:
+            return "/consents/refund-data-sharing"
         }
     }
 
@@ -83,6 +93,10 @@ extension UserAPI: TargetType, AccessTokenAuthorizable {
             return .get
         case .postWithdrawalFeedback:
             return .post
+        case .getRefundDataSharingConsent:
+            return .get
+        case .updateRefundDataSharingConsent:
+            return .put
         }
     }
 
@@ -97,6 +111,8 @@ extension UserAPI: TargetType, AccessTokenAuthorizable {
             return .uploadMultipart(formData)
         case .modifyPassword(let password):
             parameters = ["newPassword": password]
+        case .updateRefundDataSharingConsent(let agreed, let version):
+            parameters = ["agreed": agreed, "version": version]
         case .postWithdrawalFeedback(let request):
             parameters = ["reason": request.reason]
             // 직접 입력이 필요한 사유에만 담습니다. 빈 문자열이라도 함께 보내면 400 입니다.

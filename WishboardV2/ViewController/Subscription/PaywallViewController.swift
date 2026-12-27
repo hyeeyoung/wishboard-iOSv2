@@ -816,13 +816,15 @@ final class PaywallViewController: UIViewController {
         present(sheet, animated: false)
     }
 
-    /// 결제 직후 딱 한 번만 띄웁니다.
+    /// 결제 직후 동의 시트를 띄웁니다.
+    ///
+    /// 띄울지는 서버가 정합니다. 결제가 막 끝난 참이라 보통 `needsConsent` 가 `true` 로
+    /// 내려오지만, 이미 답했거나 서버가 아직 결제를 반영하지 못했으면 뜨지 않습니다.
+    /// 그 경우는 앱을 다시 켤 때 탭바에서 한 번 더 물어봅니다.
     private func presentUsageConsentIfNeeded() {
-        guard !UserManager.hasAnsweredUsageConsent else { return }
-
-        let sheet = UsageConsentBottomSheet()
-        sheet.modalPresentationStyle = .overFullScreen
-        present(sheet, animated: false)
+        _Concurrency.Task { @MainActor in
+            await UsageConsentBottomSheet.presentIfNeeded(from: self)
+        }
     }
 
     private func presentWebView(_ urlString: String, title: String) {

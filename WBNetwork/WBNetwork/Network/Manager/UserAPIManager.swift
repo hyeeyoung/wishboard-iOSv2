@@ -29,6 +29,14 @@ public final class UserAPIManager {
     public func postWithdrawalFeedback(request: WithdrawalFeedbackRequest) async throws -> EmptyResponse {
         return try await API.User.request(.postWithdrawalFeedback(request: request))
     }
+
+    public func getRefundDataSharingConsent() async throws -> RefundDataSharingConsentResponse {
+        return try await API.User.request(.getRefundDataSharingConsent)
+    }
+
+    public func updateRefundDataSharingConsent(agreed: Bool, version: String) async throws -> EmptyResponse {
+        return try await API.User.request(.updateRefundDataSharingConsent(agreed: agreed, version: version))
+    }
     
     public func modifyProfile(profileImg: Data?, nickname: String?) async throws -> EmptyResponse {
         return try await API.User.request(.modifyProfile(profileImg: profileImg, nickname: nickname))
