@@ -225,7 +225,10 @@ final class SubscriptionStore: ObservableObject {
     /// 결제할 때 `Product.PurchaseOption.introductoryOfferEligibility(compactJWS:)`
     /// 로 넘겨야 합니다.
     func canStartFreeTrial(for plan: SubscriptionPlan) -> Bool {
-        // 이 요금제에 체험 혜택이 아예 안 달려 있으면(월간이 그렇습니다) 거기서 끝입니다.
+        // 이 요금제에 체험 혜택이 안 달려 있으면 거기서 끝입니다.
+        //
+        // 월간·연간 **둘 다 체험이 달려 있습니다.** 어느 쪽인지로 가르지 않고,
+        // App Store 에서 받은 상품에 실제로 혜택이 붙어 있는지만 봅니다.
         guard trialDays(for: plan) != nil else { return false }
 
         let usedOnWishboard = serverTrialInfo?.hasUsedFreeTrial ?? false
@@ -700,7 +703,7 @@ final class SubscriptionStore: ObservableObject {
     /// 값이 싼 검사부터 둡니다. 대부분의 새 사용자는 '자격 있음 + 이력 없음' 이라
     /// 서명 API 를 아예 부르지 않게 됩니다.
     private func needsTrialBlockingSignature(for plan: SubscriptionPlan) -> Bool {
-        // 체험이 아예 안 달린 상품이면(월간이 그렇습니다) 막을 것도 없습니다.
+        // 체험이 안 달린 상품이면 막을 것도 없습니다. (지금은 월간·연간 모두 달려 있습니다)
         guard trialDays(for: plan) != nil else { return false }
         // Apple 이 이미 '안 준다'고 한 사람에게 또 막아 달라고 할 이유가 없습니다.
         guard isEligibleForTrial else { return false }
