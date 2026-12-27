@@ -952,9 +952,15 @@ extension AddViewController: AddToolBarDelegate {
                     switch response.statusCode {
                     case 403 where error.apiError?.code == "MEMBERSHIP_REQUIRED":
                         // 구독이 필요한 폴더(컬렉션 안 폴더)에 담으려 한 경우입니다.
-                        // 컬렉션은 유료 기능이라, 컬렉션 추가와 같은 입구로 결제 유도 화면에 보냅니다.
-                        self.present(PaywallViewController.makePresentable(entryPoint: .collection),
-                                     animated: true)
+                        //
+                        // 폴더 목록에서 `hidden=true` 를 걸러 내면 여기까지 올 일이 거의 없습니다.
+                        // 그 전까지의 방어막이고, 걸러 낸 뒤에는 구독 상태가 어긋난 순간에만
+                        // 닿는 자리라 결제 유도 화면까지 띄우지 않고 사유만 알려 줍니다.
+                        if let message = error.apiError?.message, !message.isEmpty {
+                            SnackBar.shared.show(type: .custom(message))
+                        } else {
+                            SnackBar.shared.show(type: .errorMessage)
+                        }
                     case 409:
                         SnackBar.shared.show(type: .otherUserModifying)
                     default:
