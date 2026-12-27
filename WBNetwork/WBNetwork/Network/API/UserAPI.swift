@@ -25,6 +25,21 @@ public struct WithdrawalFeedbackRequest {
     }
 }
 
+/// 구매 검증 요청. 스토어에 따라 보내는 값이 다릅니다.
+public enum VerifyMembershipRequest {
+    /// Apple: StoreKit 거래의 `transactionId`
+    case apple(transactionId: String)
+    /// Google: 구매 토큰과 상품 ID
+    case google(purchaseToken: String, productId: String)
+
+    var store: String {
+        switch self {
+        case .apple: return "APPLE"
+        case .google: return "GOOGLE"
+        }
+    }
+}
+
 public enum UserAPI {
     /// 유저 정보 조회
     case getUserInfo
@@ -51,6 +66,23 @@ public enum UserAPI {
 
     /// 무료 체험을 막는 구매 옵션 서명 발급 (iOS 전용)
     case postAppleTrialSignature(productId: String, appTransactionId: String)
+
+    /// 구매 검증
+    ///
+    /// 성공하면 갱신된 구독 상태가 그대로 내려와, `/user` 를 한 번 더 부를 필요가 없습니다.
+    /// 409 는 그 거래가 **다른 위시보드 계정에 이미 묶여 있다**는 뜻이고,
+    /// 사유는 응답 본문의 `message` 에 담겨 옵니다.
+    case postMembershipVerify(request: VerifyMembershipRequest)
+
+    /// 결제 내역 목록
+    ///
+    /// 환불은 따로 한 줄이 생기지 않고 원래 결제의 `status` 가 바뀝니다.
+    case getMembershipPayments(page: Int, size: Int)
+
+    /// 결제 내역 상세
+    ///
+    /// 본인 것이 아니거나 지금 빌드에서 볼 수 없는 결제면 404 입니다.
+    case getMembershipPaymentDetail(id: Int)
 }
 
 extension UserAPI: TargetType, AccessTokenAuthorizable {
@@ -79,6 +111,12 @@ extension UserAPI: TargetType, AccessTokenAuthorizable {
             return "/consents/refund-data-sharing"
         case .postAppleTrialSignature:
             return "/membership/apple/trial-signature"
+        case .postMembershipVerify:
+            return "/membership/verify"
+        case .getMembershipPayments:
+            return "/membership/payments"
+        case .getMembershipPaymentDetail(let id):
+            return "/membership/payments/\(id)"
         }
     }
 
@@ -104,6 +142,10 @@ extension UserAPI: TargetType, AccessTokenAuthorizable {
             return .put
         case .postAppleTrialSignature:
             return .post
+        case .postMembershipVerify:
+            return .post
+        case .getMembershipPayments, .getMembershipPaymentDetail:
+            return .get
         }
     }
 
@@ -122,6 +164,19 @@ extension UserAPI: TargetType, AccessTokenAuthorizable {
             parameters = ["agreed": agreed, "version": version]
         case .postAppleTrialSignature(let productId, let appTransactionId):
             parameters = ["productId": productId, "appTransactionId": appTransactionId]
+        case .postMembershipVerify(let request):
+            parameters = ["store": request.store]
+            switch request {
+            case .apple(let transactionId):
+                parameters["transactionId"] = transactionId
+            case .google(let purchaseToken, let productId):
+                parameters["purchaseToken"] = purchaseToken
+                parameters["productId"] = productId
+            }
+        case .getMembershipPayments(let page, let size):
+            // 서버가 Spring 의 Pageable 을 그대로 받아 Swagger 에는 객체 하나로 보이지만,
+            // 실제로는 다른 목록 API 와 같은 쿼리 파라미터입니다.
+            parameters = ["page": page, "size": size]
         case .postWithdrawalFeedback(let request):
             parameters = ["reason": request.reason]
             // 직접 입력이 필요한 사유에만 담습니다. 빈 문자열이라도 함께 보내면 400 입니다.

@@ -7,6 +7,36 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A37000000000000000001000 /* FolderV3API.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37000000000000000000000 /* FolderV3API.swift */; };
+		A37000000000000000001001 /* ItemV3API.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37000000000000000000001 /* ItemV3API.swift */; };
+		A37000000000000000001002 /* FolderV3Response.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37000000000000000000002 /* FolderV3Response.swift */; };
+		A37000000000000000001003 /* ItemInfoV3Response.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37000000000000000000003 /* ItemInfoV3Response.swift */; };
+		A37000000000000000001004 /* MembershipPaymentResponse.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37000000000000000000004 /* MembershipPaymentResponse.swift */; };
+		A37000000000000000001005 /* FolderV3Manager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37000000000000000000005 /* FolderV3Manager.swift */; };
+		A37000000000000000001006 /* ItemV3Manager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37000000000000000000006 /* ItemV3Manager.swift */; };
+		A37000000000000000001007 /* FolderV3Repository.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37000000000000000000007 /* FolderV3Repository.swift */; };
+		A37000000000000000001008 /* ItemV3Repository.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37000000000000000000008 /* ItemV3Repository.swift */; };
+		A37000000000000000001009 /* GetFolderCollectionListUseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37000000000000000000009 /* GetFolderCollectionListUseCase.swift */; };
+		A3700000000000000000100A /* GetCollectionFoldersUseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3700000000000000000000A /* GetCollectionFoldersUseCase.swift */; };
+		A3700000000000000000100B /* GetFolderListV3UseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3700000000000000000000B /* GetFolderListV3UseCase.swift */; };
+		A3700000000000000000100C /* AddFolderV3UseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3700000000000000000000C /* AddFolderV3UseCase.swift */; };
+		A3700000000000000000100D /* ModifyFolderV3UseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3700000000000000000000D /* ModifyFolderV3UseCase.swift */; };
+		A3700000000000000000100E /* ReorderFoldersV3UseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3700000000000000000000E /* ReorderFoldersV3UseCase.swift */; };
+		A3700000000000000000100F /* DeleteFolderV3UseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3700000000000000000000F /* DeleteFolderV3UseCase.swift */; };
+		A37000000000000000001010 /* GetFolderItemListV3UseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37000000000000000000010 /* GetFolderItemListV3UseCase.swift */; };
+		A37000000000000000001011 /* GetFolderThumbnailImagesV3UseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37000000000000000000011 /* GetFolderThumbnailImagesV3UseCase.swift */; };
+		A37000000000000000001012 /* SetFolderThumbnailV3UseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37000000000000000000012 /* SetFolderThumbnailV3UseCase.swift */; };
+		A37000000000000000001013 /* DeleteFolderThumbnailV3UseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37000000000000000000013 /* DeleteFolderThumbnailV3UseCase.swift */; };
+		A37000000000000000001014 /* GetItemDetailV3UseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37000000000000000000014 /* GetItemDetailV3UseCase.swift */; };
+		A37000000000000000001015 /* AddItemV3UseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37000000000000000000015 /* AddItemV3UseCase.swift */; };
+		A37000000000000000001016 /* ModifyItemV3UseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37000000000000000000016 /* ModifyItemV3UseCase.swift */; };
+		A37000000000000000001017 /* ModifyItemFolderV3UseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37000000000000000000017 /* ModifyItemFolderV3UseCase.swift */; };
+		A37000000000000000001018 /* RemoveItemFolderV3UseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37000000000000000000018 /* RemoveItemFolderV3UseCase.swift */; };
+		A37000000000000000001019 /* ParseItemUrlV3UseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37000000000000000000019 /* ParseItemUrlV3UseCase.swift */; };
+		A3700000000000000000101A /* RemoveItemsFromFolderBulkV3UseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3700000000000000000001A /* RemoveItemsFromFolderBulkV3UseCase.swift */; };
+		A3700000000000000000101B /* VerifyMembershipUseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3700000000000000000001B /* VerifyMembershipUseCase.swift */; };
+		A3700000000000000000101C /* GetMembershipPaymentsUseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3700000000000000000001C /* GetMembershipPaymentsUseCase.swift */; };
+		A3700000000000000000101D /* GetMembershipPaymentDetailUseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3700000000000000000001D /* GetMembershipPaymentDetailUseCase.swift */; };
 		230EDC392C82135900FC35F2 /* UpdatePushStateUseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 230EDC382C82135900FC35F2 /* UpdatePushStateUseCase.swift */; };
 		230EDC3B2C8215DF00FC35F2 /* LogoutUseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 230EDC3A2C8215DF00FC35F2 /* LogoutUseCase.swift */; };
 		230EDC3D2C821CDF00FC35F2 /* DeleteUserUseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 230EDC3C2C821CDF00FC35F2 /* DeleteUserUseCase.swift */; };
@@ -122,6 +152,36 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		A37000000000000000000000 /* FolderV3API.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderV3API.swift; sourceTree = "<group>"; };
+		A37000000000000000000001 /* ItemV3API.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemV3API.swift; sourceTree = "<group>"; };
+		A37000000000000000000002 /* FolderV3Response.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderV3Response.swift; sourceTree = "<group>"; };
+		A37000000000000000000003 /* ItemInfoV3Response.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemInfoV3Response.swift; sourceTree = "<group>"; };
+		A37000000000000000000004 /* MembershipPaymentResponse.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MembershipPaymentResponse.swift; sourceTree = "<group>"; };
+		A37000000000000000000005 /* FolderV3Manager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderV3Manager.swift; sourceTree = "<group>"; };
+		A37000000000000000000006 /* ItemV3Manager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemV3Manager.swift; sourceTree = "<group>"; };
+		A37000000000000000000007 /* FolderV3Repository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderV3Repository.swift; sourceTree = "<group>"; };
+		A37000000000000000000008 /* ItemV3Repository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemV3Repository.swift; sourceTree = "<group>"; };
+		A37000000000000000000009 /* GetFolderCollectionListUseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GetFolderCollectionListUseCase.swift; sourceTree = "<group>"; };
+		A3700000000000000000000A /* GetCollectionFoldersUseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GetCollectionFoldersUseCase.swift; sourceTree = "<group>"; };
+		A3700000000000000000000B /* GetFolderListV3UseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GetFolderListV3UseCase.swift; sourceTree = "<group>"; };
+		A3700000000000000000000C /* AddFolderV3UseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddFolderV3UseCase.swift; sourceTree = "<group>"; };
+		A3700000000000000000000D /* ModifyFolderV3UseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModifyFolderV3UseCase.swift; sourceTree = "<group>"; };
+		A3700000000000000000000E /* ReorderFoldersV3UseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReorderFoldersV3UseCase.swift; sourceTree = "<group>"; };
+		A3700000000000000000000F /* DeleteFolderV3UseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeleteFolderV3UseCase.swift; sourceTree = "<group>"; };
+		A37000000000000000000010 /* GetFolderItemListV3UseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GetFolderItemListV3UseCase.swift; sourceTree = "<group>"; };
+		A37000000000000000000011 /* GetFolderThumbnailImagesV3UseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GetFolderThumbnailImagesV3UseCase.swift; sourceTree = "<group>"; };
+		A37000000000000000000012 /* SetFolderThumbnailV3UseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetFolderThumbnailV3UseCase.swift; sourceTree = "<group>"; };
+		A37000000000000000000013 /* DeleteFolderThumbnailV3UseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeleteFolderThumbnailV3UseCase.swift; sourceTree = "<group>"; };
+		A37000000000000000000014 /* GetItemDetailV3UseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GetItemDetailV3UseCase.swift; sourceTree = "<group>"; };
+		A37000000000000000000015 /* AddItemV3UseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddItemV3UseCase.swift; sourceTree = "<group>"; };
+		A37000000000000000000016 /* ModifyItemV3UseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModifyItemV3UseCase.swift; sourceTree = "<group>"; };
+		A37000000000000000000017 /* ModifyItemFolderV3UseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModifyItemFolderV3UseCase.swift; sourceTree = "<group>"; };
+		A37000000000000000000018 /* RemoveItemFolderV3UseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoveItemFolderV3UseCase.swift; sourceTree = "<group>"; };
+		A37000000000000000000019 /* ParseItemUrlV3UseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParseItemUrlV3UseCase.swift; sourceTree = "<group>"; };
+		A3700000000000000000001A /* RemoveItemsFromFolderBulkV3UseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoveItemsFromFolderBulkV3UseCase.swift; sourceTree = "<group>"; };
+		A3700000000000000000001B /* VerifyMembershipUseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VerifyMembershipUseCase.swift; sourceTree = "<group>"; };
+		A3700000000000000000001C /* GetMembershipPaymentsUseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GetMembershipPaymentsUseCase.swift; sourceTree = "<group>"; };
+		A3700000000000000000001D /* GetMembershipPaymentDetailUseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GetMembershipPaymentDetailUseCase.swift; sourceTree = "<group>"; };
 		230EDC382C82135900FC35F2 /* UpdatePushStateUseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdatePushStateUseCase.swift; sourceTree = "<group>"; };
 		230EDC3A2C8215DF00FC35F2 /* LogoutUseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogoutUseCase.swift; sourceTree = "<group>"; };
 		230EDC3C2C821CDF00FC35F2 /* DeleteUserUseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeleteUserUseCase.swift; sourceTree = "<group>"; };
@@ -286,6 +346,8 @@
 		232185CC2C70B447008BD81B /* Manager */ = {
 			isa = PBXGroup;
 			children = (
+				A37000000000000000000005 /* FolderV3Manager.swift */,
+				A37000000000000000000006 /* ItemV3Manager.swift */,
 				232185C82C70B447008BD81B /* AuthManager.swift */,
 				232185C92C70B447008BD81B /* TokenManager.swift */,
 				232185CA2C70B447008BD81B /* ItemManager.swift */,
@@ -301,6 +363,9 @@
 		232185D02C70B447008BD81B /* Response */ = {
 			isa = PBXGroup;
 			children = (
+				A37000000000000000000002 /* FolderV3Response.swift */,
+				A37000000000000000000003 /* ItemInfoV3Response.swift */,
+				A37000000000000000000004 /* MembershipPaymentResponse.swift */,
 				239A638B2E686927005CE973 /* RefreshTokenResponse.swift */,
 				232185CD2C70B447008BD81B /* CommonResponse.swift */,
 				232185CE2C70B447008BD81B /* LoginResponse.swift */,
@@ -344,6 +409,13 @@
 		232185D62C70B447008BD81B /* Item */ = {
 			isa = PBXGroup;
 			children = (
+				A37000000000000000000014 /* GetItemDetailV3UseCase.swift */,
+				A37000000000000000000015 /* AddItemV3UseCase.swift */,
+				A37000000000000000000016 /* ModifyItemV3UseCase.swift */,
+				A37000000000000000000017 /* ModifyItemFolderV3UseCase.swift */,
+				A37000000000000000000018 /* RemoveItemFolderV3UseCase.swift */,
+				A37000000000000000000019 /* ParseItemUrlV3UseCase.swift */,
+				A3700000000000000000001A /* RemoveItemsFromFolderBulkV3UseCase.swift */,
 				381901FFEAE0AC959CEDAA7A /* DeleteItemsBulkUseCase.swift */,
 				C1520003000000000000152B /* RemoveItemsFromFolderBulkUseCase.swift */,
 				C1520001000000000000152B /* UpdateItemsStatusBulkUseCase.swift */,
@@ -391,6 +463,8 @@
 		232185DE2C70B447008BD81B /* Repository */ = {
 			isa = PBXGroup;
 			children = (
+				A37000000000000000000007 /* FolderV3Repository.swift */,
+				A37000000000000000000008 /* ItemV3Repository.swift */,
 				232185DB2C70B447008BD81B /* AuthRepository.swift */,
 				232185DC2C70B447008BD81B /* ItemRepository.swift */,
 				232185DD2C70B447008BD81B /* CartRepository.swift */,
@@ -426,6 +500,8 @@
 		232185E72C70B447008BD81B /* API */ = {
 			isa = PBXGroup;
 			children = (
+				A37000000000000000000000 /* FolderV3API.swift */,
+				A37000000000000000000001 /* ItemV3API.swift */,
 				232185E12C70B447008BD81B /* Plugins */,
 				232185E22C70B447008BD81B /* API.swift */,
 				232185E32C70B447008BD81B /* TokenInterceptor.swift */,
@@ -471,6 +547,17 @@
 		238595212C71C70A00B85CBC /* Folder */ = {
 			isa = PBXGroup;
 			children = (
+				A37000000000000000000009 /* GetFolderCollectionListUseCase.swift */,
+				A3700000000000000000000A /* GetCollectionFoldersUseCase.swift */,
+				A3700000000000000000000B /* GetFolderListV3UseCase.swift */,
+				A3700000000000000000000C /* AddFolderV3UseCase.swift */,
+				A3700000000000000000000D /* ModifyFolderV3UseCase.swift */,
+				A3700000000000000000000E /* ReorderFoldersV3UseCase.swift */,
+				A3700000000000000000000F /* DeleteFolderV3UseCase.swift */,
+				A37000000000000000000010 /* GetFolderItemListV3UseCase.swift */,
+				A37000000000000000000011 /* GetFolderThumbnailImagesV3UseCase.swift */,
+				A37000000000000000000012 /* SetFolderThumbnailV3UseCase.swift */,
+				A37000000000000000000013 /* DeleteFolderThumbnailV3UseCase.swift */,
 				23BF1EA92F65CF1E004784B9 /* ReorderFoldersUseCase.swift */,
 				238595222C71C71300B85CBC /* GetFoldersUseCase.swift */,
 				2347A8FF2C7ABADF009F9480 /* GetFolderItemListUseCase.swift */,
@@ -500,6 +587,9 @@
 		23CB0DE12C79FBE60053EB40 /* User */ = {
 			isa = PBXGroup;
 			children = (
+				A3700000000000000000001B /* VerifyMembershipUseCase.swift */,
+				A3700000000000000000001C /* GetMembershipPaymentsUseCase.swift */,
+				A3700000000000000000001D /* GetMembershipPaymentDetailUseCase.swift */,
 				23CB0DE22C79FBEF0053EB40 /* GetUserInfoUseCase.swift */,
 				230EDC382C82135900FC35F2 /* UpdatePushStateUseCase.swift */,
 				230EDC3C2C821CDF00FC35F2 /* DeleteUserUseCase.swift */,
@@ -692,6 +782,36 @@
 				232185FA2C70B578008BD81B /* AuthRepository.swift in Sources */,
 				2385951E2C71C6BD00B85CBC /* FolderRepository.swift in Sources */,
 				23CB0DDE2C79FB570053EB40 /* UserAPIManager.swift in Sources */,
+				A37000000000000000001000 /* FolderV3API.swift in Sources */,
+				A37000000000000000001001 /* ItemV3API.swift in Sources */,
+				A37000000000000000001002 /* FolderV3Response.swift in Sources */,
+				A37000000000000000001003 /* ItemInfoV3Response.swift in Sources */,
+				A37000000000000000001004 /* MembershipPaymentResponse.swift in Sources */,
+				A37000000000000000001005 /* FolderV3Manager.swift in Sources */,
+				A37000000000000000001006 /* ItemV3Manager.swift in Sources */,
+				A37000000000000000001007 /* FolderV3Repository.swift in Sources */,
+				A37000000000000000001008 /* ItemV3Repository.swift in Sources */,
+				A37000000000000000001009 /* GetFolderCollectionListUseCase.swift in Sources */,
+				A3700000000000000000100A /* GetCollectionFoldersUseCase.swift in Sources */,
+				A3700000000000000000100B /* GetFolderListV3UseCase.swift in Sources */,
+				A3700000000000000000100C /* AddFolderV3UseCase.swift in Sources */,
+				A3700000000000000000100D /* ModifyFolderV3UseCase.swift in Sources */,
+				A3700000000000000000100E /* ReorderFoldersV3UseCase.swift in Sources */,
+				A3700000000000000000100F /* DeleteFolderV3UseCase.swift in Sources */,
+				A37000000000000000001010 /* GetFolderItemListV3UseCase.swift in Sources */,
+				A37000000000000000001011 /* GetFolderThumbnailImagesV3UseCase.swift in Sources */,
+				A37000000000000000001012 /* SetFolderThumbnailV3UseCase.swift in Sources */,
+				A37000000000000000001013 /* DeleteFolderThumbnailV3UseCase.swift in Sources */,
+				A37000000000000000001014 /* GetItemDetailV3UseCase.swift in Sources */,
+				A37000000000000000001015 /* AddItemV3UseCase.swift in Sources */,
+				A37000000000000000001016 /* ModifyItemV3UseCase.swift in Sources */,
+				A37000000000000000001017 /* ModifyItemFolderV3UseCase.swift in Sources */,
+				A37000000000000000001018 /* RemoveItemFolderV3UseCase.swift in Sources */,
+				A37000000000000000001019 /* ParseItemUrlV3UseCase.swift in Sources */,
+				A3700000000000000000101A /* RemoveItemsFromFolderBulkV3UseCase.swift in Sources */,
+				A3700000000000000000101B /* VerifyMembershipUseCase.swift in Sources */,
+				A3700000000000000000101C /* GetMembershipPaymentsUseCase.swift in Sources */,
+				A3700000000000000000101D /* GetMembershipPaymentDetailUseCase.swift in Sources */,
 				230EDC392C82135900FC35F2 /* UpdatePushStateUseCase.swift in Sources */,
 				23AD9D7C2C80A9E2007AB8D1 /* GetNotificationsUseCase.swift in Sources */,
 				A1710004000000000000171R /* UpdateStateUseCase.swift in Sources */,
