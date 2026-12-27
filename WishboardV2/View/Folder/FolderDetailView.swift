@@ -34,7 +34,8 @@ final class FolderDetailView: UIView, LoadingPresentable {
     private let largeTitleLabel = UILabel().then {
         $0.font = TypoStyle.SuitH0.font
         $0.textColor = .gray_700
-        $0.numberOfLines = 1
+        // 긴 폴더명은 두 줄까지 보여 주고, 그래도 넘치면 말줄임으로 자릅니다.
+        $0.numberOfLines = 2
         $0.lineBreakMode = .byTruncatingTail
     }
     public let collectionView: UICollectionView
@@ -58,11 +59,18 @@ final class FolderDetailView: UIView, LoadingPresentable {
     private static let largeTitleTopSpacing: CGFloat = 14
     /// 큰 제목과 스티키헤더 사이
     private static let largeTitleBottomSpacing: CGFloat = 14
-    /// 큰 제목 한 줄의 높이
-    private static var largeTitleHeight: CGFloat { ceil(TypoStyle.SuitH0.font.lineHeight) }
+    /// 큰 제목 한 줄의 높이. 글자 폭을 알기 전에 쓰는 임시값입니다.
+    private static var singleLineTitleHeight: CGFloat { ceil(TypoStyle.SuitH0.font.lineHeight) }
+
     /// 큰 제목이 차지하는 영역 전체. 이만큼을 컬렉션뷰 위쪽 여백으로 비워 둡니다.
-    static var largeTitleAreaHeight: CGFloat {
-        largeTitleTopSpacing + largeTitleHeight + largeTitleBottomSpacing
+    ///
+    /// 폴더명이 길면 두 줄이 되어 높이가 달라지므로 상수로 둘 수 없습니다.
+    /// 글자 폭을 알 수 있는 `layoutSubviews` 에서 다시 재 넣습니다.
+    private var largeTitleAreaHeight: CGFloat = 0
+
+    /// 큰 제목 글자 자체의 높이 (위아래 여백 제외)
+    private var largeTitleHeight: CGFloat {
+        largeTitleAreaHeight - Self.largeTitleTopSpacing - Self.largeTitleBottomSpacing
     }
     /// 아이템이 들어있는 섹션 인덱스
     private static let itemSection: Int = 0
@@ -137,7 +145,13 @@ final class FolderDetailView: UIView, LoadingPresentable {
         toolbar.setTitleHidden(true, animated: false)
 
         largeTitleLabel.text = folderTitle
-        collectionView.contentInset.top = Self.largeTitleAreaHeight
+        applyLargeTitleStyle()
+
+        // 첫 배치 전까지 쓸 임시값. 실제 높이는 폭을 알 수 있는 `layoutSubviews` 에서 잽니다.
+        largeTitleAreaHeight = Self.largeTitleTopSpacing
+            + Self.singleLineTitleHeight
+            + Self.largeTitleBottomSpacing
+        collectionView.contentInset.top = largeTitleAreaHeight
 
         selectionToolBar.snp.makeConstraints { make in
             make.top.horizontalEdges.equalToSuperview()
@@ -194,30 +208,90 @@ final class FolderDetailView: UIView, LoadingPresentable {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-
         let width = collectionView.bounds.width
         guard width > 0 else { return }
+
+        // 여백이 바뀌면 보던 위치도 같이 밀립니다. 맨 위를 보고 있었는지 먼저 기억해 둡니다.
+        let wasAtTop = collectionView.contentOffset.y <= -collectionView.contentInset.top + 0.5
+        let areaChanged = updateLargeTitleArea()
 
         // 컬렉션뷰의 하위 뷰라서 이 좌표는 '내용' 기준입니다. 내용이 시작하는 0 지점보다
         // 위(음수)에 두면 맨 위에서만 보이고, 스크롤하면 내용과 같이 올라가 사라집니다.
         largeTitleLabel.frame = CGRect(
             x: Self.largeTitleSideInset,
-            y: -Self.largeTitleAreaHeight + Self.largeTitleTopSpacing,
+            y: -largeTitleAreaHeight + Self.largeTitleTopSpacing,
             width: max(0, width - Self.largeTitleSideInset * 2),
-            height: Self.largeTitleHeight
+            height: largeTitleHeight
         )
 
         // 위쪽 여백을 준다고 해서 보던 위치가 늘 같이 따라오지는 않습니다.
         // 첫 배치 때 한 번은 직접 맨 위로 맞춰, 큰 제목이 가려진 채로 열리지 않게 합니다.
-        guard !hasPlacedInitialOffset else { return }
-        hasPlacedInitialOffset = true
-        scrollToTop()
-        updateToolbarTitle(animated: false)
+        guard hasPlacedInitialOffset else {
+            hasPlacedInitialOffset = true
+            scrollToTop()
+            updateToolbarTitle(animated: false)
+            return
+        }
+
+        // 화면이 돌아가는 등으로 제목 줄 수가 달라졌을 때입니다. 맨 위를 보고 있었다면
+        // 바뀐 여백만큼 다시 맞춰 줍니다. 중간을 보고 있었다면 건드리지 않습니다.
+        if areaChanged, wasAtTop {
+            scrollToTop()
+            updateToolbarTitle(animated: false)
+        }
     }
 
-    /// 맨 위로 되돌립니다.
+    /// 큰 제목에 디자인 시스템 줄 간격을 입히고, 말줄임이 살아 있게 되돌립니다.
     ///
-    /// 큰 제목 자리를 위쪽 여백으로 잡아 둬서, 맨 위는 0 이 아니라 그 여백만큼 음수입니다.
+    /// `setTypoStyleWithMultiLine` 은 `text` 를 먼저 넣어야 동작합니다. 그리고 이 함수가
+    /// 넣는 문단 스타일은 줄바꿈 방식이 기본값(`.byWordWrapping`)입니다. 글자에 붙은
+    /// 줄바꿈 방식이 라벨 속성을 이기기 때문에, 그대로 두면 두 줄을 넘긴 폴더명이
+    /// 말줄임표 없이 그냥 잘려 나갑니다. 그래서 다시 `.byTruncatingTail` 로 바꿉니다.
+    private func applyLargeTitleStyle() {
+        largeTitleLabel.setTypoStyleWithMultiLine(typoStyle: .SuitH0)
+
+        guard let attributed = largeTitleLabel.attributedText else { return }
+        let mutable = NSMutableAttributedString(attributedString: attributed)
+        let whole = NSRange(location: 0, length: mutable.length)
+
+        mutable.enumerateAttribute(.paragraphStyle, in: whole) { value, range, _ in
+            guard let style = (value as? NSParagraphStyle)?
+                .mutableCopy() as? NSMutableParagraphStyle else { return }
+            style.lineBreakMode = .byTruncatingTail
+            mutable.addAttribute(.paragraphStyle, value: style, range: range)
+        }
+
+        largeTitleLabel.attributedText = mutable
+        largeTitleLabel.lineBreakMode = .byTruncatingTail
+    }
+
+    /// 지금 글자와 폭으로 큰 제목 영역의 높이를 다시 재고, 달라졌으면 위쪽 여백을 맞춥니다.
+    ///
+    /// 폴더명은 유저가 짓기 때문에 길이를 미리 알 수 없습니다. 한 줄일 때와 두 줄일 때
+    /// 비워 둬야 할 자리가 달라, 폭을 알 수 있는 시점에 직접 재야 합니다.
+    ///
+    /// - Returns: 높이가 달라졌으면 `true`
+    @discardableResult
+    private func updateLargeTitleArea() -> Bool {
+        let available = collectionView.bounds.width - Self.largeTitleSideInset * 2
+        guard available > 0 else { return false }
+
+        // 라벨이 두 줄까지만 허용하므로 이 값도 최대 두 줄입니다.
+        let fitted = largeTitleLabel.sizeThatFits(
+            CGSize(width: available, height: .greatestFiniteMagnitude)
+        ).height
+        let area = Self.largeTitleTopSpacing + ceil(fitted) + Self.largeTitleBottomSpacing
+
+        guard area != largeTitleAreaHeight else { return false }
+        largeTitleAreaHeight = area
+
+        // 선택 모드에서는 큰 제목을 접어 두므로 여백을 건드리지 않습니다.
+        if !isSelectionMode {
+            collectionView.contentInset.top = area
+        }
+        return true
+    }
+
     private func scrollToTop() {
         collectionView.setContentOffset(CGPoint(x: 0, y: -collectionView.contentInset.top), animated: false)
     }
@@ -316,7 +390,7 @@ final class FolderDetailView: UIView, LoadingPresentable {
         // 선택 모드에서는 큰 제목을 접습니다. 선택용 상단바가 대신 뜨는데 거기엔 제목 자리가
         // 없어서, 큰 제목만 덩그러니 남고 아이템 고르는 영역도 그만큼 줄어듭니다.
         largeTitleLabel.isHidden = isSelectionMode
-        collectionView.contentInset.top = isSelectionMode ? 0 : Self.largeTitleAreaHeight
+        collectionView.contentInset.top = isSelectionMode ? 0 : largeTitleAreaHeight
 
         applyLayout()
         scrollToTop()
