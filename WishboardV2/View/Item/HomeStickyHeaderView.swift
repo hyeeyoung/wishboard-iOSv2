@@ -167,7 +167,10 @@ final class HomeStickyHeaderView: UICollectionReusableView {
 
         lockedPriceContainer.snp.makeConstraints { make in
             make.leading.equalTo(totalCountLabel.snp.trailing).offset(4)
-            make.centerY.equalToSuperview()
+            // 자식이 모두 `centerY` 만 잡고 있어 높이를 정해 주지 않으면 **0** 이 됩니다.
+            // 높이가 0 이면 눌러도 탭이 들어오지 않아, 결제 화면으로 가지 못했습니다.
+            // 줄 높이를 그대로 쓰면 보이는 건 그대로면서 누를 자리가 넉넉해집니다.
+            make.top.bottom.equalToSuperview()
         }
 
         lockedPriceImageView.snp.makeConstraints { make in
@@ -262,8 +265,11 @@ final class HomeStickyHeaderView: UICollectionReusableView {
     /// - Parameter showsLockedTotalPrice: 개수 뒤에 가려진 총 가격을 붙일지 여부.
     ///   미구독 유저에게만 true 입니다.
     func configure(totalCount: Int, isExcludingOwned: Bool, showsLockedTotalPrice: Bool) {
-        totalCountLabel.text = showsLockedTotalPrice ? "전체 \(totalCount)개 ·" : "전체 \(totalCount)개"
-        setLockedTotalPriceVisible(showsLockedTotalPrice)
+        // 폴더가 비어 있으면 합산할 가격도 없습니다. 가릴 것이 없는데 가린 척하면
+        // 구독하면 0원이 보인다는 말이 되어, 아예 띄우지 않습니다.
+        let showsPrice = showsLockedTotalPrice && totalCount > 0
+        totalCountLabel.text = showsPrice ? "전체 \(totalCount)개 ·" : "전체 \(totalCount)개"
+        setLockedTotalPriceVisible(showsPrice)
         checkboxButton.isSelected = isExcludingOwned
         setUsesFilterChip(false)
     }
