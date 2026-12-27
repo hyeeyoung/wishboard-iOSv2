@@ -112,12 +112,15 @@ class DimmedBottomSheetViewController: UIViewController {
     // MARK: 자주 쓰는 조각
 
     /// 검정 배경의 주 버튼.
+    ///
+    /// 글자는 아이템 상세의 '쇼핑몰로 이동하기' 와 같은 SuitH3 입니다. 앱에서 가장
+    /// 눈에 띄는 검정 버튼이 그것이라, 시트 버튼도 거기에 맞춥니다.
     static func primaryButton(_ title: String) -> UIButton {
         let button = UIButton(type: .system)
         button.backgroundColor = .gray_700
         button.layer.cornerRadius = 12
         button.setAttributedTitle(NSAttributedString(string: title, attributes: [
-            .font: TypoStyle.SuitH4.font as Any,
+            .font: TypoStyle.SuitH3.font as Any,
             .foregroundColor: UIColor.white,
         ]), for: .normal)
         return button
@@ -131,7 +134,7 @@ class DimmedBottomSheetViewController: UIViewController {
         button.layer.borderWidth = 1
         button.layer.borderColor = UIColor.gray_100.cgColor
         button.setAttributedTitle(NSAttributedString(string: title, attributes: [
-            .font: TypoStyle.SuitH4.font as Any,
+            .font: TypoStyle.SuitH3.font as Any,
             .foregroundColor: UIColor.gray_700,
         ]), for: .normal)
         return button
