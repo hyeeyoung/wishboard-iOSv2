@@ -63,6 +63,13 @@ final class FolderDetailViewController: UIViewController, ToolBarDelegate {
         viewModel.fetchItems(reset: true)
 
         // 당겨서 새로고침은 자체 인디케이터가 있어, 로딩뷰를 띄우지 않는 경로로 조회합니다.
+        // 가려진 총 가격을 탭하면 결제 유도 화면으로 보냅니다.
+        folderView.lockedTotalPriceTapAction = { [weak self] in
+            guard let self else { return }
+            self.present(PaywallViewController.makePresentable(entryPoint: .folderTotalPrice),
+                         animated: true)
+        }
+
         folderView.refreshAction = { [weak self] in
             self?.viewModel.refresh()
         }

@@ -79,6 +79,9 @@ final class FolderDetailView: UIView, LoadingPresentable {
     private var selectionViewModel: ItemSelectionViewModel?
     private let refreshControl = UIRefreshControl()
     public var refreshAction: (() -> Void)?
+
+    /// 가려진 총 가격을 탭했을 때. 결제 유도 화면으로 보내기 위한 통로입니다.
+    public var lockedTotalPriceTapAction: (() -> Void)?
     private weak var header: HomeStickyHeaderView?
     private var isSelectionMode = false
 
@@ -328,10 +331,15 @@ final class FolderDetailView: UIView, LoadingPresentable {
             .store(in: &cancellables)
 
         // 전체 아이템 개수는 서버 응답(totalElements)을 그대로 사용합니다.
-        Publishers.CombineLatest(viewModel.$totalCount, viewModel.$isExcludingOwned)
+        // 구독 상태가 바뀌면 가려진 총 가격도 같이 켜고 꺼야 해서 함께 관찰합니다.
+        Publishers.CombineLatest3(viewModel.$totalCount,
+                                  viewModel.$isExcludingOwned,
+                                  SubscriptionStore.shared.$membership)
             .receive(on: RunLoop.main)
-            .sink { [weak self] totalCount, isExcludingOwned in
-                self?.header?.configure(totalCount: totalCount, isExcludingOwned: isExcludingOwned)
+            .sink { [weak self] totalCount, isExcludingOwned, membership in
+                self?.header?.configure(totalCount: totalCount,
+                                        isExcludingOwned: isExcludingOwned,
+                                        showsLockedTotalPrice: !membership.hasPlus)
             }
             .store(in: &cancellables)
 
@@ -481,7 +489,8 @@ extension FolderDetailView: UICollectionViewDataSource, UICollectionViewDelegate
         if let viewModel = viewModel {
             header.configure(
                 totalCount: viewModel.totalCount,
-                isExcludingOwned: viewModel.isExcludingOwned
+                isExcludingOwned: viewModel.isExcludingOwned,
+                showsLockedTotalPrice: !SubscriptionStore.shared.membership.hasPlus
             )
         }
         return header
@@ -493,6 +502,10 @@ extension FolderDetailView: HomeStickyHeaderDelegate {
         // 필터가 바뀌면 목록을 다시 조회하므로, 화면에서 사라질 아이템의 선택 상태를 정리합니다.
         selectionViewModel?.clearSelection()
         viewModel?.toggleExcludeOwned()
+    }
+
+    func didTapLockedTotalPrice() {
+        lockedTotalPriceTapAction?()
     }
 
     func didChangeGridColumn(_ column: GridColumnType) {
