@@ -138,4 +138,9 @@ public enum Image{
 
     /// 결제 내역 상세의 '주문 번호 복사' 아이콘. 16x18 입니다.
     public static let copyIcon = UIImage(named: "ic_copy")!
+
+    /// 폴더 정렬 화면에서 컬렉션임을 알리는 작은 뱃지. 15x14 입니다.
+    ///
+    /// 폴더 탭의 `collectionIcon`(36x36 선택지 아이콘) 과는 다른 리소스입니다.
+    public static let collectionBadge = UIImage(named: "ic_collection_badge")!
 }
