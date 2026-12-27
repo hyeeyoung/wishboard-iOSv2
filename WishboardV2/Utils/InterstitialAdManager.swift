@@ -15,16 +15,25 @@ import Core
 /// 전면광고는 받아 오는 데 1~3초가 걸립니다. 띄울 때 받기 시작하면 사용자는 빈 화면을
 /// 기다리게 되므로, 아이템 등록 화면에 들어올 때 미리 받아 두고 저장이 끝나면 준비된
 /// 것을 바로 띄웁니다. 준비된 광고가 없으면 기다리지 않고 원래 흐름으로 넘어갑니다.
+///
+/// 받아 오는 건 구글의 전면광고(Interstitial)가 아니라 **네이티브 광고**입니다.
+/// 구글이 그려 주는 화면 대신 우리가 만든 화면(`NativeAdFullScreenViewController`)에
+/// 재료를 끼워 전면 크기로 보여 줍니다. '네이티브 전면광고' 라는 별도 형식이 있는 게
+/// 아니라, Native Advanced 를 전면으로 배치하는 것입니다.
 final class InterstitialAdManager: NSObject {
 
     static let shared = InterstitialAdManager()
 
-    /// 구글이 공개해 둔 iOS 전면광고 테스트 단위입니다. 실제 수익과는 무관합니다.
-    private static let testAdUnitID = "ca-app-pub-3940256099942544/4411468910"
+    /// 구글이 공개해 둔 iOS **네이티브** 광고 테스트 단위입니다. 실제 수익과는 무관합니다.
+    ///
+    /// 전면광고 때 쓰던 값과 다릅니다. 형식이 다르면 단위도 달라야 하고, 섞어 쓰면
+    /// 광고가 내려오지 않습니다.
+    private static let testAdUnitID = "ca-app-pub-3940256099942544/3986624511"
 
     /// 운영 광고 단위 ID.
     ///
-    /// TODO: AdMob 콘솔에 전면광고 단위를 만든 뒤 여기에 채웁니다.
+    /// TODO: AdMob 콘솔에 **네이티브** 광고 단위를 만든 뒤 여기에 채웁니다.
+    /// 전에 만들려던 전면광고 단위로는 안 되고, 네이티브로 새로 만들어야 합니다.
     ///
     /// 비어 있는 동안 운영 빌드에서는 광고를 아예 띄우지 않습니다. 단위 ID 를 채우는 걸
     /// 잊은 채로 배포됐을 때, 테스트 광고가 실제 사용자에게 보이는 쪽이 더 나쁘기 때문입니다.
@@ -38,7 +47,9 @@ final class InterstitialAdManager: NSObject {
         #endif
     }
 
-    private var loadedAd: InterstitialAd?
+    /// 광고를 받아 오는 쪽. 받는 동안 사라지면 결과를 못 받으므로 들고 있어야 합니다.
+    private var adLoader: AdLoader?
+    private var loadedAd: NativeAd?
     private var isLoading = false
     private var onAdFinished: (() -> Void)?
 
@@ -57,18 +68,17 @@ final class InterstitialAdManager: NSObject {
               !isLoading else { return }
 
         isLoading = true
-        // 프로젝트에 `Task` 모델 타입이 따로 있어 동시성 쪽을 명시합니다.
-        _Concurrency.Task { @MainActor in
-            defer { self.isLoading = false }
-            do {
-                let ad = try await InterstitialAd.load(with: adUnitID, request: Request())
-                ad.fullScreenContentDelegate = self
-                self.loadedAd = ad
-            } catch {
-                // 못 받으면 이번에는 광고 없이 넘어가고, 다음 기회에 다시 받습니다.
-                self.loadedAd = nil
-            }
-        }
+
+        // 누르면 열리는 화면의 주인은 여기서 정하지 않습니다. 광고를 띄우는 건 등록 화면이
+        // 닫힌 뒤라, 지금 넘겨 봐야 그때는 이미 사라진 화면입니다. 실제 주인은 광고를
+        // 띄우기 직전에 `NativeAd.rootViewController` 로 넘겨 줍니다.
+        let loader = AdLoader(adUnitID: adUnitID,
+                              rootViewController: nil,
+                              adTypes: [.native],
+                              options: nil)
+        loader.delegate = self
+        adLoader = loader
+        loader.load(Request())
     }
 
     /// 준비된 광고가 있으면 띄우고, 닫힌 뒤에 `completion` 을 부릅니다.
@@ -86,7 +96,11 @@ final class InterstitialAdManager: NSObject {
         // 같은 광고를 두 번 띄우지 않도록 먼저 비웁니다.
         loadedAd = nil
         onAdFinished = completion
-        ad.present(from: presenter)
+
+        let adViewController = NativeAdFullScreenViewController(nativeAd: ad) { [weak self] in
+            self?.finishAndPreloadNext()
+        }
+        presenter.present(adViewController, animated: true)
     }
 
     /// 지금 화면에 떠 있는 컨트롤러.
@@ -116,14 +130,16 @@ final class InterstitialAdManager: NSObject {
     }
 }
 
-extension InterstitialAdManager: FullScreenContentDelegate {
+extension InterstitialAdManager: NativeAdLoaderDelegate {
 
-    func adDidDismissFullScreenContent(_ ad: FullScreenPresentingAd) {
-        finishAndPreloadNext()
+    func adLoader(_ adLoader: AdLoader, didReceive nativeAd: NativeAd) {
+        isLoading = false
+        loadedAd = nativeAd
     }
 
-    func ad(_ ad: FullScreenPresentingAd, didFailToPresentFullScreenContentWithError error: Error) {
-        // 띄우지 못했으면 광고 없이 원래 흐름을 이어 갑니다.
-        finishAndPreloadNext()
+    func adLoader(_ adLoader: AdLoader, didFailToReceiveAdWithError error: Error) {
+        // 못 받으면 이번에는 광고 없이 넘어가고, 다음 기회에 다시 받습니다.
+        isLoading = false
+        loadedAd = nil
     }
 }
