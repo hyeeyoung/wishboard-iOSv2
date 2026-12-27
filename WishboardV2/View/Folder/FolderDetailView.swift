@@ -332,14 +332,17 @@ final class FolderDetailView: UIView, LoadingPresentable {
 
         // 전체 아이템 개수는 서버 응답(totalElements)을 그대로 사용합니다.
         // 구독 상태가 바뀌면 가려진 총 가격도 같이 켜고 꺼야 해서 함께 관찰합니다.
-        Publishers.CombineLatest3(viewModel.$totalCount,
+        // 구독 중이면 가려진 숫자 대신 서버가 내려 준 실제 합계를 보여 주므로 그 문구도 같이 봅니다.
+        Publishers.CombineLatest4(viewModel.$totalCount,
                                   viewModel.$isExcludingOwned,
-                                  SubscriptionStore.shared.$membership)
+                                  SubscriptionStore.shared.$membership,
+                                  viewModel.$totalPriceDisplay)
             .receive(on: RunLoop.main)
-            .sink { [weak self] totalCount, isExcludingOwned, membership in
+            .sink { [weak self] totalCount, isExcludingOwned, membership, totalPriceDisplay in
                 self?.header?.configure(totalCount: totalCount,
                                         isExcludingOwned: isExcludingOwned,
-                                        showsLockedTotalPrice: !membership.hasPlus)
+                                        showsLockedTotalPrice: !membership.hasPlus,
+                                        totalPriceText: totalPriceDisplay.amountText)
             }
             .store(in: &cancellables)
 
@@ -490,7 +493,8 @@ extension FolderDetailView: UICollectionViewDataSource, UICollectionViewDelegate
             header.configure(
                 totalCount: viewModel.totalCount,
                 isExcludingOwned: viewModel.isExcludingOwned,
-                showsLockedTotalPrice: !SubscriptionStore.shared.membership.hasPlus
+                showsLockedTotalPrice: !SubscriptionStore.shared.membership.hasPlus,
+                totalPriceText: viewModel.totalPriceDisplay.amountText
             )
         }
         return header

@@ -70,6 +70,16 @@ final class HomeStickyHeaderView: UICollectionReusableView {
         $0.contentMode = .scaleAspectFit
     }
 
+    /// 구독 중일 때 보여 주는 **실제** 합계.
+    ///
+    /// 통화 기호와 '원' 까지 문구 안에 들어 있어, 옆의 `wonLabel` 은 같이 띄우지 않습니다.
+    /// 통화가 여럿이면 길어질 수 있어 한 줄로 두고 넘치면 말줄임으로 자릅니다.
+    private let totalPriceLabel = UILabel().then {
+        $0.numberOfLines = 1
+        $0.lineBreakMode = .byTruncatingTail
+        $0.isHidden = true
+    }
+
     private let checkboxButton = UIButton(type: .custom).then {
         $0.setImage(.ownedCircle, for: .normal)
         $0.setImage(.ownedCircleCheck, for: .selected)
@@ -151,6 +161,7 @@ final class HomeStickyHeaderView: UICollectionReusableView {
         lockedPriceContainer.addSubview(lockedPriceImageView)
         lockedPriceContainer.addSubview(wonLabel)
         lockedPriceContainer.addSubview(priceQuestionIcon)
+        lockedPriceContainer.addSubview(totalPriceLabel)
         addSubview(checkboxButton)
         addSubview(excludeOwnedLabel)
         addSubview(filterChipView)
@@ -165,14 +176,6 @@ final class HomeStickyHeaderView: UICollectionReusableView {
             make.centerY.equalToSuperview()
         }
 
-        lockedPriceContainer.snp.makeConstraints { make in
-            make.leading.equalTo(totalCountLabel.snp.trailing).offset(4)
-            // 자식이 모두 `centerY` 만 잡고 있어 높이를 정해 주지 않으면 **0** 이 됩니다.
-            // 높이가 0 이면 눌러도 탭이 들어오지 않아, 결제 화면으로 가지 못했습니다.
-            // 줄 높이를 그대로 쓰면 보이는 건 그대로면서 누를 자리가 넉넉해집니다.
-            make.top.bottom.equalToSuperview()
-        }
-
         lockedPriceImageView.snp.makeConstraints { make in
             // 그림에 둘러 둔 여백만큼 당겨서, 글자가 상자의 왼쪽 끝에서 시작하게 합니다.
             make.leading.equalToSuperview().offset(-Self.priceBlurPadding)
@@ -185,11 +188,19 @@ final class HomeStickyHeaderView: UICollectionReusableView {
             make.centerY.equalToSuperview()
         }
 
+        // 상자의 오른쪽 끝은 지금 보이는 내용에 따라 달라집니다. `applyTotalPriceMode` 가 잡습니다.
         priceQuestionIcon.snp.makeConstraints { make in
             make.leading.equalTo(wonLabel.snp.trailing).offset(4)
-            make.trailing.equalToSuperview()
             make.centerY.equalToSuperview()
             make.width.height.equalTo(14)
+        }
+
+        totalPriceLabel.snp.makeConstraints { make in
+            make.leading.equalToSuperview()
+            make.centerY.equalToSuperview()
+            // 통화가 여럿이라 문구가 길어지면 오른쪽 '소장템 제외' 체크박스를 덮습니다.
+            // 여기서 끊어 주면 그만큼만 쓰고 나머지는 말줄임으로 잘립니다.
+            make.trailing.lessThanOrEqualTo(checkboxButton.snp.leading).offset(-8)
         }
 
         gridButton.snp.makeConstraints { make in
@@ -227,6 +238,9 @@ final class HomeStickyHeaderView: UICollectionReusableView {
             make.width.equalTo(8)
             make.height.equalTo(4)
         }
+
+        // 총 가격 상자의 제약은 보여 줄 내용에 따라 달라집니다. `applyTotalPriceMode` 가 잡습니다.
+        applyTotalPriceMode(.hidden)
     }
 
     private func setupActions() {
@@ -262,14 +276,30 @@ final class HomeStickyHeaderView: UICollectionReusableView {
 
     /// '소장템 제외' 체크박스를 쓰는 화면용 (폴더 상세)
     ///
-    /// - Parameter showsLockedTotalPrice: 개수 뒤에 가려진 총 가격을 붙일지 여부.
-    ///   미구독 유저에게만 true 입니다.
-    func configure(totalCount: Int, isExcludingOwned: Bool, showsLockedTotalPrice: Bool) {
+    /// - Parameters:
+    ///   - showsLockedTotalPrice: 개수 뒤에 가려진 총 가격을 붙일지 여부.
+    ///     미구독 유저에게만 true 입니다.
+    ///   - totalPriceText: 구독 중일 때 보여 줄 실제 합계 문구.
+    ///     구독 중이라도 서버가 빈 배열(합산할 금액 없음)을 내려 주면 nil 이고, 이때는 띄우지 않습니다.
+    func configure(totalCount: Int,
+                   isExcludingOwned: Bool,
+                   showsLockedTotalPrice: Bool,
+                   totalPriceText: String?) {
         // 폴더가 비어 있으면 합산할 가격도 없습니다. 가릴 것이 없는데 가린 척하면
         // 구독하면 0원이 보인다는 말이 되어, 아예 띄우지 않습니다.
-        let showsPrice = showsLockedTotalPrice && totalCount > 0
-        totalCountLabel.text = showsPrice ? "전체 \(totalCount)개 ·" : "전체 \(totalCount)개"
-        setLockedTotalPriceVisible(showsPrice)
+        let hasItems = totalCount > 0
+        let mode: TotalPriceMode
+        if showsLockedTotalPrice {
+            mode = hasItems ? .locked : .hidden
+        } else if let totalPriceText, hasItems {
+            setTotalPriceText(totalPriceText)
+            mode = .amount
+        } else {
+            mode = .hidden
+        }
+
+        totalCountLabel.text = mode == .hidden ? "전체 \(totalCount)개" : "전체 \(totalCount)개 ·"
+        applyTotalPriceMode(mode)
         checkboxButton.isSelected = isExcludingOwned
         setUsesFilterChip(false)
     }
@@ -278,7 +308,7 @@ final class HomeStickyHeaderView: UICollectionReusableView {
     func configure(totalCount: Int, filter: HomeItemFilter) {
         totalCountLabel.text = "전체 \(totalCount)개"
         // 총 가격은 폴더 상세에만 있습니다. 셀이 재사용되어도 홈화면에 따라오지 않게 끕니다.
-        setLockedTotalPriceVisible(false)
+        applyTotalPriceMode(.hidden)
         filterChipLabel.text = filter.chipTitle
         setUsesFilterChip(true)
     }
@@ -304,11 +334,66 @@ final class HomeStickyHeaderView: UICollectionReusableView {
         delegate?.didTapFilterChip()
     }
 
-    /// 가려진 총 가격을 켜고 끕니다. 그림은 처음 켤 때 한 번만 만듭니다.
-    private func setLockedTotalPriceVisible(_ visible: Bool) {
-        lockedPriceContainer.isHidden = !visible
-        guard visible, lockedPriceImageView.image == nil else { return }
+    /// 총 가격 영역의 모양.
+    private enum TotalPriceMode: Equatable {
+        /// 미구독. 가려진 숫자 + '원' + 물음표를 보여 주고, 탭하면 결제 유도 화면으로 보냅니다.
+        case locked
+        /// 구독 중. 실제 합계만 보여 주고 물음표는 띄우지 않습니다.
+        case amount
+        /// 영역 자체를 띄우지 않습니다. (아이템이 없거나, 구독 중인데 합산할 금액이 없을 때)
+        case hidden
+    }
+
+    /// 총 가격 영역을 지금 상태에 맞게 바꿉니다. 흐린 그림은 처음 켤 때 한 번만 만듭니다.
+    private func applyTotalPriceMode(_ mode: TotalPriceMode) {
+        lockedPriceContainer.isHidden = (mode == .hidden)
+        // 결제 유도 화면으로 보내는 탭은 가려진 숫자에만 있습니다. 실제 금액은 눌러도 아무 일이 없습니다.
+        lockedPriceContainer.isUserInteractionEnabled = (mode == .locked)
+
+        lockedPriceImageView.isHidden = (mode != .locked)
+        wonLabel.isHidden = (mode != .locked)
+        priceQuestionIcon.isHidden = (mode != .locked)
+        totalPriceLabel.isHidden = (mode != .amount)
+
+        // 숨긴 뷰도 자리는 그대로 차지합니다. 상자의 오른쪽 끝을 지금 보이는 쪽에 맞춰 다시 잡습니다.
+        lockedPriceContainer.snp.remakeConstraints { make in
+            make.leading.equalTo(totalCountLabel.snp.trailing).offset(4)
+            // 자식이 모두 `centerY` 만 잡고 있어 높이를 정해 주지 않으면 **0** 이 됩니다.
+            // 높이가 0 이면 눌러도 탭이 들어오지 않아, 결제 화면으로 가지 못했습니다.
+            make.top.bottom.equalToSuperview()
+            switch mode {
+            case .amount:
+                make.trailing.equalTo(totalPriceLabel)
+            case .locked, .hidden:
+                make.trailing.equalTo(priceQuestionIcon)
+            }
+        }
+
+        guard mode == .locked, lockedPriceImageView.image == nil else { return }
         lockedPriceImageView.image = Self.makeBlurredPriceImage(Self.lockedPriceText)
+    }
+
+    /// 실제 합계 문구를 넣습니다. 가려진 숫자와 같은 서체·색이라 흐림만 걷힌 것처럼 보입니다.
+    private func setTotalPriceText(_ text: String) {
+        totalPriceLabel.text = text
+        totalPriceLabel.textColor = .gray_200
+        totalPriceLabel.setTypoStyleWithSingleLine(typoStyle: .SuitH5)
+
+        // 디자인 시스템이 넣는 문단 스타일은 줄바꿈 방식이 기본값입니다. 글자에 붙은 쪽이
+        // 라벨 속성을 이기기 때문에, 그대로 두면 긴 문구가 말줄임표 없이 그냥 잘립니다.
+        guard let attributed = totalPriceLabel.attributedText else { return }
+        let mutable = NSMutableAttributedString(attributedString: attributed)
+        let whole = NSRange(location: 0, length: mutable.length)
+
+        mutable.enumerateAttribute(.paragraphStyle, in: whole) { value, range, _ in
+            guard let style = (value as? NSParagraphStyle)?
+                .mutableCopy() as? NSMutableParagraphStyle else { return }
+            style.lineBreakMode = .byTruncatingTail
+            mutable.addAttribute(.paragraphStyle, value: style, range: range)
+        }
+
+        totalPriceLabel.attributedText = mutable
+        totalPriceLabel.lineBreakMode = .byTruncatingTail
     }
 
     /// 숫자를 그린 뒤 흐리게 만들어 돌려줍니다.
