@@ -33,8 +33,9 @@ class MypageViewModel {
             Setting(id: .changePassword, title: "비밀번호 변경", type: .normal(showDivider: true)),
 
             // 구독 상태에 따라 문구가 바뀌는 메뉴입니다. (#228)
-            // 디자인상 '결제 내역' 이 바로 아래 붙지만, 그건 서버 결제 내역 API 가 나온 뒤입니다.
-            Setting(id: .plus, title: SubscriptionStore.MembershipState.stored.menuTitle, type: .normal(showDivider: true)),
+            Setting(id: .plus, title: SubscriptionStore.MembershipState.stored.menuTitle, type: .normal(showDivider: false)),
+            // 결제 내역은 구독 여부와 상관없이 늘 보입니다.
+            Setting(id: .paymentHistory, title: "결제 내역", type: .normal(showDivider: true)),
 
             Setting(id: .bulkRegister, title: "위시리스트 한 번에 등록하기", type: .normal(showDivider: false)),
             Setting(id: .howToUse, title: "위시보드 이용방법", type: .normal(showDivider: false)),
@@ -131,9 +132,9 @@ class MypageViewModel {
                               type: .switch(isOn: usageConsentAgreed, showDivider: true))
         if let index {
             settings[index] = setting
-        } else if let plusIndex = settings.firstIndex(where: { $0.id == .plus }) {
-            // 'Wish Board Plus' 메뉴와 한 묶음이라 바로 아래에 붙입니다.
-            settings.insert(setting, at: plusIndex + 1)
+        } else if let lastIndex = settings.firstIndex(where: { $0.id == .paymentHistory }) {
+            // 'Wish Board Plus …' · '결제 내역' 과 한 묶음이고, 그 둘 **아래**에 붙습니다.
+            settings.insert(setting, at: lastIndex + 1)
         }
         // 묶음의 마지막 줄이 토글로 바뀌었으니 구분선도 옮깁니다.
         setPlusEndsGroup(false)
@@ -149,9 +150,12 @@ class MypageViewModel {
         return membership != .none(trialAvailable: true)
     }
 
-    /// 'Wish Board Plus' 메뉴가 묶음의 마지막 줄인지 정합니다.
+    /// '결제 내역' 이 Plus 묶음의 마지막 줄인지 정합니다.
+    ///
+    /// 묶음은 `Wish Board Plus …` · `결제 내역` · (있으면) 이용 기록 토글 순입니다.
+    /// 구분선은 **마지막 줄 아래**에만 붙습니다.
     private func setPlusEndsGroup(_ endsGroup: Bool) {
-        guard let index = settings.firstIndex(where: { $0.id == .plus }) else { return }
+        guard let index = settings.firstIndex(where: { $0.id == .paymentHistory }) else { return }
         settings[index].type = .normal(showDivider: endsGroup)
     }
 
