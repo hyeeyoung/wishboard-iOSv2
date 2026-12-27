@@ -103,6 +103,24 @@ final public class ToolBar: UIView {
         delegate?.itemSelectNaviItemTap()
     }
     
+    /// 가운데 제목을 보이거나 숨깁니다.
+    ///
+    /// 폴더 상세처럼 큰 제목이 본문 맨 위에 따로 있는 화면에서, 그 제목이 스크롤로
+    /// 올라가 사라질 때만 상단바에 제목을 띄우려고 씁니다. 자리를 접지 않고 투명도만
+    /// 바꾸는 이유는, 글자가 들고 날 때 양옆 버튼이 따라 움직이지 않게 하기 위해서입니다.
+    public func setTitleHidden(_ hidden: Bool, animated: Bool) {
+        let target: CGFloat = hidden ? 0 : 1
+        guard titleLabel.alpha != target else { return }
+
+        guard animated else {
+            titleLabel.alpha = target
+            return
+        }
+        UIView.animate(withDuration: 0.2) {
+            self.titleLabel.alpha = target
+        }
+    }
+
     public func configure(title: String, showsItemSelectButton: Bool = false) {
         self.titleLabel.text = title
         self.itemSelectButton.isHidden = !showsItemSelectButton
