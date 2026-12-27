@@ -217,7 +217,16 @@ final class ItemDetailViewController: UIViewController {
             
             if let folderId = folderId {
                 Task {
-                    try await self.viewModel.modifyItemFolder(folderId: folderId)
+                    do {
+                        try await self.viewModel.modifyItemFolder(folderId: folderId)
+                    } catch {
+                        // 구독이 필요한 폴더(컬렉션 안 폴더)로 옮기려 한 경우입니다.
+                        // 컬렉션은 유료 기능이라, 컬렉션 추가와 같은 입구로 결제 유도 화면에 보냅니다.
+                        guard error.httpStatusCode == 403,
+                              error.apiError?.code == "MEMBERSHIP_REQUIRED" else { throw error }
+                        self.present(PaywallViewController.makePresentable(entryPoint: .collection),
+                                     animated: true)
+                    }
                 }
             } else if let currentFolderId = self.viewModel.item?.folderId {
                 // 지정되어 있던 폴더를 다시 골라 해제한 경우입니다.

@@ -950,6 +950,11 @@ extension AddViewController: AddToolBarDelegate {
                 
                 if let moyaError = error as? MoyaError, let response = moyaError.response {
                     switch response.statusCode {
+                    case 403 where error.apiError?.code == "MEMBERSHIP_REQUIRED":
+                        // 구독이 필요한 폴더(컬렉션 안 폴더)에 담으려 한 경우입니다.
+                        // 컬렉션은 유료 기능이라, 컬렉션 추가와 같은 입구로 결제 유도 화면에 보냅니다.
+                        self.present(PaywallViewController.makePresentable(entryPoint: .collection),
+                                     animated: true)
                     case 409:
                         SnackBar.shared.show(type: .otherUserModifying)
                     default:
