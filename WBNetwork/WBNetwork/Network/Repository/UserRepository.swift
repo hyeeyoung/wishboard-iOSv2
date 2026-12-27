@@ -15,6 +15,7 @@ public protocol UserRepositoryInterface {
     func postWithdrawalFeedback(request: WithdrawalFeedbackRequest) async throws -> EmptyResponse
     func getRefundDataSharingConsent() async throws -> RefundDataSharingConsentResponse
     func updateRefundDataSharingConsent(agreed: Bool, version: String) async throws -> EmptyResponse
+    func getAppleTrialSignature(productId: String, appTransactionId: String) async throws -> AppleTrialSignatureResponse
     func modifyProfile(profileImg: Data?, nickname: String?) async throws -> EmptyResponse
     func modifyPassword(password: String) async throws -> EmptyResponse
 }
@@ -48,6 +49,12 @@ public final class UserRepository: UserRepositoryInterface {
 
     public func updateRefundDataSharingConsent(agreed: Bool, version: String) async throws -> EmptyResponse {
         return try await UserAPIManager.shared.updateRefundDataSharingConsent(agreed: agreed, version: version)
+    }
+
+    public func getAppleTrialSignature(productId: String,
+                                       appTransactionId: String) async throws -> AppleTrialSignatureResponse {
+        return try await UserAPIManager.shared.getAppleTrialSignature(productId: productId,
+                                                                      appTransactionId: appTransactionId)
     }
     
     public func modifyProfile(profileImg: Data?, nickname: String?) async throws -> EmptyResponse {

@@ -37,6 +37,12 @@ public final class UserAPIManager {
     public func updateRefundDataSharingConsent(agreed: Bool, version: String) async throws -> EmptyResponse {
         return try await API.User.request(.updateRefundDataSharingConsent(agreed: agreed, version: version))
     }
+
+    public func getAppleTrialSignature(productId: String,
+                                       appTransactionId: String) async throws -> AppleTrialSignatureResponse {
+        return try await API.User.request(.postAppleTrialSignature(productId: productId,
+                                                                   appTransactionId: appTransactionId))
+    }
     
     public func modifyProfile(profileImg: Data?, nickname: String?) async throws -> EmptyResponse {
         return try await API.User.request(.modifyProfile(profileImg: profileImg, nickname: nickname))
