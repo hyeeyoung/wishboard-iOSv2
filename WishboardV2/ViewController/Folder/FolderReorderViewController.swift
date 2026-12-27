@@ -54,7 +54,7 @@ final class FolderReorderViewController: UIViewController {
 
     private func bind() {
 
-        viewModel.$folders
+        viewModel.$entries
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 self?.reorderView.tableView.reloadData()
@@ -130,7 +130,7 @@ extension FolderReorderViewController: UITableViewDelegate, UITableViewDataSourc
 
     func tableView(_ tableView: UITableView,
                    numberOfRowsInSection section: Int) -> Int {
-        viewModel.folders.count
+        viewModel.entries.count
     }
 
     func tableView(_ tableView: UITableView,
@@ -141,11 +141,11 @@ extension FolderReorderViewController: UITableViewDelegate, UITableViewDataSourc
             withIdentifier: FolderReorderCell.reuseIdentifier,
             for: indexPath)
         guard let cell = dequeued as? FolderReorderCell,
-              viewModel.folders.indices.contains(indexPath.row) else {
+              viewModel.entries.indices.contains(indexPath.row) else {
             return dequeued
         }
 
-        cell.configure(with: viewModel.folders[indexPath.row])
+        cell.configure(with: viewModel.entries[indexPath.row])
         cell.selectionStyle = .none
         
         return cell
@@ -176,7 +176,7 @@ extension FolderReorderViewController: UITableViewDragDelegate, UITableViewDropD
                    itemsForBeginning session: UIDragSession,
                    at indexPath: IndexPath) -> [UIDragItem] {
 
-        let item = viewModel.folders[indexPath.row]
+        let item = viewModel.entries[indexPath.row]
         let provider = NSItemProvider()
 
         let dragItem = UIDragItem(itemProvider: provider)
