@@ -112,15 +112,12 @@ class DimmedBottomSheetViewController: UIViewController {
     // MARK: 자주 쓰는 조각
 
     /// 검정 배경의 주 버튼.
-    ///
-    /// 글자는 아이템 상세의 '쇼핑몰로 이동하기' 와 같은 SuitH3 입니다. 앱에서 가장
-    /// 눈에 띄는 검정 버튼이 그것이라, 시트 버튼도 거기에 맞춥니다.
     static func primaryButton(_ title: String) -> UIButton {
         let button = UIButton(type: .system)
         button.backgroundColor = .gray_700
         button.layer.cornerRadius = 12
         button.setAttributedTitle(NSAttributedString(string: title, attributes: [
-            .font: TypoStyle.SuitH3.font as Any,
+            .font: TypoStyle.SuitH4.font as Any,
             .foregroundColor: UIColor.white,
         ]), for: .normal)
         return button
@@ -134,7 +131,7 @@ class DimmedBottomSheetViewController: UIViewController {
         button.layer.borderWidth = 1
         button.layer.borderColor = UIColor.gray_100.cgColor
         button.setAttributedTitle(NSAttributedString(string: title, attributes: [
-            .font: TypoStyle.SuitH3.font as Any,
+            .font: TypoStyle.SuitH4.font as Any,
             .foregroundColor: UIColor.gray_700,
         ]), for: .normal)
         return button
@@ -177,8 +174,13 @@ final class UsageConsentBottomSheet: DimmedBottomSheetViewController {
         $0.layer.cornerRadius = 12
     }
     private let footnoteLabel = UILabel().then { $0.numberOfLines = 0 }
-    private let declineButton = DimmedBottomSheetViewController.secondaryButton("동의 안 함")
-    private let agreeButton = DimmedBottomSheetViewController.primaryButton("동의하기")
+    private static let declineTitle = "동의 안 함"
+    private static let agreeTitle = "동의하기"
+
+    private let declineButton = DimmedBottomSheetViewController
+        .secondaryButton(UsageConsentBottomSheet.declineTitle)
+    private let agreeButton = DimmedBottomSheetViewController
+        .primaryButton(UsageConsentBottomSheet.agreeTitle)
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -238,6 +240,12 @@ final class UsageConsentBottomSheet: DimmedBottomSheetViewController {
             make.bottom.equalToSuperview()
         }
 
+        // 공용 버튼의 글자는 SuitH4 인데, 이 시트의 목업은 아이템 상세의
+        // '쇼핑몰로 이동하기' 와 같은 SuitH3 입니다. 공용 버튼을 건드리면 구독 해지
+        // 시트까지 따라 바뀌므로, 여기서만 글자를 다시 입힙니다.
+        Self.restyleTitle(declineButton, Self.declineTitle, color: .gray_700)
+        Self.restyleTitle(agreeButton, Self.agreeTitle, color: .white)
+
         declineButton.addTarget(self, action: #selector(declineTapped), for: .touchUpInside)
         agreeButton.addTarget(self, action: #selector(agreeTapped), for: .touchUpInside)
     }
@@ -289,6 +297,17 @@ final class UsageConsentBottomSheet: DimmedBottomSheetViewController {
                                             calloutMessages: consent.calloutMessages ?? [])
         sheet.modalPresentationStyle = .overFullScreen
         presenter.present(sheet, animated: false)
+    }
+
+    /// 공용 버튼의 글자만 이 시트 기준으로 바꿔 답니다.
+    ///
+    /// 배경·모서리·테두리는 공용 버튼 그대로 두고 글자만 다시 답니다.
+    /// `setAttributedTitle` 로 넣은 글자는 `titleLabel.font` 로 못 바꿉니다.
+    private static func restyleTitle(_ button: UIButton, _ title: String, color: UIColor) {
+        button.setAttributedTitle(NSAttributedString(string: title, attributes: [
+            .font: TypoStyle.SuitH3.font as Any,
+            .foregroundColor: color,
+        ]), for: .normal)
     }
 
     private static func checkRow(_ text: String) -> UIView {
