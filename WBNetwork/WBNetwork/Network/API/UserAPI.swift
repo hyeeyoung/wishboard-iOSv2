@@ -48,6 +48,9 @@ public enum UserAPI {
     ///
     /// `version` 은 시트에 실제로 보여 준 콜아웃 버전입니다.
     case updateRefundDataSharingConsent(agreed: Bool, version: String)
+
+    /// 무료 체험을 막는 구매 옵션 서명 발급 (iOS 전용)
+    case postAppleTrialSignature(productId: String, appTransactionId: String)
 }
 
 extension UserAPI: TargetType, AccessTokenAuthorizable {
@@ -74,6 +77,8 @@ extension UserAPI: TargetType, AccessTokenAuthorizable {
             return "/withdrawal-feedback"
         case .getRefundDataSharingConsent, .updateRefundDataSharingConsent:
             return "/consents/refund-data-sharing"
+        case .postAppleTrialSignature:
+            return "/membership/apple/trial-signature"
         }
     }
 
@@ -97,6 +102,8 @@ extension UserAPI: TargetType, AccessTokenAuthorizable {
             return .get
         case .updateRefundDataSharingConsent:
             return .put
+        case .postAppleTrialSignature:
+            return .post
         }
     }
 
@@ -113,6 +120,8 @@ extension UserAPI: TargetType, AccessTokenAuthorizable {
             parameters = ["newPassword": password]
         case .updateRefundDataSharingConsent(let agreed, let version):
             parameters = ["agreed": agreed, "version": version]
+        case .postAppleTrialSignature(let productId, let appTransactionId):
+            parameters = ["productId": productId, "appTransactionId": appTransactionId]
         case .postWithdrawalFeedback(let request):
             parameters = ["reason": request.reason]
             // 직접 입력이 필요한 사유에만 담습니다. 빈 문자열이라도 함께 보내면 400 입니다.

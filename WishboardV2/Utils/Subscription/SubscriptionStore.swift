@@ -8,6 +8,7 @@
 import Foundation
 import StoreKit
 import Combine
+import WBNetwork
 import UIKit
 import Core
 
@@ -481,11 +482,18 @@ final class SubscriptionStore: ObservableObject {
     enum StoreError: LocalizedError {
         case productUnavailable
         case notVerified
+        /// 무료 체험을 막는 서명을 받지 못했습니다.
+        ///
+        /// 서명 없이 결제하면 체험을 이미 쓴 계정에도 Apple 이 체험을 줄 수 있어서,
+        /// 받지 못하면 **구매를 진행하지 않습니다.**
+        case trialSignatureUnavailable
 
         var errorDescription: String? {
             switch self {
             case .productUnavailable:
                 return "상품 정보를 불러오지 못했어요.\n잠시 후 다시 시도해 주세요."
+            case .trialSignatureUnavailable:
+                return "결제를 준비하지 못했어요.\n잠시 후 다시 시도해 주세요."
             case .notVerified:
                 return "결제를 확인하지 못했어요.\n잠시 후 다시 시도해 주세요."
             }
@@ -502,6 +510,15 @@ final class SubscriptionStore: ObservableObject {
         var options: Set<Product.PurchaseOption> = []
         if let token = serverAppAccountToken {
             options.insert(.appAccountToken(token))
+        }
+
+        if needsTrialBlockingSignature(for: plan) {
+            // 받지 못하면 결제하지 않습니다. 서명 없이 결제하면 체험을 이미 쓴 계정에도
+            // Apple 이 체험을 줘 버립니다. 막으려고 부르는 것이라 건너뛰면 의미가 없습니다.
+            guard let signature = await trialBlockingSignature(for: product) else {
+                throw StoreError.trialSignatureUnavailable
+            }
+            options.insert(.introductoryOfferEligibility(compactJWS: signature))
         }
 
         let result = try await product.purchase(options: options)
@@ -622,6 +639,51 @@ final class SubscriptionStore: ObservableObject {
     ///
     /// 정식 Moya 타겟·UseCase 는 서버 구독 스펙(#228) 과 함께 들어올 예정이라,
     /// 지금은 테스트 화면이 쓰던 호출을 그대로 씁니다.
+    // MARK: - 무료 체험 차단 서명
+
+    /// 이 구매에 체험 차단 서명이 필요한지.
+    ///
+    /// 네 경우 중 **한 경우에만** 필요합니다 — Apple 은 체험을 줄 참인데 위시보드
+    /// 계정은 이미 썼을 때입니다.
+    ///
+    /// | 앱마켓(Apple 계정) | 서버(위시보드 계정) | 서명 |
+    /// |---|---|---|
+    /// | 자격 없음 | 이력 없음 | 필요 없음 — Apple 이 어차피 안 줌 |
+    /// | 자격 없음 | 이력 있음 | 필요 없음 — Apple 이 어차피 안 줌 |
+    /// | 자격 있음 | 이력 없음 | 필요 없음 — 줘도 되는 사람 |
+    /// | **자격 있음** | **이력 있음** | **필요** |
+    ///
+    /// 값이 싼 검사부터 둡니다. 대부분의 새 사용자는 '자격 있음 + 이력 없음' 이라
+    /// 서명 API 를 아예 부르지 않게 됩니다.
+    private func needsTrialBlockingSignature(for plan: SubscriptionPlan) -> Bool {
+        // 체험이 아예 안 달린 상품이면(월간이 그렇습니다) 막을 것도 없습니다.
+        guard trialDays(for: plan) != nil else { return false }
+        // Apple 이 이미 '안 준다'고 한 사람에게 또 막아 달라고 할 이유가 없습니다.
+        guard isEligibleForTrial else { return false }
+        return serverTrialInfo?.hasUsedFreeTrial == true
+    }
+
+    /// 체험을 막는 서명을 서버에서 받아 옵니다. 받지 못하면 nil 입니다.
+    ///
+    /// 이 값은 **한 번의 구매에만** 씁니다. 저장하지 않고 구매할 때마다 새로 받습니다.
+    private func trialBlockingSignature(for product: Product) async -> String? {
+        do {
+            // 앱 자체의 구매 기록입니다. 인앱 결제를 한 적이 없어도 값이 있습니다.
+            // `/verify` 에 보내는 거래 번호와는 다른 값입니다.
+            let appTransactionID = try await AppTransaction.shared.payloadValue.appTransactionID
+
+            let response = try await GetAppleTrialSignatureUseCase()
+                .execute(productId: product.id, appTransactionId: appTransactionID)
+
+            // 서버가 '체험을 쓴 적 없는 계정' 이라고 보면 nil 을 줍니다. 그런데 여기까지
+            // 왔다는 건 앱이 '이력 있음' 으로 알고 있다는 뜻이라, 양쪽 판단이 어긋난
+            // 경우입니다. 서버가 1순위이므로 그대로 두고 Apple 에게 맡깁니다.
+            return response.signature
+        } catch {
+            return nil
+        }
+    }
+
     private func verifyWithServer(transactionID: UInt64) async -> VerifyOutcome {
         let response: SubscriptionTestServer.Response
         do {
