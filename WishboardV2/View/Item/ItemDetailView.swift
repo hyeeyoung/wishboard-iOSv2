@@ -359,7 +359,7 @@ final class ItemDetailView: UIView, LoadingPresentable {
         configureItemPrice(with: item.itemPrice)
         configureTimeLabel(item.createdAt)
         configureNotiTags(item)
-        configureFolderBtn(item)
+        configureFolderBtn(item, collectionName: viewModel.collectionName)
 
         // 구성 요소에 따라 스택뷰에 추가
         contentStackView.arrangedSubviews.forEach { $0.removeFromSuperview() } // 기존 뷰 제거
@@ -436,24 +436,39 @@ final class ItemDetailView: UIView, LoadingPresentable {
         priceLabel.attributedText = attributedString
     }
     
-    private func configureFolderBtn(_ item: WishListResponse) {
-        var attributedText: NSMutableAttributedString
-        
-        if let _ = item.folderId, let folderName = item.folderName {
-            attributedText = NSMutableAttributedString(string: folderName + " >")
+    /// 폴더 표기.
+    ///
+    /// 컬렉션 안의 폴더에 담긴 아이템은 `아우터 > 무스탕 >` 처럼 컬렉션을 앞에 세워
+    /// 한 단계 안에 있다는 것을 보여 줍니다. 밑줄은 이름에만 긋고 꺽새에는 긋지 않습니다.
+    private func configureFolderBtn(_ item: WishListResponse, collectionName: String?) {
+        let names: [String]
+        if item.folderId != nil, let folderName = item.folderName {
+            if let collectionName, !collectionName.isEmpty {
+                names = [collectionName, folderName]
+            } else {
+                names = [folderName]
+            }
         } else {
-            attributedText = NSMutableAttributedString(string: "폴더를 지정해주세요! >")
+            names = ["폴더를 지정해주세요!"]
         }
-        
+
+        let separator = " > "
+        let attributedText = NSMutableAttributedString(string: names.joined(separator: separator) + " >")
+
         attributedText.addAttributes([
             .font: TypoStyle.SuitD3.font,
             .foregroundColor: UIColor.gray_300,
         ], range: NSRange(location: 0, length: attributedText.length))
-        
-        attributedText.addAttributes([
-            .underlineStyle: NSUnderlineStyle.single.rawValue
-        ], range: NSRange(location: 0, length: attributedText.length - 2))
-        
+
+        var location = 0
+        for name in names {
+            let length = (name as NSString).length
+            attributedText.addAttributes([
+                .underlineStyle: NSUnderlineStyle.single.rawValue
+            ], range: NSRange(location: location, length: length))
+            location += length + (separator as NSString).length
+        }
+
         folderLabelButton.attributedText = attributedText
         folderLabelButton.textAlignment = .left
     }
