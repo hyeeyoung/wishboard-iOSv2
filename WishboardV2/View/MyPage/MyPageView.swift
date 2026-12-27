@@ -12,6 +12,7 @@ import Core
 protocol MypageViewDelegate: AnyObject {
     func didSelectSetting(at indexPath: IndexPath)
     func pushStateStatusChanged(isOn: Bool)
+    func usageConsentChanged(isOn: Bool)
 }
 
 final class MypageView: UIView {
@@ -108,8 +109,17 @@ extension MypageView: UITableViewDataSource, UITableViewDelegate {
         let setting = settings[indexPath.row]
         cell.configure(with: setting)
         
+        // 스위치가 둘이라 어느 메뉴인지 보고 보냅니다. 예전에는 무조건 알림 설정으로
+        // 보냈는데, 그대로 두면 이용 기록 토글을 올렸을 때 푸시 설정이 바뀝니다.
         cell.switchChangedAction = { [weak self] isOn in
-            self?.delegate?.pushStateStatusChanged(isOn: isOn)
+            switch setting.id {
+            case .pushNotification:
+                self?.delegate?.pushStateStatusChanged(isOn: isOn)
+            case .usageConsent:
+                self?.delegate?.usageConsentChanged(isOn: isOn)
+            default:
+                break
+            }
         }
         
         // 알림설정, 버전정보는 선택이벤트 X
