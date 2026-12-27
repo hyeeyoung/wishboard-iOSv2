@@ -470,6 +470,15 @@ final class PaywallCarouselView: UIView {
     /// 마지막으로 자리를 맞춘 폭. 폭이 바뀔 때만 다시 맞춥니다.
     private var lastLaidOutWidth: CGFloat = 0
 
+    /// 자동으로 다음 장을 보여 주는 간격.
+    private static let autoScrollInterval: TimeInterval = 4
+
+    /// 자동 넘김 타이머.
+    ///
+    /// 화면에서 내려가면 멈춥니다. 안 멈추면 타이머가 뷰를 붙들고 있어 화면을 닫아도
+    /// 계속 돌아갑니다. 사용자가 직접 넘기는 동안에도 멈췄다가, 손을 떼면 다시 켭니다.
+    private var autoScrollTimer: Timer?
+
     override init(frame: CGRect) {
         super.init(frame: frame)
 
@@ -543,6 +552,54 @@ final class PaywallCarouselView: UIView {
         scrollView.layoutIfNeeded()
         scrollView.setContentOffset(CGPoint(x: width * CGFloat(currentSlot), y: 0), animated: false)
     }
+
+    /// 화면에 붙으면 자동 넘김을 켜고, 내려가면 끕니다.
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil {
+            stopAutoScroll()
+        } else {
+            startAutoScroll()
+        }
+    }
+
+    deinit {
+        autoScrollTimer?.invalidate()
+    }
+
+    // MARK: 자동 넘김
+
+    func startAutoScroll() {
+        stopAutoScroll()
+
+        // `.common` 으로 넣습니다. 기본 모드로 두면 스크롤이 움직이는 동안 타이머가 멈춰 있다가
+        // 끝나는 순간 밀린 것이 한꺼번에 울립니다. 사용자가 넘기는 동안 멈추는 건
+        // 모드에 기대지 않고 `scrollViewWillBeginDragging` 에서 직접 끕니다.
+        let timer = Timer(timeInterval: Self.autoScrollInterval, repeats: true) { [weak self] _ in
+            self?.advance()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        autoScrollTimer = timer
+    }
+
+    func stopAutoScroll() {
+        autoScrollTimer?.invalidate()
+        autoScrollTimer = nil
+    }
+
+    /// 다음 칸으로 한 칸 넘깁니다.
+    ///
+    /// 덧댄 끝 칸으로 넘어가도 괜찮습니다. 애니메이션이 끝나면
+    /// `scrollViewDidEndScrollingAnimation` 에서 같은 그림의 가운데 칸으로 조용히 옮겨 줍니다.
+    private func advance() {
+        let width = scrollView.bounds.width
+        guard width > 0, window != nil else { return }
+
+        let next = currentSlot + 1
+        guard Self.pageOrder.indices.contains(next) else { return }
+
+        scrollView.setContentOffset(CGPoint(x: width * CGFloat(next), y: 0), animated: true)
+    }
 }
 
 extension PaywallCarouselView: UIScrollViewDelegate {
@@ -558,8 +615,14 @@ extension PaywallCarouselView: UIScrollViewDelegate {
         dotsView.currentPage = Self.pageOrder[slot]
     }
 
+    /// 사용자가 직접 넘기기 시작하면 자동 넘김을 멈춥니다.
+    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        stopAutoScroll()
+    }
+
     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
         wrapIfNeeded(scrollView)
+        startAutoScroll()
     }
 
     func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
@@ -569,8 +632,10 @@ extension PaywallCarouselView: UIScrollViewDelegate {
     /// 천천히 끌었다 놓으면 감속이 없어 `DidEndDecelerating` 이 오지 않습니다.
     /// 그때 덧댄 칸에 멈춰 있으면 다음 스와이프가 끝으로 막히므로 여기서도 챙깁니다.
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+        // 감속이 남아 있으면 `DidEndDecelerating` 에서 챙깁니다.
         guard !decelerate else { return }
         wrapIfNeeded(scrollView)
+        startAutoScroll()
     }
 
     /// 덧댄 칸에 멈췄으면 같은 그림의 가운데 칸으로 옮깁니다. 애니메이션 없이 바꿔 티가 나지 않습니다.

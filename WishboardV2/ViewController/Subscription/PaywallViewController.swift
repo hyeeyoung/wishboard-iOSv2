@@ -104,13 +104,20 @@ final class PaywallViewController: UIViewController {
 
     private let noticeTitleLabel = UILabel().then {
         $0.text = "결제 전 꼭 확인해 주세요"
-        $0.font = TypoStyle.SuitH4.font
+        $0.font = TypoStyle.SuitH2.font
         $0.textColor = .gray_700
     }
 
     private let noticeBulletStack = UIStackView().then {
         $0.axis = .vertical
         $0.spacing = 8
+    }
+
+    /// 구독 중일 때 글머리표 자리에 대신 들어가는 한 문단.
+    private let noticeBodyLabel = UILabel().then {
+        $0.numberOfLines = 0
+        $0.textColor = .gray_600
+        $0.isHidden = true
     }
 
     private let fullTermsButton = UIButton(type: .system)
@@ -186,6 +193,21 @@ final class PaywallViewController: UIViewController {
             await store.loadProducts()
             await store.refreshStatus()
         }
+    }
+
+    /// 카루셀 자동 넘김은 이 화면이 보이는 동안에만 돌립니다.
+    ///
+    /// 뷰가 창에서 빠지는 건 카루셀이 스스로 알아채지만, 유의사항·약관 화면이 **위로 덮는**
+    /// 경우는 뷰가 창에 그대로 남아 알아채지 못합니다. 그동안에도 4초마다 넘어가 버리므로
+    /// 화면 단위로도 꺼 줍니다.
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        carouselView.startAutoScroll()
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        carouselView.stopAutoScroll()
     }
 
     override func viewDidLayoutSubviews() {
@@ -305,35 +327,33 @@ final class PaywallViewController: UIViewController {
     }
 
     private func setupNoticeBox() {
-        noticeBox.addSubview(noticeTitleLabel)
-        noticeBox.addSubview(noticeBulletStack)
-        noticeBox.addSubview(fullTermsButton)
-
-        noticeTitleLabel.snp.makeConstraints { make in
-            make.leading.equalToSuperview().offset(20)
-            make.top.equalToSuperview().offset(20)
-        }
-
-        noticeBulletStack.snp.makeConstraints { make in
-            make.horizontalEdges.equalToSuperview().inset(20)
-            make.top.equalTo(noticeTitleLabel.snp.bottom).offset(12)
-        }
-
         fullTermsButton.setAttributedTitle(
             Self.underlined("구독 유의사항 전체 보기", typo: .SuitH4, color: .gray_700), for: .normal)
         fullTermsButton.contentHorizontalAlignment = .leading
-        fullTermsButton.snp.makeConstraints { make in
-            make.leading.equalToSuperview().offset(20)
-            make.top.equalTo(noticeBulletStack.snp.bottom).offset(20)
-            make.bottom.equalToSuperview().offset(-20)
+
+        // 글머리표(미구독)와 한 문단(구독 중) 중 한쪽만 보입니다. 스택에 담아 두면
+        // 숨긴 쪽의 자리와 그 뒤 간격까지 같이 접혀, 아래 링크가 알아서 따라 올라옵니다.
+        let noticeStack = UIStackView(arrangedSubviews: [
+            noticeTitleLabel, noticeBulletStack, noticeBodyLabel, fullTermsButton,
+        ]).then {
+            $0.axis = .vertical
+            $0.alignment = .fill
+        }
+        noticeStack.setCustomSpacing(12, after: noticeTitleLabel)
+        noticeStack.setCustomSpacing(20, after: noticeBulletStack)
+        noticeStack.setCustomSpacing(20, after: noticeBodyLabel)
+
+        noticeBox.addSubview(noticeStack)
+        noticeStack.snp.makeConstraints { make in
+            make.edges.equalToSuperview().inset(20)
         }
     }
 
     private func setupTermLinks() {
         useTermButton.setAttributedTitle(
-            Self.underlined("이용약관", typo: .SuitD3, color: .gray_600), for: .normal)
+            Self.underlined("이용약관", typo: .SuitB4, color: .gray_600), for: .normal)
         privacyTermButton.setAttributedTitle(
-            Self.underlined("개인정보처리방침", typo: .SuitD3, color: .gray_600), for: .normal)
+            Self.underlined("개인정보처리방침", typo: .SuitB4, color: .gray_600), for: .normal)
 
         let linkStack = UIStackView(arrangedSubviews: [useTermButton, privacyTermButton]).then {
             $0.axis = .horizontal
@@ -532,8 +552,30 @@ final class PaywallViewController: UIViewController {
         yearlyCard.isUserInteractionEnabled = !isSubscribed
         monthlyCard.isUserInteractionEnabled = !isSubscribed
         updatePlanCards()
+        updateNoticeBox(isSubscribed)
 
         view.setNeedsLayout()
+    }
+
+    /// 콜아웃 상자의 내용을 상태에 맞춰 바꿉니다.
+    ///
+    /// 미구독일 때는 결제 전 확인 사항을 글머리표로 늘어놓고, 구독 중일 때는
+    /// 요금제를 바꾸는 방법을 한 문단으로 안내합니다. 바뀌는 건 내용뿐이고
+    /// 글씨(제목 `SuitH2`, 본문 `SuitD3`)와 아래 '구독 유의사항 전체 보기' 는 그대로입니다.
+    private func updateNoticeBox(_ isSubscribed: Bool) {
+        noticeBulletStack.isHidden = isSubscribed
+        noticeBodyLabel.isHidden = !isSubscribed
+
+        if isSubscribed {
+            noticeTitleLabel.text = "요금제를 바꾸고 싶다면"
+
+            noticeBodyLabel.text = "지금 구독을 해지하고, 이용 기간이 끝난 뒤 새 요금제로 구독해 주세요. "
+                + "해지해도 남은 기간에는 Plus를 계속 쓸 수 있어요."
+            noticeBodyLabel.textColor = .gray_600
+            noticeBodyLabel.setTypoStyleWithMultiLine(typoStyle: .SuitD3)
+        } else {
+            noticeTitleLabel.text = "결제 전 꼭 확인해 주세요"
+        }
     }
 
     private func updatePlanCards() {
@@ -552,15 +594,13 @@ final class PaywallViewController: UIViewController {
 
         yearlyCard.configure(price: store.priceText(for: .yearly), caption: yearlyCaption)
 
-        // TODO: 월간 카드 설명에 체험 언급을 넣을지 디자인 확인 중입니다.
-        // 무료 체험은 월간·연간 둘 다에 붙는데(App Store Connect 신규 구독 특가, 무료 1주),
-        // 목업에는 연간만 "N일 무료 체험 후 매년 결제" 이고 월간은 "매월 결제" 입니다.
-        // 그래서 월간을 고르면 카드는 체험을 안 알리는데 아래 플로팅 문구는 알리는 모양이 됩니다.
-        // 디자이너 누락으로 확인되면 연간과 같은 형태로 맞추면 됩니다. 연간 쪽 코드를 그대로 쓰면 돼요:
-        //     let days = store.trialDays(for: .monthly)
-        //     monthlyCaption = days.map { "\($0)일 무료 체험 후 매월 결제" } ?? "매월 결제"
-        // 확인 전까지는 목업 그대로 둡니다.
-        monthlyCard.configure(price: store.priceText(for: .monthly), caption: "매월 결제")
+        // 월간 설명은 상태와 상관없이 이 문구로 고정합니다.
+        //
+        // 목업에 월간만 체험 언급이 빠져 있던 건 디자이너 누락으로 확인됐습니다.
+        // 연간처럼 `store.trialDays(for:)` 를 따라가게 하지 않는 이유는, 그 값이 비면
+        // "매월 결제" 로 떨어져 문구가 왔다 갔다 하기 때문입니다. 기획이 정한 문구는 하나입니다.
+        monthlyCard.configure(price: store.priceText(for: .monthly),
+                              caption: "7일 무료 체험 후 매월 결제")
 
         // 딱지는 연간을 고른 동안에만 띄웁니다. 월간을 고르면 테두리만 옮겨 가고 딱지는 숨깁니다.
         // 유저 상태(체험 이력·구독 여부)와는 무관하고, 상품을 받으면 퍼센트 숫자만 바뀝니다.
