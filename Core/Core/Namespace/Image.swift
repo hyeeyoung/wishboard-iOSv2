@@ -32,6 +32,8 @@ public enum Image{
     public static let cameraGreen = UIImage(named: "camera_green")!
     
     // check
+    /// 자물쇠. 한 가지 색으로만 그려진 그림이라 템플릿으로 넣어 두고, 쓰는 곳에서 색을 입힙니다.
+    public static let lockAlt = UIImage(named: "ic_lock_alt")!
     public static let checkWhite = UIImage(named: "check_white")!
     public static let checkGreen = UIImage(named: "check")!
     /// 선택된 상태의 체크 아이콘

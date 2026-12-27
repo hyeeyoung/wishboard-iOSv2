@@ -89,6 +89,7 @@ final class PaymentDetailViewController: UIViewController, ToolBarDelegate {
         toolBar.snp.makeConstraints { make in
             make.top.equalTo(view.safeAreaLayoutGuide)
             make.horizontalEdges.equalToSuperview()
+            make.height.equalTo(42)
         }
         scrollView.snp.makeConstraints { make in
             make.top.equalTo(toolBar.snp.bottom)

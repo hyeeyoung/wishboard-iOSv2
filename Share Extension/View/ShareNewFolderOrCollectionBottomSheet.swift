@@ -604,7 +604,7 @@ final class ShareNewFolderOptionCard: UIControl {
         checkView.isHidden = isLocked || !isOn
     }
 
-    /// 'Plus 구독 전용' 딱지. 자물쇠는 시스템 아이콘을 써서 리소스를 새로 넣지 않습니다.
+    /// 'Plus 구독 전용' 딱지.
     private static func makeBadge(text: String) -> UIView {
         let container = UIView().then {
             $0.backgroundColor = .gray_100
@@ -613,8 +613,8 @@ final class ShareNewFolderOptionCard: UIControl {
         }
 
         let lockView = UIImageView().then {
-            $0.image = UIImage(systemName: "lock.fill")?
-                .withTintColor(.gray_200, renderingMode: .alwaysOriginal)
+            $0.image = Image.lockAlt
+            $0.tintColor = .gray_200
             $0.contentMode = .scaleAspectFit
         }
 
@@ -633,7 +633,8 @@ final class ShareNewFolderOptionCard: UIControl {
         lockView.snp.makeConstraints { make in
             make.leading.equalToSuperview().offset(8)
             make.centerY.equalToSuperview()
-            make.width.height.equalTo(10)
+            make.width.equalTo(9)
+            make.height.equalTo(12)
         }
         label.snp.makeConstraints { make in
             make.leading.equalTo(lockView.snp.trailing).offset(7)

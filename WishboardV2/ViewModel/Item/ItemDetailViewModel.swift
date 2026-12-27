@@ -63,10 +63,13 @@ final class ItemDetailViewModel {
     }
     
     /// 상세 화면에서 바로 폴더를 만듭니다. (폴더 미지정 상태에서 띄우는 '새 폴더/컬렉션 추가' 시트)
-    func addFolder(name: String) async throws {
+    /// 만들어진 폴더의 id 를 돌려줍니다. 화면이 이어서 이 아이템에 그 폴더를 지정하기 때문입니다.
+    @discardableResult
+    func addFolder(name: String) async throws -> Int? {
         let usecase = AddFolderV3UseCase()
-        let _ = try await usecase.execute(request: .folder(name: name))
+        let response = try await usecase.execute(request: .folder(name: name))
         self.fetchFolders()
+        return response.id
     }
     
     /// 상세 화면에서 바로 컬렉션을 만듭니다. 구독이 없으면 403 입니다.
