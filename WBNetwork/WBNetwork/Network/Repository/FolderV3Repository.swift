@@ -18,7 +18,6 @@ public protocol FolderV3RepositoryInterface {
     func getFolderItemList(folderId: Int, page: Int, size: Int, itemStatus: ItemStatusType?) async throws -> CommonPaginationResponse<[WishListResponse]>
     func getFolderThumbnailImages(folderId: Int, page: Int, size: Int) async throws -> CommonPaginationResponse<[FolderThumbnailImageResponse]>
     func setFolderThumbnail(folderId: Int, itemImageId: Int) async throws -> FolderThumbnailResponse
-    func deleteFolderThumbnail(folderId: Int) async throws -> FolderThumbnailResponse
 }
 
 public final class FolderV3Repository: FolderV3RepositoryInterface {
@@ -53,8 +52,5 @@ public final class FolderV3Repository: FolderV3RepositoryInterface {
     }
     public func setFolderThumbnail(folderId: Int, itemImageId: Int) async throws -> FolderThumbnailResponse {
         return try await FolderV3Manager.shared.setFolderThumbnail(folderId: folderId, itemImageId: itemImageId)
-    }
-    public func deleteFolderThumbnail(folderId: Int) async throws -> FolderThumbnailResponse {
-        return try await FolderV3Manager.shared.deleteFolderThumbnail(folderId: folderId)
     }
 }

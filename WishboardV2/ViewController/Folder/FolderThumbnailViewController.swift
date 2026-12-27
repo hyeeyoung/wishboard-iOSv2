@@ -33,7 +33,7 @@ final class FolderThumbnailViewController: UIViewController, AddToolBarDelegate 
 
     init(folderId: Int, folderTitle: String) {
         self.thumbnailView = FolderThumbnailView(folderTitle: folderTitle)
-        self.viewModel = FolderThumbnailViewModel(folderId: String(folderId))
+        self.viewModel = FolderThumbnailViewModel(folderId: folderId)
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -132,7 +132,7 @@ final class FolderThumbnailViewController: UIViewController, AddToolBarDelegate 
 
     /// 저장
     ///
-    /// 고른 이미지가 있으면 대표 사진으로 지정하고, 선택을 해제한 상태라면 기본 대표 사진으로 되돌립니다.
+    /// 고른 이미지를 대표 사진으로 지정합니다. 해제는 앱에 없는 기능입니다.
     func rightItemTap() {
         guard !isSaving else { return }
         isSaving = true
@@ -145,7 +145,17 @@ final class FolderThumbnailViewController: UIViewController, AddToolBarDelegate 
                 navigationController?.popViewController(animated: true)
             } catch {
                 isSaving = false
-                SnackBar.shared.show(type: .errorMessage)
+
+                // 컬렉션 안의 폴더는 Plus 전용이라, 구독이 끊긴 뒤 대표 사진을 바꾸려 하면
+                // 서버가 403 을 줍니다. 여기까지 오는 건 구독 상태가 어긋난 순간뿐이라
+                // 결제 유도 화면까지 띄우지 않고 사유만 알려 줍니다.
+                if error.httpStatusCode == 403,
+                   error.apiError?.code == "MEMBERSHIP_REQUIRED",
+                   let message = error.apiError?.message, !message.isEmpty {
+                    SnackBar.shared.show(type: .custom(message))
+                } else {
+                    SnackBar.shared.show(type: .errorMessage)
+                }
             }
         }
     }

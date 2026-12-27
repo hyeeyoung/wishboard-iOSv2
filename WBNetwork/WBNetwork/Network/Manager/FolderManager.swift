@@ -37,7 +37,4 @@ public final class FolderManager {
     public func setFolderThumbnail(folderId: String, itemImageId: Int) async throws -> FolderThumbnailResponse {
         return try await API.Folder.request(.setFolderThumbnail(folderId: folderId, itemImageId: itemImageId))
     }
-    public func deleteFolderThumbnail(folderId: String) async throws -> FolderThumbnailResponse {
-        return try await API.Folder.request(.deleteFolderThumbnail(folderId: folderId))
-    }
 }

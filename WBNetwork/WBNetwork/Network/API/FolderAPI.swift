@@ -35,8 +35,6 @@ public enum FolderAPI {
     case getFolderThumbnailImages(folderId: String, page: Int, size: Int)
     /// 폴더 대표 사진 지정
     case setFolderThumbnail(folderId: String, itemImageId: Int)
-    /// 폴더 대표 사진 해제 (기본 대표 사진으로 되돌림)
-    case deleteFolderThumbnail(folderId: String)
 }
 
 extension FolderAPI: TargetType, AccessTokenAuthorizable {
@@ -64,8 +62,6 @@ extension FolderAPI: TargetType, AccessTokenAuthorizable {
             return "/\(folderId)/thumbnail/images"
         case .setFolderThumbnail(let folderId, _):
             return "/\(folderId)/thumbnail"
-        case .deleteFolderThumbnail(let folderId):
-            return "/\(folderId)/thumbnail"
         }
     }
 
@@ -89,8 +85,6 @@ extension FolderAPI: TargetType, AccessTokenAuthorizable {
             return .get
         case .setFolderThumbnail:
             return .put
-        case .deleteFolderThumbnail:
-            return .delete
         }
     }
 
