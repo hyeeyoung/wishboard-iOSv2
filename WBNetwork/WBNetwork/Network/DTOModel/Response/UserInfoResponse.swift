@@ -45,6 +45,30 @@ public struct UserInfoResponse: Decodable {
         /// 결제할 때 이 값을 그대로 넘깁니다. 유저마다 바뀌지 않고 FREE 여도 내려옵니다.
         /// 거래를 계정에 연결하는 유일한 끈이라 **앱이 만든 값이 아니라 이 값**을 씁니다.
         public let appAccountToken: String?
+
+        /// 자동 갱신 여부. 양쪽 스토어 중 **하나라도 켜져 있으면** true 입니다.
+        ///
+        /// FREE 면 false 입니다. 해지했지만 아직 이용 기간이 남은 상태는
+        /// `plan` 이 PLUS 이면서 이 값이 false 입니다.
+        ///
+        /// StoreKit 으로 판단하면 **다른 스토어에서 결제한 구독을 알 수 없습니다.**
+        /// 자동 갱신 여부는 이 값으로 봅니다.
+        public let autoRenew: Bool?
+
+        /// 다음 결제일. `"2027-01-07 12:00:00"` (Asia/Seoul) 형태의 문자열입니다.
+        /// `autoRenew` 가 false 면 nil 입니다.
+        public let nextPaymentAt: String?
+
+        /// 다음 결제 금액. 서버가 모르면 nil 입니다.
+        public let nextPaymentPrice: Decimal?
+
+        /// ISO 4217 통화 코드. `nextPaymentPrice` 가 nil 이면 함께 nil 입니다.
+        public let nextPaymentCurrency: String?
     }
 
 }
+
+/// 구매 검증(`POST /v2/user/membership/verify`) 의 응답.
+///
+/// 유저 조회의 `membership` 과 **같은 구조**라 타입을 따로 두지 않습니다.
+public typealias MembershipResponse = UserInfoResponse.Membership
