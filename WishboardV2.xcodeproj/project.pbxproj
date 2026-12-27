@@ -8,6 +8,11 @@
 
 /* Begin PBXBuildFile section */
 		CAFE9639C9C6798A58F4AEF6 /* SubscriptionTestStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAFE487D5E7BF9D0E1F5DAF1 /* SubscriptionTestStore.swift */; };
+		A22800000000000000000201 /* PaymentFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = A22800000000000000000101 /* PaymentFormat.swift */; };
+		A22800000000000000000202 /* PaymentHistoryViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A22800000000000000000102 /* PaymentHistoryViewModel.swift */; };
+		A22800000000000000000203 /* PaymentDetailViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A22800000000000000000103 /* PaymentDetailViewModel.swift */; };
+		A22800000000000000000204 /* PaymentHistoryViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A22800000000000000000104 /* PaymentHistoryViews.swift */; };
+		A22800000000000000000205 /* PaymentDetailViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A22800000000000000000105 /* PaymentDetailViewController.swift */; };
 		BD10A1C73F2E4D8B91C60201 /* SubscriptionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD10A1C73F2E4D8B91C60101 /* SubscriptionStore.swift */; };
 		BD10A1C73F2E4D8B91C60202 /* PaywallComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD10A1C73F2E4D8B91C60102 /* PaywallComponents.swift */; };
 		BD10A1C73F2E4D8B91C60203 /* PaywallViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD10A1C73F2E4D8B91C60103 /* PaywallViewController.swift */; };
@@ -282,6 +287,11 @@
 
 /* Begin PBXFileReference section */
 		CAFE487D5E7BF9D0E1F5DAF1 /* SubscriptionTestStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionTestStore.swift; sourceTree = "<group>"; };
+		A22800000000000000000101 /* PaymentFormat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaymentFormat.swift; sourceTree = "<group>"; };
+		A22800000000000000000102 /* PaymentHistoryViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaymentHistoryViewModel.swift; sourceTree = "<group>"; };
+		A22800000000000000000103 /* PaymentDetailViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaymentDetailViewModel.swift; sourceTree = "<group>"; };
+		A22800000000000000000104 /* PaymentHistoryViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaymentHistoryViews.swift; sourceTree = "<group>"; };
+		A22800000000000000000105 /* PaymentDetailViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaymentDetailViewController.swift; sourceTree = "<group>"; };
 		BD10A1C73F2E4D8B91C60101 /* SubscriptionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionStore.swift; sourceTree = "<group>"; };
 		BD10A1C73F2E4D8B91C60102 /* PaywallComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaywallComponents.swift; sourceTree = "<group>"; };
 		BD10A1C73F2E4D8B91C60103 /* PaywallViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaywallViewController.swift; sourceTree = "<group>"; };
@@ -497,6 +507,7 @@
 		CAFEC4BF08CD154C31FFEFDB /* Subscription */ = {
 			isa = PBXGroup;
 			children = (
+				A22800000000000000000101 /* PaymentFormat.swift */,
 				CAFE487D5E7BF9D0E1F5DAF1 /* SubscriptionTestStore.swift */,
 				BD10A1C73F2E4D8B91C60101 /* SubscriptionStore.swift */,
 				CAFEDDAB9C0690AC34C5806A /* SubscriptionTestFormatter.swift */,
@@ -900,6 +911,7 @@
 		23CB0DCC2C79E2530053EB40 /* MyPage */ = {
 			isa = PBXGroup;
 			children = (
+				A22800000000000000000105 /* PaymentDetailViewController.swift */,
 				CAFE26B0059450F37F2A16E3 /* SubscriptionTestViewController.swift */,
 				23CB0DCD2C79E2600053EB40 /* MyPageViewController.swift */,
 				23D5B65C2C7A297E00B73174 /* WebViewController.swift */,
@@ -915,6 +927,7 @@
 		23CB0DCF2C79E2650053EB40 /* MyPage */ = {
 			isa = PBXGroup;
 			children = (
+				A22800000000000000000104 /* PaymentHistoryViews.swift */,
 				CAFE50A9D2723606575B969A /* SubscriptionTestView.swift */,
 				23CB0DD02C79E26F0053EB40 /* MyPageView.swift */,
 				23CB0DD32C79E2910053EB40 /* ProfileHeaderView.swift */,
@@ -929,6 +942,8 @@
 		23CB0DD22C79E2800053EB40 /* MyPage */ = {
 			isa = PBXGroup;
 			children = (
+				A22800000000000000000103 /* PaymentDetailViewModel.swift */,
+				A22800000000000000000102 /* PaymentHistoryViewModel.swift */,
 				CAFE5DBBC51BA023CAD17783 /* SubscriptionTestViewModel.swift */,
 				23CB0DD52C79E2A20053EB40 /* MyPageViewModel.swift */,
 				A1650007000000000000165W /* WithdrawFeedbackViewModel.swift */,
@@ -1438,6 +1453,11 @@
 			files = (
 				CAFE9639C9C6798A58F4AEF6 /* SubscriptionTestStore.swift in Sources */,
 				BD10A1C73F2E4D8B91C60201 /* SubscriptionStore.swift in Sources */,
+				A22800000000000000000201 /* PaymentFormat.swift in Sources */,
+				A22800000000000000000202 /* PaymentHistoryViewModel.swift in Sources */,
+				A22800000000000000000203 /* PaymentDetailViewModel.swift in Sources */,
+				A22800000000000000000204 /* PaymentHistoryViews.swift in Sources */,
+				A22800000000000000000205 /* PaymentDetailViewController.swift in Sources */,
 				BD10A1C73F2E4D8B91C60202 /* PaywallComponents.swift in Sources */,
 				BD10A1C73F2E4D8B91C60203 /* PaywallViewController.swift in Sources */,
 				BD10A1C73F2E4D8B91C60204 /* SubscriptionBottomSheets.swift in Sources */,
