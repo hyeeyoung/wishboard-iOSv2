@@ -318,10 +318,12 @@ final class UsageConsentBottomSheet: DimmedBottomSheetViewController {
 
     private static func checkRow(_ text: String) -> UIView {
         let container = UIView()
-        // 초록 체크입니다. `Image.checkCircle` 은 아이템을 고를 때 쓰는 **검정** 체크라
-        // 이 자리에 쓰면 안 됩니다. 이슈에 붙은 파일의 이름이 `ic_check_circle` 이라
-        // 헷갈렸는데, 실제 리소스는 18px 짜리 `ic_check_green_circle18` 입니다.
-        let icon = UIImageView(image: Image.checkGreenCircle18).then { $0.contentMode = .scaleAspectFit }
+        // 동그라미 없는 **체크 모양만** 입니다. (`check.svg`, 초록 `#7CF885`)
+        //
+        // 비슷한 이름이 여럿이라 헷갈리기 쉽습니다. 다음 둘은 이 자리에 쓰면 안 됩니다.
+        // - `Image.checkGreenCircle18` : 초록 **동그라미** 안의 흰 체크
+        // - `Image.checkCircle`        : 아이템을 고를 때 쓰는 **검정** 체크
+        let icon = UIImageView(image: Image.checkGreen).then { $0.contentMode = .scaleAspectFit }
         let label = UILabel().then {
             $0.text = text
             $0.textColor = .gray_700
