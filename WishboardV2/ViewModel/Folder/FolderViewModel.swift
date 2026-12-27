@@ -6,13 +6,17 @@
 //
 
 import Foundation
-import Foundation
 import Combine
 import WBNetwork
 import Moya
+import Core
 
 final class FolderViewModel {
-    @Published var folders: [FolderListResponse] = []
+    /// 폴더 탭에 보이는 한 줄들. **폴더와 컬렉션이 섞여** 있습니다. (#222)
+    ///
+    /// 폴더 번호와 컬렉션 번호는 따로 매겨져 서로 겹칠 수 있습니다.
+    /// 무엇을 고치고 지울지 찾을 때는 늘 `type` 과 `id` 를 함께 봐야 합니다.
+    @Published var entries: [FolderOrCollection] = []
     private var cancellables = Set<AnyCancellable>()
     public var folderActionFail: ((Int) -> Void)?
     
@@ -35,7 +39,7 @@ final class FolderViewModel {
     // MARK: - Init
     init() { }
     
-    /// 폴더 가져오기
+    /// 폴더·컬렉션 가져오기
     func fetchFolders(reset: Bool = false) {
         guard !isLoading, hasMore || reset else { return }
         isLoading = true
@@ -50,7 +54,7 @@ final class FolderViewModel {
 
         _Concurrency.Task {
             do {
-                let usecase = GetFoldersUseCase()
+                let usecase = GetFolderCollectionListUseCase()
                 let response = try await usecase.execute(page: requestPage, size: pageSize)
                 let received = response.data?.content ?? []
                 let isLast = response.data?.last ?? true
@@ -58,8 +62,8 @@ final class FolderViewModel {
                 // 컬렉션뷰가 메인에서 읽는 배열이라, 변경도 메인에서만 합니다.
                 // 백그라운드에서 비우거나 채우면 셀을 그리는 도중 개수가 어긋나 크래시가 납니다.
                 await MainActor.run {
-                    if reset { self.folders.removeAll() }
-                    self.folders.append(contentsOf: received)
+                    if reset { self.entries.removeAll() }
+                    self.entries.append(contentsOf: received)
 
                     // 다음 페이지 여부 및 page 증가
                     self.hasMore = !isLast
@@ -71,7 +75,7 @@ final class FolderViewModel {
                 }
             } catch {
                 await MainActor.run {
-                    if reset { self.folders = [] }
+                    if reset { self.entries = [] }
                     self.finishLoading()
                     // 필요하면 에러 상태 @Published 추가해서 바인딩
                 }
@@ -103,21 +107,22 @@ final class FolderViewModel {
 
     /// UICollectionView 스크롤 하단 근처에서 호출해 다음 페이지 로드
     func loadNextIfNeeded(currentIndex: Int) {
-        guard currentIndex >= folders.count - prefetchDistance else { return }
+        guard currentIndex >= entries.count - prefetchDistance else { return }
         fetchFolders()
     }
     
-    // 폴더 이름 변경
-    func renameFolder(id: Int, newName: String) async throws {
+    /// 폴더·컬렉션 이름 변경
+    ///
+    /// 이름만 바꾸더라도 `type` 을 함께 보내야 합니다. 경로의 id 만으로는 폴더인지
+    /// 컬렉션인지 정해지지 않습니다.
+    func rename(id: Int, type: FolderEntryType, newName: String) async throws {
         do {
-            let usecase = ModifyFolderNameUseCase()
-            let _ = try await usecase.execute(folderId: String(id), folderName: newName)
+            let usecase = ModifyFolderV3UseCase()
+            let _ = try await usecase.execute(id: id, request: UpdateFolderV3Request(type: type, name: newName))
             
-            DispatchQueue.main.async {
-                if let index = self.folders.firstIndex(where: { $0.id == id }) {
-                    self.folders[index].folderName = newName
-                    SnackBar.shared.show(type: .modifyFolder)
-                }
+            await MainActor.run {
+                self.replaceName(id: id, type: type, newName: newName)
+                SnackBar.shared.show(type: type == .collection ? .modifyCollection : .modifyFolder)
             }
         } catch {
             if let moyaError = error as? MoyaError, let response = moyaError.response {
@@ -126,16 +131,48 @@ final class FolderViewModel {
             throw error
         }
     }
+
+    /// 목록 전체를 다시 받지 않고 이름만 갈아 끼웁니다.
+    ///
+    /// 이름을 고치려고 목록 한참 아래까지 내려온 경우가 많아, 재조회로 맨 위로
+    /// 돌려보내지 않으려고 보고 있는 값만 바꿔 줍니다.
+    private func replaceName(id: Int, type: FolderEntryType, newName: String) {
+        guard let index = entries.firstIndex(where: { $0.id == id && $0.type == type }) else { return }
+
+        switch entries[index] {
+        case .folder(let entry):
+            entries[index] = .folder(FolderEntry(id: entry.id,
+                                                 name: newName,
+                                                 itemCount: entry.itemCount,
+                                                 thumbnails: entry.thumbnails))
+        case .collection(let entry):
+            entries[index] = .collection(CollectionEntry(id: entry.id,
+                                                         name: newName,
+                                                         folderCount: entry.folderCount,
+                                                         thumbnails: entry.thumbnails))
+        case .unknown:
+            break
+        }
+    }
     
-    // 폴더 추가
+    /// 최상위 폴더 추가. 구독이 없어도 됩니다.
     func addFolder(name: String) async throws {
+        try await add(request: .folder(name: name), snackBar: .addFolder)
+    }
+
+    /// 컬렉션 추가. 구독이 없으면 서버가 403 으로 막습니다.
+    func addCollection(name: String) async throws {
+        try await add(request: .collection(name: name), snackBar: .addCollection)
+    }
+
+    private func add(request: CreateFolderV3Request, snackBar: SnackBarType) async throws {
         do {
-            let usecase = AddFolderNameUseCase()
-            let _ = try await usecase.execute(folderName: name)
+            let usecase = AddFolderV3UseCase()
+            let _ = try await usecase.execute(request: request)
             
-            DispatchQueue.main.async {
+            await MainActor.run {
                 self.fetchFolders(reset: true)
-                SnackBar.shared.show(type: .addFolder)
+                SnackBar.shared.show(type: snackBar)
             }
         } catch {
             if let moyaError = error as? MoyaError, let response = moyaError.response {
@@ -145,19 +182,21 @@ final class FolderViewModel {
         }
     }
     
-    // 폴더 삭제
-    func deleteFolder(id: Int) {
+    /// 폴더·컬렉션 삭제
+    ///
+    /// 컬렉션을 지우면 안의 폴더도 함께 지워집니다. 아이템은 폴더 미지정으로 남습니다.
+    func delete(id: Int, type: FolderEntryType) {
         _Concurrency.Task {
             do {
-                let usecase = DeleteFolderUseCase()
-                let _ = try await usecase.execute(folderId: String(id))
+                let usecase = DeleteFolderV3UseCase()
+                let _ = try await usecase.execute(id: id, type: type)
                 
-                DispatchQueue.main.async {
-                    self.folders.removeAll { $0.id == id }
-                    SnackBar.shared.show(type: .deleteFolder)
+                await MainActor.run {
+                    self.entries.removeAll { $0.id == id && $0.type == type }
+                    SnackBar.shared.show(type: type == .collection ? .deleteCollection : .deleteFolder)
                 }
             } catch {
-                throw error
+                // 실패 토스트는 ErrorPlugin 에서 공통 처리합니다.
             }
         }
     }

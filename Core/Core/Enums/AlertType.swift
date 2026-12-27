@@ -14,6 +14,7 @@ public enum AlertType: Equatable {
     case accountDeletion // 회원탈퇴
     case deleteItem     // 아이템 삭제
     case deleteFolder   // 폴더 삭제
+    case deleteCollection   // 컬렉션 삭제
     case deleteCart     // 장바구니 삭제
     case recommendUpdate    // 업데이트 권유
     case forceUpdate        // 업데이트 강제
@@ -32,6 +33,8 @@ public enum AlertType: Equatable {
             return "아이템 삭제"
         case .deleteFolder:
             return "폴더 삭제"
+        case .deleteCollection:
+            return "컬렉션 삭제"
         case .deleteCart:
             return "장바구니에서 삭제"
         case .recommendUpdate, .forceUpdate:
@@ -55,6 +58,9 @@ public enum AlertType: Equatable {
             return "정말 아이템을 삭제하시겠어요?\n삭제된 아이템은 다시 복구할 수 없어요!"
         case .deleteFolder:
             return "정말 폴더를 삭제하시겠어요?\n폴더가 삭제되어도 아이템은 사라지지 않아요"
+        case .deleteCollection:
+            // 컬렉션을 지우면 안의 폴더까지 같이 지워집니다. 아이템은 폴더 미지정으로 남습니다.
+            return "정말 컬렉션을 삭제하시겠어요?\n컬렉션이 삭제되면 하위 폴더는 제거되지만,\n하위 폴더 내 아이템은 사라지지 않아요!"
         case .deleteCart:
             return "정말 장바구니에서 아이템을 삭제하시겠어요?"
         case .recommendUpdate, .forceUpdate:
@@ -74,7 +80,7 @@ public enum AlertType: Equatable {
             return ["취소", "로그아웃"]
         case .accountDeletion:
             return ["취소", "탈퇴"]
-        case .deleteItem, .deleteFolder, .deleteCart:
+        case .deleteItem, .deleteFolder, .deleteCollection, .deleteCart:
             return ["취소", "삭제"]
         case .recommendUpdate:
             return ["나중에", "업데이트"]
@@ -91,7 +97,7 @@ public enum AlertType: Equatable {
 
     public var buttonColors: [UIColor] {
         switch self {
-        case .logout, .accountDeletion, .deleteItem, .deleteFolder, .deleteCart, .serviceStop:
+        case .logout, .accountDeletion, .deleteItem, .deleteFolder, .deleteCollection, .deleteCart, .serviceStop:
             return [.gray_600, .pink_700]
         case .allowAlarm, .recommendUpdate:
             return [.gray_600, .green_700]

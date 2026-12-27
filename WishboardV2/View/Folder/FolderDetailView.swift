@@ -26,6 +26,18 @@ final class FolderDetailView: UIView, LoadingPresentable {
         $0.isUserInteractionEnabled = false
     }
     private var folderTitle: String?
+    /// 컬렉션 상세에서 들어온 경우의 상위 컬렉션 이름. 그 외에는 nil 입니다.
+    private var collectionTitle: String?
+    /// 큰 폴더 제목 위에 얹히는 상위 컬렉션 이름.
+    ///
+    /// 큰 제목과 같이 스크롤돼 올라가야 하므로 똑같이 컬렉션뷰의 **하위 뷰**로 넣습니다.
+    private let breadcrumbLabel = UILabel().then {
+        $0.font = TypoStyle.SuitH4.font
+        $0.textColor = .gray_200
+        $0.numberOfLines = 1
+        $0.lineBreakMode = .byTruncatingTail
+        $0.isHidden = true
+    }
     /// 본문 맨 위에 깔리는 큰 폴더 제목.
     ///
     /// 컬렉션뷰의 **하위 뷰**로 넣습니다. 그래야 내용과 같이 스크롤돼 위로 사라집니다.
@@ -59,6 +71,10 @@ final class FolderDetailView: UIView, LoadingPresentable {
     private static let largeTitleTopSpacing: CGFloat = 14
     /// 큰 제목과 스티키헤더 사이
     private static let largeTitleBottomSpacing: CGFloat = 14
+    /// 상위 컬렉션 이름과 큰 제목 사이
+    private static let breadcrumbBottomSpacing: CGFloat = 4
+    /// 상위 컬렉션 이름 한 줄의 높이
+    private static var breadcrumbHeight: CGFloat { ceil(TypoStyle.SuitH4.font.lineHeight) }
     /// 큰 제목 한 줄의 높이. 글자 폭을 알기 전에 쓰는 임시값입니다.
     private static var singleLineTitleHeight: CGFloat { ceil(TypoStyle.SuitH0.font.lineHeight) }
 
@@ -68,9 +84,17 @@ final class FolderDetailView: UIView, LoadingPresentable {
     /// 글자 폭을 알 수 있는 `layoutSubviews` 에서 다시 재 넣습니다.
     private var largeTitleAreaHeight: CGFloat = 0
 
-    /// 큰 제목 글자 자체의 높이 (위아래 여백 제외)
+    /// 상위 컬렉션 이름이 차지하는 높이 (아래 여백 포함). 없으면 0 입니다.
+    private var breadcrumbAreaHeight: CGFloat {
+        collectionTitle == nil ? 0 : Self.breadcrumbHeight + Self.breadcrumbBottomSpacing
+    }
+
+    /// 큰 제목 글자 자체의 높이 (위아래 여백과 상위 컬렉션 자리 제외)
     private var largeTitleHeight: CGFloat {
-        largeTitleAreaHeight - Self.largeTitleTopSpacing - Self.largeTitleBottomSpacing
+        largeTitleAreaHeight
+            - Self.largeTitleTopSpacing
+            - breadcrumbAreaHeight
+            - Self.largeTitleBottomSpacing
     }
     /// 아이템이 들어있는 섹션 인덱스
     private static let itemSection: Int = 0
@@ -105,9 +129,10 @@ final class FolderDetailView: UIView, LoadingPresentable {
         super.init(frame: frame)
     }
 
-    convenience init(folderTitle: String) {
+    convenience init(folderTitle: String, collectionTitle: String? = nil) {
         self.init()
         self.folderTitle = folderTitle
+        self.collectionTitle = collectionTitle
 
         setupViews()
         setupConstraints()
@@ -127,6 +152,7 @@ final class FolderDetailView: UIView, LoadingPresentable {
         addSubview(emptyLabel)
         addSubview(loadingContainerView)
 
+        collectionView.addSubview(breadcrumbLabel)
         collectionView.addSubview(largeTitleLabel)
 
         refreshControl.addTarget(self, action: #selector(handleRefresh), for: .valueChanged)
@@ -150,8 +176,13 @@ final class FolderDetailView: UIView, LoadingPresentable {
         largeTitleLabel.text = folderTitle
         applyLargeTitleStyle()
 
+        // 컬렉션 상세에서 들어온 경우에만 큰 제목 위에 컬렉션 이름을 얹습니다.
+        breadcrumbLabel.text = collectionTitle
+        breadcrumbLabel.isHidden = (collectionTitle == nil)
+
         // 첫 배치 전까지 쓸 임시값. 실제 높이는 폭을 알 수 있는 `layoutSubviews` 에서 잽니다.
         largeTitleAreaHeight = Self.largeTitleTopSpacing
+            + breadcrumbAreaHeight
             + Self.singleLineTitleHeight
             + Self.largeTitleBottomSpacing
         collectionView.contentInset.top = largeTitleAreaHeight
@@ -220,10 +251,20 @@ final class FolderDetailView: UIView, LoadingPresentable {
 
         // 컬렉션뷰의 하위 뷰라서 이 좌표는 '내용' 기준입니다. 내용이 시작하는 0 지점보다
         // 위(음수)에 두면 맨 위에서만 보이고, 스크롤하면 내용과 같이 올라가 사라집니다.
+        let titleWidth = max(0, width - Self.largeTitleSideInset * 2)
+        let breadcrumbTop = -largeTitleAreaHeight + Self.largeTitleTopSpacing
+
+        breadcrumbLabel.frame = CGRect(
+            x: Self.largeTitleSideInset,
+            y: breadcrumbTop,
+            width: titleWidth,
+            height: collectionTitle == nil ? 0 : Self.breadcrumbHeight
+        )
+
         largeTitleLabel.frame = CGRect(
             x: Self.largeTitleSideInset,
-            y: -largeTitleAreaHeight + Self.largeTitleTopSpacing,
-            width: max(0, width - Self.largeTitleSideInset * 2),
+            y: breadcrumbTop + breadcrumbAreaHeight,
+            width: titleWidth,
             height: largeTitleHeight
         )
 
@@ -283,7 +324,10 @@ final class FolderDetailView: UIView, LoadingPresentable {
         let fitted = largeTitleLabel.sizeThatFits(
             CGSize(width: available, height: .greatestFiniteMagnitude)
         ).height
-        let area = Self.largeTitleTopSpacing + ceil(fitted) + Self.largeTitleBottomSpacing
+        let area = Self.largeTitleTopSpacing
+            + breadcrumbAreaHeight
+            + ceil(fitted)
+            + Self.largeTitleBottomSpacing
 
         guard area != largeTitleAreaHeight else { return false }
         largeTitleAreaHeight = area
@@ -401,6 +445,7 @@ final class FolderDetailView: UIView, LoadingPresentable {
         // 선택 모드에서는 큰 제목을 접습니다. 선택용 상단바가 대신 뜨는데 거기엔 제목 자리가
         // 없어서, 큰 제목만 덩그러니 남고 아이템 고르는 영역도 그만큼 줄어듭니다.
         largeTitleLabel.isHidden = isSelectionMode
+        breadcrumbLabel.isHidden = isSelectionMode || (collectionTitle == nil)
         collectionView.contentInset.top = isSelectionMode ? 0 : largeTitleAreaHeight
 
         applyLayout()

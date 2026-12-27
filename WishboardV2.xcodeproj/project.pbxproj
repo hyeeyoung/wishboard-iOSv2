@@ -51,6 +51,9 @@
 		2337C8682C70FDB400E2A67B /* ItemDetailViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2337C8672C70FDB400E2A67B /* ItemDetailViewModel.swift */; };
 		2337C86D2C710A5F00E2A67B /* DetailToolBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2337C86C2C710A5F00E2A67B /* DetailToolBar.swift */; };
 		2347A9022C7ABB95009F9480 /* FolderDetailViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2347A9012C7ABB95009F9480 /* FolderDetailViewController.swift */; };
+		A22200000000000000000201 /* CollectionDetailViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A22200000000000000000101 /* CollectionDetailViewController.swift */; };
+		A22200000000000000000202 /* CollectionDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A22200000000000000000102 /* CollectionDetailView.swift */; };
+		A22200000000000000000203 /* CollectionDetailViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A22200000000000000000103 /* CollectionDetailViewModel.swift */; };
 		2347A9042C7ABBA9009F9480 /* FolderDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2347A9032C7ABBA9009F9480 /* FolderDetailView.swift */; };
 		2347A9062C7ABBE3009F9480 /* FolderDetailViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2347A9052C7ABBE3009F9480 /* FolderDetailViewModel.swift */; };
 		2347A9102C7ACA0B009F9480 /* FolderSelectBottomSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2347A90F2C7ACA0B009F9480 /* FolderSelectBottomSheet.swift */; };
@@ -328,6 +331,9 @@
 		2337C8672C70FDB400E2A67B /* ItemDetailViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemDetailViewModel.swift; sourceTree = "<group>"; };
 		2337C86C2C710A5F00E2A67B /* DetailToolBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DetailToolBar.swift; sourceTree = "<group>"; };
 		2347A9012C7ABB95009F9480 /* FolderDetailViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderDetailViewController.swift; sourceTree = "<group>"; };
+		A22200000000000000000101 /* CollectionDetailViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollectionDetailViewController.swift; sourceTree = "<group>"; };
+		A22200000000000000000102 /* CollectionDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollectionDetailView.swift; sourceTree = "<group>"; };
+		A22200000000000000000103 /* CollectionDetailViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollectionDetailViewModel.swift; sourceTree = "<group>"; };
 		2347A9032C7ABBA9009F9480 /* FolderDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderDetailView.swift; sourceTree = "<group>"; };
 		2347A9052C7ABBE3009F9480 /* FolderDetailViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderDetailViewModel.swift; sourceTree = "<group>"; };
 		2347A90F2C7ACA0B009F9480 /* FolderSelectBottomSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderSelectBottomSheet.swift; sourceTree = "<group>"; };
@@ -697,6 +703,7 @@
 				238595122C71BF3900B85CBC /* FolderView.swift */,
 				238595192C71C13F00B85CBC /* FolderCollectionViewCell.swift */,
 				2347A9032C7ABBA9009F9480 /* FolderDetailView.swift */,
+				A22200000000000000000102 /* CollectionDetailView.swift */,
 			);
 			path = Folder;
 			sourceTree = "<group>";
@@ -710,6 +717,7 @@
 				2328C4EA2C720CFF0081A97C /* FolderBottomSheet.swift */,
 				BD10A1C73F2E4D8B91C60110 /* NewFolderOrCollectionBottomSheet.swift */,
 				2347A9012C7ABB95009F9480 /* FolderDetailViewController.swift */,
+				A22200000000000000000101 /* CollectionDetailViewController.swift */,
 			);
 			path = Folder;
 			sourceTree = "<group>";
@@ -721,6 +729,7 @@
 				238595152C71BF4F00B85CBC /* FolderViewModel.swift */,
 				2347A9052C7ABBE3009F9480 /* FolderDetailViewModel.swift */,
 				A1460007000000000000146A /* FolderThumbnailViewModel.swift */,
+				A22200000000000000000103 /* CollectionDetailViewModel.swift */,
 			);
 			path = Folder;
 			sourceTree = "<group>";
@@ -1542,6 +1551,9 @@
 				232466782C6F92B800979940 /* HomeViewController.swift in Sources */,
 				D1540004000000000000154C /* ItemFilterBottomSheet.swift in Sources */,
 				2347A9022C7ABB95009F9480 /* FolderDetailViewController.swift in Sources */,
+				A22200000000000000000201 /* CollectionDetailViewController.swift in Sources */,
+				A22200000000000000000202 /* CollectionDetailView.swift in Sources */,
+				A22200000000000000000203 /* CollectionDetailViewModel.swift in Sources */,
 				23D5B65D2C7A297E00B73174 /* WebViewController.swift in Sources */,
 				238F45A82C70A83600A6119B /* HomeToolBar.swift in Sources */,
 				23CB0DCE2C79E2600053EB40 /* MyPageViewController.swift in Sources */,

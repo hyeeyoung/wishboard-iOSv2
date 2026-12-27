@@ -28,8 +28,10 @@ final class FolderDetailViewController: UIViewController, ToolBarDelegate {
 
     private var cancellables = Set<AnyCancellable>()
 
-    init(folderId: String, folderTitle: String) {
-        folderView = FolderDetailView(folderTitle: folderTitle)
+    /// - Parameter collectionTitle: 컬렉션 상세에서 폴더를 눌러 들어온 경우의 상위 컬렉션 이름.
+    ///   폴더 탭에서 바로 들어온 경우에는 nil 이고, 그때는 큰 제목 위에 아무것도 얹지 않습니다. (#222)
+    init(folderId: String, folderTitle: String, collectionTitle: String? = nil) {
+        folderView = FolderDetailView(folderTitle: folderTitle, collectionTitle: collectionTitle)
         viewModel = FolderDetailViewModel(folderId: folderId)
         self.folderTitle = folderTitle
         super.init(nibName: nil, bundle: nil)

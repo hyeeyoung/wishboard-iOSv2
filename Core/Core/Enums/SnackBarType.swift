@@ -17,6 +17,9 @@ public enum SnackBarType: Equatable {
     case modifyFolder
     case deleteFolder
     case reorderFolder
+    case addCollection
+    case modifyCollection
+    case deleteCollection
     case deleteCartItem
     case addItem
     case modifyItem
@@ -69,6 +72,9 @@ public enum SnackBarType: Equatable {
         case .modifyFolder: return "폴더명을 수정했어요!📁"
         case .deleteFolder: return "폴더를 삭제했어요!"
         case .reorderFolder: return "폴더 정렬 방식을 변경했어요 📁"
+        case .addCollection: return "컬렉션을 추가했어요!😉"
+        case .modifyCollection: return "컬렉션명을 수정했어요!📁"
+        case .deleteCollection: return "컬렉션을 삭제했어요!"
         case .deleteCartItem: return "장바구니에서 아이템을 삭제했어요! 🗑"
         case .addItem: return "아이템을 위시리스트에 추가했어요!👜"
         case .modifyItem: return "아이템을 수정했어요!✍️️"

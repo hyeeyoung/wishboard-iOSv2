@@ -10,6 +10,7 @@ import UIKit
 import Combine
 import WBNetwork
 import Moya
+import Core
 import ApplicationLibrary
 
 final class FolderViewController: UIViewController, ItemDetailDelegate {
@@ -29,6 +30,12 @@ final class FolderViewController: UIViewController, ItemDetailDelegate {
     /// 뷰의 `isHidden` 으로 판단하면 안 됩니다. 시트는 처음엔 화면 밖에 내려가 있을 뿐
     /// `isHidden` 이 false 라, 앱을 켜자마자 하단바가 숨겨져 버립니다.
     private var isBottomSheetPresented = false
+
+    /// 지금 이름을 고치고 있는 대상.
+    ///
+    /// **폴더 번호와 컬렉션 번호는 서로 겹칠 수 있어** 번호만 들고 있으면 안 됩니다.
+    /// 바텀시트는 이름만 돌려주므로 무엇을 고치는 중인지는 화면이 기억합니다.
+    private var renamingTarget: (id: Int, type: FolderEntryType)?
     
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -80,14 +87,14 @@ final class FolderViewController: UIViewController, ItemDetailDelegate {
         folderView.collectionView.delegate = self
         folderView.collectionView.dataSource = self
         
-        viewModel.$folders
+        viewModel.$entries
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] folders in
+            .sink { [weak self] entries in
                 self?.folderView.refreshControl.endRefreshing()
-                self?.folderView.emptyLabel.isHidden = !(folders.isEmpty)
+                self?.folderView.emptyLabel.isHidden = !(entries.isEmpty)
                 self?.folderView.collectionView.reloadData()
                 
-                self?.folderView.toolBar.configureFolderToolBar(delegate: self, with: folders.count)
+                self?.folderView.toolBar.configureFolderToolBar(delegate: self, with: entries.count)
             }
             .store(in: &cancellables)
 
@@ -133,24 +140,28 @@ final class FolderViewController: UIViewController, ItemDetailDelegate {
         self.hideNewFolderSheet()
     }
     
-    private func presentActionSheet(for folder: FolderListResponse) {
+    private func presentActionSheet(for entry: FolderOrCollection) {
+        guard let id = entry.id, let type = entry.type else { return }
+        let name = entry.name ?? ""
+        let isCollection = (type == .collection)
+
         let actionSheet = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
         
-        let renameAction = UIAlertAction(title: "폴더명 수정", style: .default) { [weak self] _ in
+        let renameAction = UIAlertAction(title: isCollection ? "컬렉션명 수정" : "폴더명 수정",
+                                         style: .default) { [weak self] _ in
             actionSheet.dismiss(animated: true)
-            self?.showBottomSheet(for: folder)
+            self?.showRenameSheet(id: id, type: type, name: name)
         }
-        let deleteAction = UIAlertAction(title: "폴더 삭제", style: .default) { [weak self] _ in
+        let deleteAction = UIAlertAction(title: isCollection ? "컬렉션 삭제" : "폴더 삭제",
+                                         style: .default) { [weak self] _ in
             actionSheet.dismiss(animated: true)
-            // 폴더 삭제 알럿창
-            let alert = AlertViewController(alertType: .deleteFolder)
+            // 삭제 알럿창. 컬렉션은 안의 폴더까지 함께 지워지므로 문구가 다릅니다.
+            let alert = AlertViewController(alertType: isCollection ? .deleteCollection : .deleteFolder)
             alert.buttonHandlers = [
                 { _ in
-                    print("폴더 삭제 취소")
+                    // 취소
                 }, { _ in
-                    print("폴더 삭제")
-                    guard let folderId = folder.id else {return}
-                    self?.viewModel.deleteFolder(id: folderId)
+                    self?.viewModel.delete(id: id, type: type)
                 }
             ]
             alert.modalTransitionStyle = .crossDissolve
@@ -162,12 +173,15 @@ final class FolderViewController: UIViewController, ItemDetailDelegate {
         actionSheet.addAction(renameAction)
         actionSheet.addAction(deleteAction)
         
-        // 고를 이미지가 없는 폴더에서도 메뉴는 노출하고, 화면에서 엠티뷰를 보여 줍니다.
-        let changeThumbnailAction = UIAlertAction(title: "대표 사진 변경", style: .default) { [weak self] _ in
-            actionSheet.dismiss(animated: true)
-            self?.moveToFolderThumbnail(for: folder)
+        // 컬렉션은 안의 폴더 사진을 모아 보여 주므로 대표 사진을 따로 고르지 않습니다.
+        if !isCollection {
+            // 고를 이미지가 없는 폴더에서도 메뉴는 노출하고, 화면에서 엠티뷰를 보여 줍니다.
+            let changeThumbnailAction = UIAlertAction(title: "대표 사진 변경", style: .default) { [weak self] _ in
+                actionSheet.dismiss(animated: true)
+                self?.moveToFolderThumbnail(id: id, name: name)
+            }
+            actionSheet.addAction(changeThumbnailAction)
         }
-        actionSheet.addAction(changeThumbnailAction)
         
         actionSheet.addAction(cancelAction)
         
@@ -175,11 +189,8 @@ final class FolderViewController: UIViewController, ItemDetailDelegate {
     }
     
     /// 폴더 대표 사진 변경 화면으로 이동
-    private func moveToFolderThumbnail(for folder: FolderListResponse) {
-        guard let folderId = folder.id else { return }
-        
-        let vc = FolderThumbnailViewController(folderId: folderId,
-                                               folderTitle: folder.folderName ?? "")
+    private func moveToFolderThumbnail(id: Int, name: String) {
+        let vc = FolderThumbnailViewController(folderId: id, folderTitle: name)
         vc.hidesBottomBarWhenPushed = true
         self.navigationController?.pushViewController(vc, animated: true)
     }
@@ -197,69 +208,51 @@ final class FolderViewController: UIViewController, ItemDetailDelegate {
             self?.hideBottomSheet()
         }
         
-        bottomSheetView.onActionButtonTap = { [weak self] folderName, folder in
-            if let folder = folder, let id = folder.id {
-                // 폴더 이름 수정
-                _Concurrency.Task {
-                    do {
-                        self?.bottomSheetView.actionButton.startAnimation()
-                        try await self?.viewModel.renameFolder(id: id, newName: folderName)
-                        self?.dismissKeyboard()
-                        self?.bottomSheetView.actionButton.stopAnimation()
-                        self?.hideBottomSheet()
-                    } catch {
-                        if let moyaError = error as? MoyaError, let response = moyaError.response {
-                            if response.statusCode == 409 {
-                                self?.bottomSheetView.actionButton.stopAnimation()
-                                self?.bottomSheetView.displayErrorMessage("동일 이름의 폴더가 있어요!")
-                            } else {
-                                self?.bottomSheetView.actionButton.stopAnimation()
-                                SnackBar.shared.show(type: .errorMessage)
-                            }
-                        } else {
-                            self?.bottomSheetView.actionButton.stopAnimation()
-                            SnackBar.shared.show(type: .errorMessage)
-                        }
-                    }
-                }
-            } else {
-                // 새 폴더 추가
-                _Concurrency.Task {
-                    do {
-                        self?.bottomSheetView.actionButton.startAnimation()
-                        try await self?.viewModel.addFolder(name: folderName)
-                        AnalyticsManager.shared.log(.folderCreated)
-                        self?.dismissKeyboard()
-                        self?.bottomSheetView.actionButton.stopAnimation()
-                        self?.hideBottomSheet()
-                    } catch {
-                        if let moyaError = error as? MoyaError, let response = moyaError.response {
-                            if response.statusCode == 409 {
-                                self?.bottomSheetView.actionButton.stopAnimation()
-                                self?.bottomSheetView.displayErrorMessage("동일 이름의 폴더가 있어요!")
-                            } else {
-                                self?.bottomSheetView.actionButton.stopAnimation()
-                                SnackBar.shared.show(type: .errorMessage)
-                            }
-                        } else {
-                            self?.bottomSheetView.actionButton.stopAnimation()
-                            SnackBar.shared.show(type: .errorMessage)
-                        }
+        // 폴더 탭에서 이 시트는 **이름 수정 전용** 입니다.
+        // 새로 만드는 것은 '새 폴더/컬렉션 추가' 시트가 맡습니다.
+        bottomSheetView.onActionButtonTap = { [weak self] newName, _ in
+            guard let self, let target = self.renamingTarget else { return }
+
+            _Concurrency.Task {
+                do {
+                    self.bottomSheetView.actionButton.startAnimation()
+                    try await self.viewModel.rename(id: target.id, type: target.type, newName: newName)
+                    self.dismissKeyboard()
+                    self.bottomSheetView.actionButton.stopAnimation()
+                    self.hideBottomSheet()
+                } catch {
+                    self.bottomSheetView.actionButton.stopAnimation()
+                    if let moyaError = error as? MoyaError,
+                       let response = moyaError.response,
+                       response.statusCode == 409 {
+                        self.bottomSheetView.displayErrorMessage(
+                            target.type == .collection ? "동일 이름의 컬렉션이 있어요!" : "동일 이름의 폴더가 있어요!"
+                        )
+                    } else {
+                        SnackBar.shared.show(type: .errorMessage)
                     }
                 }
             }
         }
     }
     
-    /// 폴더 관련 바텀시트 노출
-    /// - Parameter folder: 폴더 정보 - nil이라면 '새 폴더 추가' / nil이 아니라면 '폴더명 수정'
-    private func showBottomSheet(for folder: FolderListResponse? = nil) {
+    /// 폴더·컬렉션 이름 수정 바텀시트 노출
+    private func showRenameSheet(id: Int, type: FolderEntryType, name: String) {
+        renamingTarget = (id: id, type: type)
+
         DispatchQueue.main.async {
             self.isBottomSheetPresented = true
             self.tabBarController?.tabBar.isHidden = true
             self.bottomSheetView.initView()
             
-            self.bottomSheetView.configure(with: folder)
+            if type == .collection {
+                self.bottomSheetView.configure(title: "컬렉션명 수정",
+                                               name: name,
+                                               actionTitle: Button.modify,
+                                               placeholder: "컬렉션명을 입력해 주세요.")
+            } else {
+                self.bottomSheetView.configure(with: FolderListResponse(id: id, folderName: name))
+            }
             UIView.animate(withDuration: 0.3) {
                 self.backgroundDimView.alpha = 1.0
                 self.bottomSheetView.snp.updateConstraints { make in
@@ -271,6 +264,7 @@ final class FolderViewController: UIViewController, ItemDetailDelegate {
     }
     
     private func hideBottomSheet() {
+        renamingTarget = nil
         DispatchQueue.main.async {
             self.isBottomSheetPresented = false
             self.tabBarController?.tabBar.isHidden = false
@@ -388,13 +382,24 @@ final class FolderViewController: UIViewController, ItemDetailDelegate {
             return
         }
 
-        // TODO: 컬렉션 생성 API 가 아직 없습니다. (#222)
-        // 나오면 폴더와 같은 모양으로 붙이면 됩니다.
-        //   - 성공    -> 목록 새로고침 후 시트 닫기
-        //   - 409     -> "동일 이름의 컬렉션이 있어요!" 를 시트 안에 표시
-        //   - 그 외   -> 공통 에러 스낵바
-        // 그때까지는 구독 중인 사람이 눌러도 만들어지지 않습니다.
-        SnackBar.shared.show(type: .errorMessage)
+        _Concurrency.Task {
+            do {
+                self.newFolderSheetView.actionButton.startAnimation()
+                try await self.viewModel.addCollection(name: name)
+                self.dismissKeyboard()
+                self.newFolderSheetView.actionButton.stopAnimation()
+                self.hideNewFolderSheet()
+            } catch {
+                self.newFolderSheetView.actionButton.stopAnimation()
+                if let moyaError = error as? MoyaError,
+                   let response = moyaError.response,
+                   response.statusCode == 409 {
+                    self.newFolderSheetView.displayErrorMessage("동일 이름의 컬렉션이 있어요!")
+                } else {
+                    SnackBar.shared.show(type: .errorMessage)
+                }
+            }
+        }
     }
 
     @objc func refreshItems() {
@@ -415,7 +420,7 @@ final class FolderViewController: UIViewController, ItemDetailDelegate {
 
 extension FolderViewController: UICollectionViewDelegate, UICollectionViewDataSource {
     func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
-        return viewModel.folders.count
+        return viewModel.entries.count
     }
     
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
@@ -423,30 +428,39 @@ extension FolderViewController: UICollectionViewDelegate, UICollectionViewDataSo
         // 프리페치는 목록이 줄어든 뒤에도 옛 인덱스로 셀을 요청할 수 있어, 범위를 벗어나면 빈 셀로 둡니다.
         let dequeued = collectionView.dequeueReusableCell(withReuseIdentifier: FolderCollectionViewCell.reuseIdentifier, for: indexPath)
         guard let cell = dequeued as? FolderCollectionViewCell,
-              viewModel.folders.indices.contains(indexPath.row) else {
+              viewModel.entries.indices.contains(indexPath.row) else {
             return dequeued
         }
 
-        let folder = viewModel.folders[indexPath.row]
-        cell.configure(with: folder)
+        let entry = viewModel.entries[indexPath.row]
+        cell.configure(with: entry)
 
         // etc 버튼 액션 설정
         cell.etcButtonAction = { [weak self] in
-            self?.presentActionSheet(for: folder)
+            self?.presentActionSheet(for: entry)
         }
 
         return cell
     }
     
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
-        guard viewModel.folders.indices.contains(indexPath.item) else { return }
-        let item = viewModel.folders[indexPath.item]
-        guard let folderId = item.id else {return}
-        
-        let folderTitle = item.folderName ?? ""
-        let folderDetailVC = FolderDetailViewController(folderId: String(folderId), folderTitle: folderTitle)
-        folderDetailVC.hidesBottomBarWhenPushed = true
-        self.navigationController?.pushViewController(folderDetailVC, animated: true)
+        guard viewModel.entries.indices.contains(indexPath.item) else { return }
+        let entry = viewModel.entries[indexPath.item]
+        // 아직 모르는 종류라면 들어갈 화면이 없어 아무 일도 하지 않습니다.
+        guard let id = entry.id, let type = entry.type else { return }
+        let title = entry.name ?? ""
+
+        switch type {
+        case .collection:
+            // 컬렉션 안에는 폴더만 들어 있어, 아이템 목록이 아니라 폴더 목록으로 들어갑니다.
+            let collectionDetailVC = CollectionDetailViewController(collectionId: id, collectionTitle: title)
+            collectionDetailVC.hidesBottomBarWhenPushed = true
+            self.navigationController?.pushViewController(collectionDetailVC, animated: true)
+        case .folder:
+            let folderDetailVC = FolderDetailViewController(folderId: String(id), folderTitle: title)
+            folderDetailVC.hidesBottomBarWhenPushed = true
+            self.navigationController?.pushViewController(folderDetailVC, animated: true)
+        }
     }
     
     func collectionView(_ collectionView: UICollectionView,
