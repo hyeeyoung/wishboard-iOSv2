@@ -8,18 +8,30 @@
 import UIKit
 import SnapKit
 import Then
+import Combine
 import Core
 
 /// 마이페이지 > 결제 내역. (#228)
 ///
-/// **아직 목록은 없습니다.** 서버에 결제 내역 API 가 없어서, 지금은 어떤 상태든
-/// 빈 화면만 보여 줍니다. API 가 나오면 이 화면에 목록을 얹으면 됩니다.
+/// 맨 위에 지금 구독 상태를 알려 주는 카드를 두고, 그 아래로 결제·환불 내역을 월별로 봅니다.
+/// 한 건을 누르면 상세로 들어갑니다.
 ///
-/// 빈 화면에 '구매 복원' 을 둔 이유는, 결제는 했는데 내역이 안 보이는 사람이
-/// 가장 먼저 눌러 볼 곳이기 때문입니다. 기기를 바꿨거나 앱을 지웠다 깐 경우입니다.
+/// 결제와 환불, 해지는 모두 스토어에서 이뤄집니다. 이 화면에서 할 수 있는 일은
+/// 지난 일을 확인하는 것과, 스토어로 가는 길을 알려 주는 것뿐입니다.
 final class PaymentHistoryViewController: UIViewController, ToolBarDelegate {
 
+    private let viewModel = PaymentHistoryViewModel()
+    private var cancellables = Set<AnyCancellable>()
+
     private let toolBar = ToolBar()
+
+    private let tableView = UITableView(frame: .zero, style: .plain).then {
+        $0.separatorStyle = .none
+        $0.backgroundColor = .white
+        $0.showsVerticalScrollIndicator = false
+        $0.sectionHeaderTopPadding = 0
+    }
+    private let summaryCard = PaymentSummaryCardView()
 
     private let emptyLabel = UILabel().then {
         $0.text = """
@@ -32,7 +44,26 @@ final class PaymentHistoryViewController: UIViewController, ToolBarDelegate {
         $0.numberOfLines = 0
     }
 
+    /// 하단 회색 안내 상자. 보여 줄 내역이 있을 때만 붙습니다.
+    private let noticeLabel = UILabel().then { $0.numberOfLines = 0 }
+    private let noticeBox = UIView().then {
+        $0.backgroundColor = .gray_50
+        $0.layer.cornerRadius = 12
+    }
+
     private let restoreButton = UIButton(type: .system)
+    private let cancelButton = UIButton(type: .system)
+    private let linkStack = UIStackView().then {
+        $0.axis = .horizontal
+        $0.spacing = 16
+        $0.alignment = .center
+    }
+    private let linkRow = UIView()
+    private let footerStack = UIStackView().then {
+        $0.axis = .vertical
+        $0.alignment = .fill
+        $0.spacing = 16
+    }
 
     /// 복원 요청이 끝나기 전에 다시 눌리는 것을 막습니다.
     private var isRestoring = false
@@ -46,32 +77,164 @@ final class PaymentHistoryViewController: UIViewController, ToolBarDelegate {
         toolBar.delegate = self
 
         emptyLabel.setTypoStyleWithMultiLine(typoStyle: .SuitD2)
-        setRestoreTitle("구매 복원")
+        setUnderlinedTitle(restoreButton, "구매 복원")
+        setUnderlinedTitle(cancelButton, "구독 해지")
 
-        view.addSubview(toolBar)
-        view.addSubview(emptyLabel)
-        view.addSubview(restoreButton)
+        tableView.dataSource = self
+        tableView.delegate = self
+        tableView.register(PaymentHistoryCell.self,
+                           forCellReuseIdentifier: PaymentHistoryCell.reuseIdentifier)
+        tableView.register(PaymentHistorySectionHeaderView.self,
+                           forHeaderFooterViewReuseIdentifier: PaymentHistorySectionHeaderView.reuseIdentifier)
+
+        setupLayout()
+        bind()
+
+        restoreButton.addTarget(self, action: #selector(restoreTapped), for: .touchUpInside)
+        cancelButton.addTarget(self, action: #selector(cancelTapped), for: .touchUpInside)
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        // 스토어에서 해지하고 돌아왔을 수 있어, 들어올 때마다 서버에 다시 묻습니다.
+        viewModel.fetchMembership()
+        viewModel.fetch(reset: true)
+    }
+
+    private func setupLayout() {
+        noticeBox.addSubview(noticeLabel)
+        noticeLabel.snp.makeConstraints { make in
+            make.edges.equalToSuperview().inset(16)
+        }
+
+        [restoreButton, cancelButton].forEach { linkStack.addArrangedSubview($0) }
+        linkRow.addSubview(linkStack)
+        linkStack.snp.makeConstraints { make in
+            make.centerX.top.bottom.equalToSuperview()
+            make.leading.greaterThanOrEqualToSuperview()
+        }
+
+        [noticeBox, linkRow].forEach { footerStack.addArrangedSubview($0) }
+
+        [toolBar, tableView, emptyLabel, footerStack].forEach { view.addSubview($0) }
 
         toolBar.snp.makeConstraints { make in
             make.top.equalTo(view.safeAreaLayoutGuide)
             make.horizontalEdges.equalToSuperview()
         }
+        footerStack.snp.makeConstraints { make in
+            make.horizontalEdges.equalToSuperview().inset(20)
+            make.bottom.equalTo(view.safeAreaLayoutGuide).offset(-20)
+        }
+        tableView.snp.makeConstraints { make in
+            make.top.equalTo(toolBar.snp.bottom)
+            make.horizontalEdges.equalToSuperview()
+            make.bottom.equalTo(footerStack.snp.top).offset(-12)
+        }
         emptyLabel.snp.makeConstraints { make in
-            make.center.equalToSuperview()
+            make.centerX.equalToSuperview()
+            make.centerY.equalTo(tableView)
             make.horizontalEdges.equalToSuperview().inset(20)
         }
-        restoreButton.snp.makeConstraints { make in
-            make.centerX.equalToSuperview()
-            make.bottom.equalTo(view.safeAreaLayoutGuide).offset(-20)
-            make.height.equalTo(44)
+    }
+
+    private func bind() {
+        viewModel.$sections
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self = self else { return }
+                self.tableView.reloadData()
+                self.updateEmptyState()
+            }
+            .store(in: &cancellables)
+
+        viewModel.$summary
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] model in self?.updateSummaryCard(model) }
+            .store(in: &cancellables)
+
+        viewModel.$canCancel
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] canCancel in self?.cancelButton.isHidden = !canCancel }
+            .store(in: &cancellables)
+
+        viewModel.$storeName
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] storeName in
+                guard let self = self else { return }
+                self.noticeLabel.text =
+                    "결제와 환불은 \(storeName)에서 처리돼요. 환불은 \(storeName) 구매 내역에서 요청할 수 있어요."
+                self.noticeLabel.textColor = .gray_200
+                self.noticeLabel.setTypoStyleWithMultiLine(typoStyle: .SuitD3)
+            }
+            .store(in: &cancellables)
+
+        viewModel.$isInitialLoading
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] isLoading in
+                guard let container = self?.view else { return }
+                if isLoading {
+                    LoadingView.show(in: container)
+                } else {
+                    LoadingView.hide(in: container)
+                }
+            }
+            .store(in: &cancellables)
+    }
+
+    /// 내역이 하나도 없으면 목록 대신 안내 문구를 보여 줍니다.
+    ///
+    /// 그때는 하단 회색 상자도 지웁니다. 아직 결제한 적이 없는 사람에게 환불 안내는
+    /// 알려 줄 것이 못 됩니다. '구매 복원' 만 남겨 두면 됩니다.
+    private func updateEmptyState() {
+        let isEmpty = viewModel.isEmpty
+        emptyLabel.isHidden = !isEmpty
+        tableView.isHidden = isEmpty
+        noticeBox.isHidden = isEmpty
+    }
+
+    /// 구독 중일 때만 목록 맨 위에 카드를 답니다.
+    ///
+    /// `tableHeaderView` 는 오토레이아웃으로 높이를 잡아 주지 않아, 직접 재어 넣습니다.
+    private func updateSummaryCard(_ model: PaymentSummaryCardView.Model?) {
+        guard let model = model else {
+            tableView.tableHeaderView = nil
+            return
         }
 
-        restoreButton.addTarget(self, action: #selector(restoreTapped), for: .touchUpInside)
+        summaryCard.configure(with: model)
+
+        let container = UIView()
+        container.addSubview(summaryCard)
+        summaryCard.snp.remakeConstraints { make in
+            make.top.equalToSuperview().offset(16)
+            make.horizontalEdges.equalToSuperview().inset(20)
+            make.bottom.equalToSuperview().offset(-8)
+        }
+
+        let width = tableView.bounds.width > 0 ? tableView.bounds.width : view.bounds.width
+        container.frame = CGRect(x: 0, y: 0, width: width, height: 0)
+        container.layoutIfNeeded()
+        let height = container.systemLayoutSizeFitting(
+            CGSize(width: width, height: UIView.layoutFittingCompressedSize.height),
+            withHorizontalFittingPriority: .required,
+            verticalFittingPriority: .fittingSizeLevel).height
+        container.frame = CGRect(x: 0, y: 0, width: width, height: height)
+
+        tableView.tableHeaderView = container
+    }
+
+    /// 밑줄 친 글씨. `setTitle` 로는 밑줄을 못 넣어 속성 문자열을 씁니다.
+    private func setUnderlinedTitle(_ button: UIButton, _ title: String) {
+        button.setAttributedTitle(
+            PaywallViewController.underlined(title, typo: .SuitD2, color: .gray_300), for: .normal)
     }
 
     func leftNaviItemTap() {
         navigationController?.popViewController(animated: true)
     }
+
+    // MARK: - 구매 복원
 
     /// 복원이 거절됐을 때 띄울 스낵바.
     private static func rejectionSnackBar(_ message: String?) -> SnackBarType {
@@ -79,15 +242,6 @@ final class PaymentHistoryViewController: UIViewController, ToolBarDelegate {
             return .verifyConflict
         }
         return .custom(message)
-    }
-
-    /// 밑줄 친 글씨. `setTitle` 로는 밑줄을 못 넣어 속성 문자열을 씁니다.
-    private func setRestoreTitle(_ title: String) {
-        restoreButton.setAttributedTitle(NSAttributedString(string: title, attributes: [
-            .font: TypoStyle.SuitD2.font as Any,
-            .foregroundColor: UIColor.gray_300,
-            .underlineStyle: NSUnderlineStyle.single.rawValue,
-        ]), for: .normal)
     }
 
     /// 구매 복원.
@@ -98,7 +252,7 @@ final class PaymentHistoryViewController: UIViewController, ToolBarDelegate {
         guard !isRestoring else { return }
         isRestoring = true
 
-        Task { @MainActor [weak self] in
+        _Concurrency.Task { @MainActor [weak self] in
             guard let self = self else { return }
             defer { self.isRestoring = false }
 
@@ -106,6 +260,9 @@ final class PaymentHistoryViewController: UIViewController, ToolBarDelegate {
                 switch try await SubscriptionStore.shared.restore() {
                 case .restored:
                     SnackBar.shared.show(type: .restoreSubscriptionSuccess)
+                    // 복원으로 구독이 붙었으면 내역도 달라집니다.
+                    self.viewModel.fetchMembership()
+                    self.viewModel.fetch(reset: true)
                 case .empty:
                     SnackBar.shared.show(type: .restoreSubscriptionEmpty)
                 case .rejected(let message):
@@ -117,5 +274,79 @@ final class PaymentHistoryViewController: UIViewController, ToolBarDelegate {
                 SnackBar.shared.show(type: .errorMessage)
             }
         }
+    }
+
+    // MARK: - 구독 해지
+
+    /// 해지는 결제한 스토어에서만 됩니다. 결제 유도 화면과 같은 처리입니다.
+    @objc private func cancelTapped() {
+        switch SubscriptionStore.shared.purchasedStore {
+        case .none, .some(.apple):
+            break
+        case .some(.google):
+            SnackBar.shared.show(type: .cancelOnGooglePlay)
+            return
+        case .some(.other):
+            SnackBar.shared.show(type: .cancelOnOtherStore)
+            return
+        }
+
+        let sheet = CancelSubscriptionBottomSheet()
+        sheet.onConfirmCancel = { [weak self] in
+            _Concurrency.Task { @MainActor in
+                guard let self = self else { return }
+                await SubscriptionStore.shared.openManageSubscriptions()
+
+                // 해지해도 결제한 기간이 끝날 때까지는 구독 권한이 남습니다.
+                // 그래서 권한이 아니라 자동 갱신이 꺼졌는지를 봅니다.
+                guard await SubscriptionStore.shared.willAutoRenew() == false else { return }
+
+                SnackBar.shared.show(type: .subscriptionCancelled)
+                // 해지하면 카드의 '다음 결제일' 이 사라집니다. 서버에 다시 묻습니다.
+                self.viewModel.fetchMembership()
+            }
+        }
+        sheet.modalPresentationStyle = .overFullScreen
+        present(sheet, animated: false)
+    }
+}
+
+// MARK: - 목록
+
+extension PaymentHistoryViewController: UITableViewDataSource, UITableViewDelegate {
+
+    func numberOfSections(in tableView: UITableView) -> Int {
+        viewModel.sections.count
+    }
+
+    func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+        viewModel.sections[section].items.count
+    }
+
+    func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
+        let header = tableView.dequeueReusableHeaderFooterView(
+            withIdentifier: PaymentHistorySectionHeaderView.reuseIdentifier)
+        (header as? PaymentHistorySectionHeaderView)?.configure(title: viewModel.sections[section].title)
+        return header
+    }
+
+    func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        let cell = tableView.dequeueReusableCell(
+            withIdentifier: PaymentHistoryCell.reuseIdentifier, for: indexPath)
+        if let cell = cell as? PaymentHistoryCell, let payment = viewModel.item(at: indexPath) {
+            cell.configure(with: payment)
+        }
+        return cell
+    }
+
+    func tableView(_ tableView: UITableView, willDisplay cell: UITableViewCell, forRowAt indexPath: IndexPath) {
+        viewModel.loadNextIfNeeded(indexPath: indexPath)
+    }
+
+    func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+        // 상세는 결제 건 번호로 다시 받아 옵니다. 번호가 없으면 들어갈 수 없습니다.
+        guard let id = viewModel.item(at: indexPath)?.id else { return }
+        navigationController?.pushViewController(PaymentDetailViewController(paymentId: id),
+                                                 animated: true)
     }
 }
