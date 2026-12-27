@@ -14,11 +14,14 @@ import Core
 public protocol ToolBarDelegate: AnyObject {
     func leftNaviItemTap()
     func itemSelectNaviItemTap()
+    func addNaviItemTap()
 }
 
 public extension ToolBarDelegate {
     /// 우측 아이템 다중 선택 버튼을 사용하는 화면에서만 구현합니다.
     func itemSelectNaviItemTap() {}
+    /// 우측 '+' 버튼을 사용하는 화면(컬렉션 상세)에서만 구현합니다.
+    func addNaviItemTap() {}
 }
 
 final public class ToolBar: UIView {
@@ -43,6 +46,14 @@ final public class ToolBar: UIView {
         $0.setImage(Image.tabBarCheck, for: .normal)
         $0.isHidden = true
     }
+
+    /// 폴더 추가 '+' 버튼 (컬렉션 상세에서만 노출)
+    ///
+    /// 다중 선택 버튼과 같은 자리에 둡니다. 두 버튼을 함께 쓰는 화면은 없습니다.
+    private let addButton = UIButton().then {
+        $0.setImage(Image.newFolder, for: .normal)
+        $0.isHidden = true
+    }
     
     // MARK: - Initializer
     public init() {
@@ -63,6 +74,7 @@ final public class ToolBar: UIView {
         addSubview(backButton)
         addSubview(titleLabel)
         addSubview(itemSelectButton)
+        addSubview(addButton)
     }
     
     private func setupConstraints() {
@@ -86,12 +98,19 @@ final public class ToolBar: UIView {
             make.centerY.equalToSuperview()
             make.width.height.equalTo(24)
         }
+
+        addButton.snp.makeConstraints { make in
+            make.trailing.equalTo(itemSelectButton)
+            make.centerY.equalToSuperview()
+            make.width.height.equalTo(24)
+        }
     }
     
     // MARK: - Setup Actions
     private func setupActions() {
         backButton.addTarget(self, action: #selector(backButtonTapped), for: .touchUpInside)
         itemSelectButton.addTarget(self, action: #selector(itemSelectButtonTapped), for: .touchUpInside)
+        addButton.addTarget(self, action: #selector(addButtonTapped), for: .touchUpInside)
     }
 
     // MARK: - Button Actions
@@ -101,6 +120,10 @@ final public class ToolBar: UIView {
     
     @objc private func itemSelectButtonTapped() {
         delegate?.itemSelectNaviItemTap()
+    }
+
+    @objc private func addButtonTapped() {
+        delegate?.addNaviItemTap()
     }
     
     /// 가운데 제목을 보이거나 숨깁니다.
@@ -121,9 +144,12 @@ final public class ToolBar: UIView {
         }
     }
 
-    public func configure(title: String, showsItemSelectButton: Bool = false) {
+    public func configure(title: String,
+                          showsItemSelectButton: Bool = false,
+                          showsAddButton: Bool = false) {
         self.titleLabel.text = title
         self.itemSelectButton.isHidden = !showsItemSelectButton
+        self.addButton.isHidden = !showsAddButton
         
         self.snp.makeConstraints { make in
             make.height.equalTo(42)

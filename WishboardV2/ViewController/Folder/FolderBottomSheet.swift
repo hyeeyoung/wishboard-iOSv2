@@ -65,6 +65,8 @@ final class FolderBottomSheet: UIView {
     var onClose: (() -> Void)?
     var onActionButtonTap: ((String, FolderListResponse?) -> Void)?
     private var folder: FolderListResponse?
+    /// 시트 높이 제약을 이미 걸었는지. 같은 제약이 쌓이지 않게 합니다.
+    private var hasAppliedSheetHeight = false
     
     // MARK: - Initializer
     override init(frame: CGRect) {
@@ -244,9 +246,7 @@ final class FolderBottomSheet: UIView {
     }
     
     func configure(with folder: FolderListResponse?) {
-        self.snp.makeConstraints { make in
-            make.height.equalToSuperview().multipliedBy(0.4)
-        }
+        applySheetHeight()
         
         self.folder = folder
         if let folder = folder {
@@ -260,9 +260,49 @@ final class FolderBottomSheet: UIView {
             actionButton.setTitle(Button.add, for: .normal)
             self.updateActionButtonState(isEnabled: false)
         }
+        applyPlaceholder("폴더명을 입력해주세요.")
         textCountLabel.text = "(\(textField.text?.count ?? 0)/\(maxTextLength))자"
         errorMessageLabel.isHidden = true
         actionButton.stopAnimation()
+    }
+
+    /// 폴더가 아닌 대상(컬렉션)의 이름을 다룰 때 씁니다. (#222)
+    ///
+    /// 폴더용 `configure(with:)` 와 달리 `onActionButtonTap` 의 두 번째 인자는 늘 nil 입니다.
+    /// 무엇을 고치는 중인지는 이 시트를 띄운 화면이 들고 있어야 합니다.
+    func configure(title: String, name: String, actionTitle: String, placeholder: String) {
+        applySheetHeight()
+
+        self.folder = nil
+        titleLabel.text = title
+        textField.text = name
+        actionButton.setTitle(actionTitle, for: .normal)
+        applyPlaceholder(placeholder)
+        self.updateActionButtonState(isEnabled: !name.isEmpty)
+        textCountLabel.text = "(\(name.count)/\(maxTextLength))자"
+        errorMessageLabel.isHidden = true
+        actionButton.stopAnimation()
+    }
+
+    /// 시트 높이는 한 번만 겁니다.
+    ///
+    /// 시트는 닫았다 다시 열리므로 `configure` 가 여러 번 불립니다. 그때마다
+    /// 같은 제약을 새로 걸면 똑같은 제약이 계속 쌓입니다.
+    private func applySheetHeight() {
+        guard !hasAppliedSheetHeight else { return }
+        hasAppliedSheetHeight = true
+        self.snp.makeConstraints { make in
+            make.height.equalToSuperview().multipliedBy(0.4)
+        }
+    }
+
+    private func applyPlaceholder(_ placeholder: String) {
+        textField.attributedPlaceholder = NSAttributedString(
+            string: placeholder,
+            attributes: [
+                .foregroundColor: UIColor.gray_300
+            ]
+        )
     }
 }
 
