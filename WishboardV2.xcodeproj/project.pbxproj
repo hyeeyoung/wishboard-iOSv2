@@ -16,6 +16,7 @@
 		BD10A1C73F2E4D8B91C60210 /* NewFolderOrCollectionBottomSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD10A1C73F2E4D8B91C60110 /* NewFolderOrCollectionBottomSheet.swift */; };
 		BD10A1C73F2E4D8B91C60206 /* SubscriptionTermsViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD10A1C73F2E4D8B91C60106 /* SubscriptionTermsViewController.swift */; };
 		ADB0A1C73F2E4D8B91C60052 /* InterstitialAdManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADB0A1C73F2E4D8B91C60051 /* InterstitialAdManager.swift */; };
+		ADB0A1C73F2E4D8B91C60072 /* NativeAdFullScreenViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADB0A1C73F2E4D8B91C60071 /* NativeAdFullScreenViewController.swift */; };
 		CAFE4645E04DB8C952C544DF /* SubscriptionTestFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAFEDDAB9C0690AC34C5806A /* SubscriptionTestFormatter.swift */; };
 		CAFEE65EF8B1D0A659BAF1B5 /* SubscriptionTestServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAFEBA198DCE3F9A2DC5E704 /* SubscriptionTestServer.swift */; };
 		CAFE2EC0D6B7289FB6326E46 /* SubscriptionTestViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAFE5DBBC51BA023CAD17783 /* SubscriptionTestViewModel.swift */; };
@@ -287,6 +288,7 @@
 		BD10A1C73F2E4D8B91C60110 /* NewFolderOrCollectionBottomSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewFolderOrCollectionBottomSheet.swift; sourceTree = "<group>"; };
 		BD10A1C73F2E4D8B91C60106 /* SubscriptionTermsViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionTermsViewController.swift; sourceTree = "<group>"; };
 		ADB0A1C73F2E4D8B91C60051 /* InterstitialAdManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InterstitialAdManager.swift; sourceTree = "<group>"; };
+		ADB0A1C73F2E4D8B91C60071 /* NativeAdFullScreenViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeAdFullScreenViewController.swift; sourceTree = "<group>"; };
 		CAFEDDAB9C0690AC34C5806A /* SubscriptionTestFormatter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionTestFormatter.swift; sourceTree = "<group>"; };
 		CAFEBA198DCE3F9A2DC5E704 /* SubscriptionTestServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionTestServer.swift; sourceTree = "<group>"; };
 		CAFE5DBBC51BA023CAD17783 /* SubscriptionTestViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionTestViewModel.swift; sourceTree = "<group>"; };
@@ -532,6 +534,7 @@
 				CAFEC4BF08CD154C31FFEFDB /* Subscription */,
 				230DE2982D6B06AA00B7BCE7 /* UIImageViewExtension.swift */,
 				ADB0A1C73F2E4D8B91C60051 /* InterstitialAdManager.swift */,
+				ADB0A1C73F2E4D8B91C60071 /* NativeAdFullScreenViewController.swift */,
 				23AB1F000000000000000001 /* LinkMetadataLoader.swift */,
 				23AB1F000000000000000051 /* BannerSupport.swift */,
 				23AB1F000000000000000061 /* DeeplinkRouter.swift */,
@@ -1436,6 +1439,7 @@
 				BD10A1C73F2E4D8B91C60210 /* NewFolderOrCollectionBottomSheet.swift in Sources */,
 				BD10A1C73F2E4D8B91C60206 /* SubscriptionTermsViewController.swift in Sources */,
 				ADB0A1C73F2E4D8B91C60052 /* InterstitialAdManager.swift in Sources */,
+				ADB0A1C73F2E4D8B91C60072 /* NativeAdFullScreenViewController.swift in Sources */,
 				CAFE4645E04DB8C952C544DF /* SubscriptionTestFormatter.swift in Sources */,
 				CAFEE65EF8B1D0A659BAF1B5 /* SubscriptionTestServer.swift in Sources */,
 				CAFE2EC0D6B7289FB6326E46 /* SubscriptionTestViewModel.swift in Sources */,
