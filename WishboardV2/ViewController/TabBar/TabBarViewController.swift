@@ -116,9 +116,11 @@ class TabBarViewController: UITabBarController {
             do {
                 let data = try await GetUserInfoUseCase().execute()
 
-                // 구독 여부는 **위시보드 계정**에 관한 사실이라 서버가 1순위입니다.
-                // `membership.plan` 이 "PLUS" 여야 구독 중입니다. 구독한 적이 없으면
-                // membership 이 통째로 안 내려와서 nil 이 넘어가고, 그것도 "구독 아님" 입니다.
+                // 구독 여부도 체험 이력도 **위시보드 계정**에 관한 사실이라 서버가 1순위입니다.
+                // `plan` 이 FREE 가 아니면 구독 중입니다. 등급이 늘어날 수 있어서
+                // "PLUS 인가" 가 아니라 "FREE 가 아닌가" 로 봅니다.
+                // 구독한 적이 없으면 membership 이 통째로 안 내려와서 nil 이 넘어가고,
+                // 그것도 "구독 아님" 입니다.
                 //
                 // 조회에 실패하면 catch 로 빠져서 안 부릅니다. 부르면 구독자를 미구독으로 떨어뜨려요.
                 //
@@ -126,12 +128,9 @@ class TabBarViewController: UITabBarController {
                 SubscriptionStore.shared.applyServerMembership(
                     plan: data.membership?.plan,
                     store: data.membership?.store,
-                    appAccountToken: data.membership?.appAccountToken)
-
-                // TODO: 체험 관련(`membership.freeTrial`)은 홀딩입니다.
-                // 판단에 필요한 플래그가 두 개인데(지금 체험 중인가 / 써 본 적 있는가)
-                // 서버는 하나만 주고, 그게 어느 쪽인지도 확정 전입니다. 서버 작업이 끝나면
-                // `SubscriptionStore.applyServerTrialInfo(_:)` 로 여기서 같이 넘기면 됩니다.
+                    appAccountToken: data.membership?.appAccountToken,
+                    period: data.membership?.period,
+                    freeTrialStatus: data.membership?.freeTrialStatus)
 
                 guard UserManager.profileImageUrl != data.profileImgUrl else { return }
                 UserManager.profileImageUrl = data.profileImgUrl
