@@ -39,7 +39,7 @@ final class ShareViewModel {
     @discardableResult
     func fetchItem(link: String, hostView: UIView?) async throws -> ParsedItemInfo {
         do {
-            let usecase = ParseItemUrlUseCase()
+            let usecase = ParseItemUrlV3UseCase()
             let data = try await usecase.execute(link: link)
 
             var parsed = ParsedItemInfo(name: data?.itemName,
@@ -103,9 +103,9 @@ final class ShareViewModel {
     }
     
     /// 아이템 추가
-    func addItem(item: RequestItemDTO) async throws {
+    func addItem(item: RequestItemV3DTO) async throws {
         do {
-            let usecase = AddItemUseCase()
+            let usecase = AddItemV3UseCase()
             _ = try await usecase.execute(type: .parsing, item: item)
         } catch {
             throw error

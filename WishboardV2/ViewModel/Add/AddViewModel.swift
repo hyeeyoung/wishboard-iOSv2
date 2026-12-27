@@ -69,7 +69,7 @@ final class AddViewModel {
     /// - Parameter hostView: 숨긴 웹뷰를 끼워 넣을 뷰
     /// - Returns: 보완까지 했는데도 못 가져온 경우 `isEmpty` 가 true 인 값
     func parseItem(link: String, hostView: UIView?) async throws -> ParsedItemInfo {
-        let usecase = ParseItemUrlUseCase()
+        let usecase = ParseItemUrlV3UseCase()
         let response = try await usecase.execute(link: link)
 
         var parsed = ParsedItemInfo(name: response?.itemName,
@@ -104,7 +104,8 @@ final class AddViewModel {
         do {
             let itemName = self.itemName
             let originPrice = FormatManager.shared.priceToStr(price: self.itemPrice)
-            guard let itemPrice = Int(originPrice) else {
+            // v3 는 가격이 Decimal 입니다. 입력란은 숫자만 남기므로 소수점은 들어오지 않습니다.
+            guard let itemPrice = Decimal(string: originPrice) else {
                 throw UploadItemError.invalidPrice
             }
             let selectedFolderId = self.selectedFolderId
@@ -115,17 +116,19 @@ final class AddViewModel {
             let notiType = self.convertNotiTypeToEnum(input: self.selectedAlarmType)
             let notiDate = self.convertKoreanShortDateTimeToFullFormat(self.selectedAlarmDate ?? "")
               
-            let item = RequestItemDTO(folderId: selectedFolderId,
-                                      photos: itemImages,
-                                      itemName: itemName,
-                                      itemPrice: itemPrice,
-                                      itemURL: itemURL,
-                                      itemMemo: itemMemo,
-                                      itemNotificationType: notiType,
-                                      itemNotificationDate: notiDate)
+            // 통화를 고르는 UI 가 아직 없어 itemCurrency 는 보내지 않습니다. (서버가 KRW 로 저장)
+            let item = RequestItemV3DTO(folderId: selectedFolderId,
+                                        photos: itemImages,
+                                        itemName: itemName,
+                                        itemPrice: itemPrice,
+                                        itemURL: itemURL,
+                                        itemMemo: itemMemo,
+                                        itemNotificationType: notiType,
+                                        itemNotificationDate: notiDate)
             
-            let usecase = AddItemUseCase()
-            return try await usecase.execute(type: .manual, item: item)
+            let usecase = AddItemV3UseCase()
+            let response = try await usecase.execute(type: .manual, item: item)
+            return WishListResponse(response)
         } catch {
             throw error
         }
@@ -135,7 +138,8 @@ final class AddViewModel {
         do {
             let itemName = self.itemName
             let originPrice = FormatManager.shared.priceToStr(price: self.itemPrice)
-            guard let itemPrice = Int(originPrice) else {
+            // v3 는 가격이 Decimal 입니다. 입력란은 숫자만 남기므로 소수점은 들어오지 않습니다.
+            guard let itemPrice = Decimal(string: originPrice) else {
                 throw UploadItemError.invalidPrice
             }
             let selectedFolderId = self.selectedFolderId
@@ -150,19 +154,20 @@ final class AddViewModel {
                 throw UploadItemError.invalidIfImageChanged
             }
             
-            let item = RequestItemDTO(folderId: selectedFolderId,
-                                      photos: itemImages,
-                                      itemName: itemName,
-                                      itemPrice: itemPrice,
-                                      itemURL: itemURL,
-                                      itemMemo: itemMemo,
-                                      itemNotificationType: notiType,
-                                      itemNotificationDate: notiDate,
-                                      version: version,
-                                      imageChanged: imageChanged)
+            // 통화를 고르는 UI 가 아직 없어 itemCurrency 는 보내지 않습니다. (서버가 KRW 로 저장)
+            let item = RequestItemV3DTO(folderId: selectedFolderId,
+                                        photos: itemImages,
+                                        itemName: itemName,
+                                        itemPrice: itemPrice,
+                                        itemURL: itemURL,
+                                        itemMemo: itemMemo,
+                                        itemNotificationType: notiType,
+                                        itemNotificationDate: notiDate,
+                                        version: version,
+                                        imageChanged: imageChanged)
             
-            let usecase = ModifyItemUseCase()
-            _ = try await usecase.execute(idx: idx, item: item)
+            let usecase = ModifyItemV3UseCase()
+            _ = try await usecase.execute(id: idx, item: item)
         } catch {
             throw error
         }

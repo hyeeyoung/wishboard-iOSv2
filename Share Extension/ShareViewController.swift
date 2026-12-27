@@ -400,7 +400,8 @@ class ShareViewController: UIViewController {
         
         guard let itemName = shareView.itemNameTextField.text else { return }
         let originPrice = FormatManager.shared.priceToStr(price: shareView.itemPriceTextField.text ?? "")
-        guard let itemPrice = Int(originPrice) else { return }
+        // v3 는 가격이 Decimal 입니다. 입력란은 숫자만 남기므로 소수점은 들어오지 않습니다.
+        guard let itemPrice = Decimal(string: originPrice) else { return }
         let selectedFolderId = shareView.selectedFolderId
         
         var itemImage: [Data]?
@@ -408,14 +409,15 @@ class ShareViewController: UIViewController {
             itemImage = [imageToData]
         }
         
-        let itemDTO = RequestItemDTO(folderId: selectedFolderId, 
-                                     photos: itemImage,
-                                     itemName: itemName,
-                                     itemPrice: itemPrice,
-                                     itemURL: self.link,
-                                     itemMemo: nil,
-                                     itemNotificationType: viewModel.convertNotiTypeToEnum(),
-                                     itemNotificationDate: viewModel.convertKoreanShortDateTimeToFullFormat())
+        // 통화를 고르는 UI 가 아직 없어 itemCurrency 는 보내지 않습니다. (서버가 KRW 로 저장)
+        let itemDTO = RequestItemV3DTO(folderId: selectedFolderId,
+                                       photos: itemImage,
+                                       itemName: itemName,
+                                       itemPrice: itemPrice,
+                                       itemURL: self.link,
+                                       itemMemo: nil,
+                                       itemNotificationType: viewModel.convertNotiTypeToEnum(),
+                                       itemNotificationDate: viewModel.convertKoreanShortDateTimeToFullFormat())
         
         Task {
             do {
@@ -435,7 +437,15 @@ class ShareViewController: UIViewController {
                 shareView.completeButton.stopAnimation()
                 shareView.isUserInteractionEnabled = true
                 shareView.completeButton.isEnabled = false
-                SnackBar(in: self).show(type: .errorMessage)
+                // 구독이 필요한 폴더(컬렉션 안 폴더)에 담으려 한 경우입니다.
+                // 익스텐션에서는 결제 유도 화면을 띄울 수 없어, 서버가 준 사유를 그대로 보여 줍니다.
+                if error.httpStatusCode == 403,
+                   error.apiError?.code == "MEMBERSHIP_REQUIRED",
+                   let message = error.apiError?.message {
+                    SnackBar(in: self).show(type: .custom(message))
+                } else {
+                    SnackBar(in: self).show(type: .errorMessage)
+                }
                 throw error
             }
         }

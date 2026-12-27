@@ -217,7 +217,22 @@ final class ItemDetailViewController: UIViewController {
             
             if let folderId = folderId {
                 Task {
-                    try await self.viewModel.modifyItemFolder(folderId: folderId)
+                    do {
+                        try await self.viewModel.modifyItemFolder(folderId: folderId)
+                    } catch {
+                        // 구독이 필요한 폴더(컬렉션 안 폴더)로 옮기려 한 경우입니다.
+                        //
+                        // 폴더 목록에서 `hidden=true` 를 걸러 내면 여기까지 올 일이 거의 없습니다.
+                        // 그 전까지의 방어막이고, 걸러 낸 뒤에는 구독 상태가 어긋난 순간에만
+                        // 닿는 자리라 결제 유도 화면까지 띄우지 않고 사유만 알려 줍니다.
+                        guard error.httpStatusCode == 403,
+                              error.apiError?.code == "MEMBERSHIP_REQUIRED" else { throw error }
+                        if let message = error.apiError?.message, !message.isEmpty {
+                            SnackBar.shared.show(type: .custom(message))
+                        } else {
+                            SnackBar.shared.show(type: .errorMessage)
+                        }
+                    }
                 }
             } else if let currentFolderId = self.viewModel.item?.folderId {
                 // 지정되어 있던 폴더를 다시 골라 해제한 경우입니다.

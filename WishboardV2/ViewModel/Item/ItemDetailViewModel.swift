@@ -24,11 +24,12 @@ final class ItemDetailViewModel {
     func fetchItemDetail() async throws {
         do {
             guard let itemId = self.itemId else { return }
-            let usecase = GetItemDetailUseCase()
+            let usecase = GetItemDetailV3UseCase()
             let data = try await usecase.execute(id: itemId)
             
             DispatchQueue.main.async {
-                self.item = data
+                // 목록 화면과 모델을 맞추려고 v2 모델로 옮겨 담습니다.
+                self.item = WishListResponse(data)
             }
         } catch {
             throw error
@@ -56,7 +57,7 @@ final class ItemDetailViewModel {
     func removeItemFolder(folderId: Int) async throws {
         do {
             guard let itemId = self.itemId else { return }
-            let usecase = RemoveItemFolderUseCase()
+            let usecase = RemoveItemFolderV3UseCase()
             let _ = try await usecase.execute(itemId: itemId, folderId: folderId)
 
             try await self.fetchItemDetail()
@@ -69,7 +70,7 @@ final class ItemDetailViewModel {
     func modifyItemFolder(folderId: Int) async throws {
         do {
             guard let itemId = self.itemId else { return }
-            let usecase = ModifyItemFolderUseCase()
+            let usecase = ModifyItemFolderV3UseCase()
             let _ = try await usecase.execute(itemId: itemId, folderId: folderId)
             
             try await self.fetchItemDetail()
@@ -89,11 +90,13 @@ final class ItemDetailViewModel {
 
         let originPrice = FormatManager.shared.priceToStr(price: item.itemPrice ?? "0")
 
-        let request = RequestItemDTO(
+        // 통화를 고르는 UI 가 아직 없어 itemCurrency 는 보내지 않습니다. (서버가 KRW 로 저장)
+        let request = RequestItemV3DTO(
             folderId: item.folderId,
             photos: nil,
             itemName: item.itemName ?? "",
-            itemPrice: Int(originPrice) ?? 0,
+            // v3 는 가격이 Decimal 입니다. 숫자만 남긴 문자열이라 소수점은 들어오지 않습니다.
+            itemPrice: Decimal(string: originPrice) ?? 0,
             itemURL: item.itemUrl,
             itemMemo: memo,
             itemNotificationType: item.itemNotificationType,
@@ -103,8 +106,8 @@ final class ItemDetailViewModel {
             imageChanged: false
         )
 
-        let usecase = ModifyItemUseCase()
-        _ = try await usecase.execute(idx: itemId, item: request)
+        let usecase = ModifyItemV3UseCase()
+        _ = try await usecase.execute(id: itemId, item: request)
     }
 
     // 아이템 삭제
