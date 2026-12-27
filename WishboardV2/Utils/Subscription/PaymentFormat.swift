@@ -112,6 +112,18 @@ enum PaymentFormat {
         return f.string(from: number)
     }
 
+    /// 금액. 서버가 **문자열**로 주는 값(폴더 총 가격 등)에 씁니다.
+    ///
+    /// 원화는 `"783000"`, 달러는 `"12.50"` 처럼 와서 소수점이 섞일 수 있습니다.
+    /// 그래서 `Int` 가 아니라 `Decimal` 로 읽습니다. 숫자로 읽을 수 없으면 nil 입니다.
+    static func price(amountText: String?, currency: String?) -> String? {
+        guard let amountText, !amountText.isEmpty,
+              // 서버가 주는 소수점은 늘 '.' 입니다. 기기 설정을 타지 않도록 로케일을 고정합니다.
+              let amount = Decimal(string: amountText, locale: Locale(identifier: "en_US_POSIX"))
+        else { return nil }
+        return price(amount, currency: currency)
+    }
+
     /// 스토어 이름. 서버가 모르면 App Store 로 봅니다.
     static func storeName(_ store: String?) -> String {
         switch store?.uppercased() {
