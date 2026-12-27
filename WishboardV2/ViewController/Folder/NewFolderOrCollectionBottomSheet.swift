@@ -329,12 +329,34 @@ final class NewFolderOrCollectionBottomSheet: UIView {
 
     @objc private func textFieldEditingChanged(_ textField: UITextField) {
         guard let text = textField.text else { return }
-        let limitedText = String(text.prefix(maxTextLength))
-        textField.text = limitedText
+
+        // 한글은 자음·모음을 모아 한 글자를 만듭니다. 20자째가 '시' 일 때 ㅂ 을 치면
+        // 잠깐 '시' + 'ㅂ' 로 늘었다가 '십' 한 글자로 합쳐집니다. 이때 늘어난 길이를 보고
+        // 잘라 버리면 만들던 글자가 날아가서, 20자를 다 쓰지 못합니다.
+        // 그래서 조합이 끝난 글자만 세어, 그게 넘칠 때만 잘라 냅니다.
+        let limitedText = committedCount(of: textField) > maxTextLength
+            ? String(text.prefix(maxTextLength))
+            : text
+        if limitedText != text {
+            textField.text = limitedText
+        }
+
         textCountLabel.text = "(\(limitedText.count)/\(maxTextLength))자"
         errorMessageLabel.isHidden = true
         actionButton.isEnabled = (1...maxTextLength).contains(limitedText.count)
     }
+
+    /// 조합이 끝난 글자 수.
+    ///
+    /// 한글은 자음·모음을 모아 한 글자를 만듭니다. 만드는 중인 글자(`markedTextRange`)는
+    /// 아직 몇 글자가 될지 모르므로 빼고 셉니다.
+    private func committedCount(of textField: UITextField) -> Int {
+        guard let text = textField.text else { return 0 }
+        guard let marked = textField.markedTextRange else { return text.count }
+        let markedLength = textField.offset(from: marked.start, to: marked.end)
+        return max(0, text.count - markedLength)
+    }
+
 
     @objc func dismissKeyboard() {
         self.endEditing(true)
@@ -395,6 +417,11 @@ extension NewFolderOrCollectionBottomSheet: UITextFieldDelegate {
     func textField(_ textField: UITextField,
                    shouldChangeCharactersIn range: NSRange,
                    replacementString string: String) -> Bool {
+        // 조합 중에는 막지 않습니다. 합쳐지면 한 글자가 되는데, 합쳐지기 전 길이로
+        // 막으면 20자째에 받침을 붙일 수 없습니다. 넘치는 만큼은 조합이 끝난 뒤
+        // `textFieldEditingChanged` 에서 잘라 냅니다.
+        if textField.markedTextRange != nil { return true }
+
         let currentText = textField.text ?? ""
         let newText = (currentText as NSString).replacingCharacters(in: range, with: string)
         return newText.count <= maxTextLength
