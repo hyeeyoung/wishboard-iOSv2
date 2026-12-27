@@ -89,9 +89,13 @@ final class ShareView: UIView, LoadingPresentable {
         $0.isHidden = true
         $0.isUserInteractionEnabled = true
     }
-    let addFolderButton = UIButton().then{
-        $0.setImage(Image.addFolder, for: .normal)
-        $0.adjustsImageWhenHighlighted = false
+    /// '새 폴더 추가' 칸. 폴더 칸과 같은 모양이라 사진 자리와 이름 자리를 똑같이 맞춥니다.
+    let addFolderButton = ShareAddFolderButton()
+    /// 컬렉션 안에 들어갔을 때만 보이는 '← {컬렉션명} · 폴더 n개' 줄.
+    ///
+    /// 자리는 늘 잡아 둡니다. 들어갔다 나올 때마다 시트 높이가 바뀌면 화면이 들썩입니다.
+    let collectionHeaderView = ShareCollectionHeaderView().then {
+        $0.isHidden = true
     }
     let completeButton = AnimatedButton().then {
         // 로그인 상태가 아닐 때
@@ -110,12 +114,36 @@ final class ShareView: UIView, LoadingPresentable {
     private var viewModel: ShareViewModel?
     var folderCollectionView: UICollectionView!
     public var clearNotiAction: (() -> Void)?
-    public var selectedFolderId: Int? {
-        didSet {
-            DispatchQueue.main.async {
-                self.folderCollectionView.reloadData()
-            }
+
+    /// 지금 고른 폴더. 컬렉션 자체는 아이템을 담을 수 없어 여기 들어오지 않습니다.
+    private var selectedFolder: ShareFolder? {
+        didSet { refreshFolderList() }
+    }
+    /// 지금 들어가 있는 컬렉션 id. nil 이면 최상위 목록입니다.
+    ///
+    /// 목록을 다시 받으면 컬렉션 객체는 새로 만들어지므로, 객체가 아니라 id 를 들고 있다가
+    /// 그때그때 찾아 씁니다.
+    public private(set) var openedCollectionId: Int?
+
+    /// 아이템을 담을 폴더 id. 컬렉션 안의 폴더도 폴더 id 그대로 보냅니다.
+    public var selectedFolderId: Int? { selectedFolder?.id }
+
+    /// 지금 들어가 있는 컬렉션
+    private var openedCollection: ShareCollection? {
+        guard let openedCollectionId = openedCollectionId else { return nil }
+        return viewModel?.entries.compactMap { entry -> ShareCollection? in
+            if case .collection(let collection) = entry { return collection }
+            return nil
+        }.first { $0.id == openedCollectionId }
+    }
+
+    /// 지금 목록에 그릴 칸들
+    private var rows: [ShareFolderEntry] {
+        if let openedCollection = openedCollection {
+            // 컬렉션 안에서는 그 안의 폴더만 보여 줍니다.
+            return openedCollection.folders.map { .folder($0) }
         }
+        return viewModel?.entries ?? []
     }
     
     //MARK: - Life Cycles
@@ -139,7 +167,7 @@ final class ShareView: UIView, LoadingPresentable {
             let flowLayout = UICollectionViewFlowLayout()
             flowLayout.minimumInteritemSpacing = 0
             flowLayout.minimumLineSpacing = 10
-            flowLayout.itemSize = CGSize(width: 80, height: 80)
+            flowLayout.itemSize = FolderCollectionViewCell.itemSize
             flowLayout.scrollDirection = .horizontal
             flowLayout.sectionInset = UIEdgeInsets(top: 0, left: 0, bottom: 0, right: 16)
             
@@ -160,6 +188,7 @@ final class ShareView: UIView, LoadingPresentable {
         backgroundView.addSubview(notiButtonStack)
         notiButtonStack.addArrangedSubview(setNotificationButton)
         notiButtonStack.addArrangedSubview(clearNotiButton)
+        backgroundView.addSubview(collectionHeaderView)
         backgroundView.addSubview(addFolderButton)
         backgroundView.addSubview(folderCollectionView)
         backgroundView.addSubview(completeButton)
@@ -189,7 +218,7 @@ final class ShareView: UIView, LoadingPresentable {
     private func setUpConstraint() {
         backgroundView.snp.makeConstraints { make in
             make.leading.trailing.bottom.equalToSuperview()
-            make.height.equalTo(317)
+            make.height.equalTo(383)
         }
         itemImage.snp.makeConstraints { make in
             make.width.height.equalTo(80)
@@ -224,10 +253,16 @@ final class ShareView: UIView, LoadingPresentable {
             make.width.height.equalTo(14)
             make.centerY.equalTo(setNotificationButton)
         }
-        addFolderButton.snp.makeConstraints { make in
-            make.width.height.equalTo(80)
-            make.leading.equalToSuperview().offset(16)
+        collectionHeaderView.snp.makeConstraints { make in
+            make.leading.trailing.equalToSuperview().inset(16)
             make.top.equalTo(setNotificationButton.snp.bottom).offset(16)
+            make.height.equalTo(24)
+        }
+        addFolderButton.snp.makeConstraints { make in
+            make.width.equalTo(FolderCollectionViewCell.itemSize.width)
+            make.height.equalTo(FolderCollectionViewCell.itemSize.height)
+            make.leading.equalToSuperview().offset(16)
+            make.top.equalTo(collectionHeaderView.snp.bottom).offset(8)
         }
         folderCollectionView.snp.makeConstraints { make in
             make.leading.equalTo(addFolderButton.snp.trailing).offset(10)
@@ -248,6 +283,11 @@ final class ShareView: UIView, LoadingPresentable {
     }
     
     private func addTargets() {
+        // 컬렉션에서 나오는 건 뷰 안에서만 일어나는 일이라 여기서 바로 처리합니다.
+        collectionHeaderView.onBack = { [weak self] in
+            self?.leaveCollection()
+        }
+
         let tapGesture = UITapGestureRecognizer(target: self, action: #selector(clearNotiButtonTapped))
         clearNotiButton.addGestureRecognizer(tapGesture)
         
@@ -295,20 +335,26 @@ final class ShareView: UIView, LoadingPresentable {
         self.viewModel = viewModel
         
         // 폴더 바인딩
-        viewModel.$folders
+        viewModel.$entries
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
-                self?.folderCollectionView.reloadData()
+                guard let self = self else { return }
+                // 들어가 있던 컬렉션이 사라졌으면(예: 구독 만료) 최상위로 되돌립니다.
+                if self.openedCollectionId != nil, self.openedCollection == nil {
+                    self.openedCollectionId = nil
+                    self.selectedFolder = nil
+                }
+                self.refreshFolderList()
             }
             .store(in: &cancellables)
 
         // 새로 추가한 폴더를 골라 주고, 가로 목록에서 보이도록 스크롤합니다.
         // 목록 바인딩과 같은 스케줄러를 써야 '목록 갱신 → 선택' 순서가 유지됩니다.
-        viewModel.$addedFolderId
+        viewModel.$addedFolder
             .compactMap { $0 }
             .receive(on: RunLoop.main)
-            .sink { [weak self] folderId in
-                self?.focusFolder(id: folderId)
+            .sink { [weak self] folder in
+                self?.focusFolder(folder)
             }
             .store(in: &cancellables)
         
@@ -332,18 +378,66 @@ final class ShareView: UIView, LoadingPresentable {
     /// 폴더를 선택 상태로 만들고, 가로 목록에서 보이도록 스크롤합니다.
     ///
     /// 폴더가 많으면 새로 만든 폴더가 화면 밖에 놓입니다. 선택만 하면 사용자는 아무 변화도 못 봅니다.
-    private func focusFolder(id: Int) {
-        selectedFolderId = id
+    private func focusFolder(_ folder: ShareFolder) {
+        // 컬렉션 안에 만든 폴더는 그 컬렉션 안에서 보여 줘야 찾을 수 있습니다.
+        openedCollectionId = folder.collectionId
+        selectedFolder = folder
 
-        guard let index = viewModel?.folders.firstIndex(where: { $0.id == id }) else { return }
+        guard let index = rows.firstIndex(where: {
+            if case .folder(let row) = $0 { return row.isSame(as: folder) }
+            return false
+        }) else { return }
 
-        // `selectedFolderId` 의 reloadData 가 끝나고 레이아웃이 잡힌 뒤에 스크롤해야 먹습니다.
+        // `selectedFolder` 의 reloadData 가 끝나고 레이아웃이 잡힌 뒤에 스크롤해야 먹습니다.
         DispatchQueue.main.async { [weak self] in
             guard let self = self,
                   index < self.folderCollectionView.numberOfItems(inSection: 0) else { return }
             self.folderCollectionView.scrollToItem(at: IndexPath(item: index, section: 0),
                                                    at: .centeredHorizontally,
                                                    animated: true)
+        }
+    }
+
+    // MARK: - 컬렉션 드나들기
+
+    /// 컬렉션 안으로 들어갑니다.
+    ///
+    /// 이슈대로 **첫 번째 폴더가 골라진 채로** 들어갑니다. 다만 이미 이 컬렉션 안의 폴더를
+    /// 골라 둔 채로 다시 들어온 경우에는 그 선택을 덮어쓰지 않습니다.
+    private func enter(_ collection: ShareCollection) {
+        openedCollectionId = collection.id
+
+        let keepsSelection = selectedFolder.map { selected in
+            collection.folders.contains { $0.isSame(as: selected) }
+        } ?? false
+        if keepsSelection {
+            refreshFolderList()
+        } else {
+            // didSet 이 목록을 다시 그립니다.
+            selectedFolder = collection.folders.first
+        }
+    }
+
+    /// 컬렉션 바깥(최상위 목록)으로 나옵니다. 안에서 고른 폴더는 그대로 둡니다.
+    public func leaveCollection() {
+        openedCollectionId = nil
+        refreshFolderList()
+    }
+
+    /// 머리글과 목록을 지금 상태에 맞춰 다시 그립니다.
+    private func refreshFolderList() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+
+            if let openedCollection = self.openedCollection {
+                self.collectionHeaderView.isHidden = false
+                self.collectionHeaderView.configure(name: openedCollection.name,
+                                                    folderCount: openedCollection.folders.count)
+            } else {
+                self.collectionHeaderView.isHidden = true
+            }
+
+            self.folderCollectionView.reloadData()
         }
     }
     
@@ -400,39 +494,49 @@ final class ShareView: UIView, LoadingPresentable {
 // MARK: - CollecionView Delegate
 extension ShareView: UICollectionViewDataSource, UICollectionViewDelegate {
     func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
-        return viewModel?.folders.count ?? 0
+        return rows.count
     }
     
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
         // dequeue 로 받은 셀만 돌려줍니다. 직접 만든 셀은 UIKit 검증에서 걸려 크래시가 납니다.
         let dequeued = collectionView.dequeueReusableCell(withReuseIdentifier: FolderCollectionViewCell.reuseIdentifier, for: indexPath)
+        let rows = self.rows
         guard let cell = dequeued as? FolderCollectionViewCell,
-              viewModel?.folders.indices.contains(indexPath.row) == true else {
+              rows.indices.contains(indexPath.row) else {
             return dequeued
         }
-        
-        if let item = viewModel?.folders[indexPath.row] {
-            cell.configure(with: item)
-            if let selectedFolderId = selectedFolderId, let folderId = item.id, selectedFolderId == folderId {
-                cell.configureSelectedState(isSelected: true)
-            } else {
-                cell.configureSelectedState(isSelected: false)
+
+        switch rows[indexPath.row] {
+        case .folder(let folder):
+            let isSelected = selectedFolder?.isSame(as: folder) ?? false
+            cell.configure(folder: folder, isSelected: isSelected)
+        case .collection(let collection):
+            // 컬렉션 자체는 고를 수 없습니다. 안의 폴더를 골라 뒀으면 그 이름을 보여 줍니다.
+            let selectedChild = selectedFolder.flatMap { selected in
+                collection.folders.first { $0.isSame(as: selected) }
             }
+            cell.configure(collection: collection, selectedFolderName: selectedChild?.name)
         }
         return cell
     }
     
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         self.endEditing(true)
-        
-        guard viewModel?.folders.indices.contains(indexPath.item) == true,
-              let folderId = viewModel?.folders[indexPath.item].id else {return}
-        
-        // 폴더 선택/선택해제
-        if self.selectedFolderId == folderId {
-            self.selectedFolderId = nil
-        } else {
-            self.selectedFolderId = folderId
+
+        let rows = self.rows
+        guard rows.indices.contains(indexPath.item) else { return }
+
+        switch rows[indexPath.item] {
+        case .folder(let folder):
+            // 폴더 선택/선택해제
+            if let selected = selectedFolder, selected.isSame(as: folder) {
+                self.selectedFolder = nil
+            } else {
+                self.selectedFolder = folder
+            }
+        case .collection(let collection):
+            // 컬렉션은 고르는 것이 아니라 **들어가는** 것입니다.
+            self.enter(collection)
         }
     }
 }
@@ -465,5 +569,144 @@ extension ShareView: UITextFieldDelegate {
     func textFieldDidEndEditing(_ textField: UITextField) {
         // 편집이 종료될 때도 button 상태를 업데이트
         updateCompleteButtonState()
+    }
+}
+
+// MARK: - '새 폴더 추가' 칸
+
+/// 폴더 목록 맨 앞의 '새 폴더 추가' 칸.
+///
+/// 폴더 칸과 같은 모양(사진 자리 + 아래 이름)이라, 하나의 이미지로 두면
+/// 칸 크기가 바뀔 때마다 리소스를 다시 그려야 합니다. 그래서 뷰로 짭니다.
+final class ShareAddFolderButton: UIControl {
+
+    private let box = UIView().then {
+        $0.backgroundColor = .white
+        $0.layer.cornerRadius = 10
+        $0.layer.borderWidth = 1
+        $0.layer.borderColor = UIColor.gray_100.cgColor
+    }
+    private let circle = UIView().then {
+        $0.backgroundColor = .gray_100
+        $0.layer.cornerRadius = 16
+    }
+    /// '+' 는 가로·세로 막대 두 개로 그립니다. 이것만을 위한 리소스를 새로 넣지 않습니다.
+    private let plusHorizontal = UIView().then {
+        $0.backgroundColor = .gray_300
+        $0.layer.cornerRadius = 1.5
+    }
+    private let plusVertical = UIView().then {
+        $0.backgroundColor = .gray_300
+        $0.layer.cornerRadius = 1.5
+    }
+    private let titleLabel = UILabel().then {
+        $0.text = Title.addFolder
+        $0.font = TypoStyle.SuitB5.font
+        $0.textColor = .gray_300
+        $0.textAlignment = .center
+    }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+
+        addSubview(box)
+        box.addSubview(circle)
+        circle.addSubview(plusHorizontal)
+        circle.addSubview(plusVertical)
+        addSubview(titleLabel)
+
+        // 글자와 막대가 탭을 가로채면 버튼이 눌리지 않습니다.
+        [box, circle, plusHorizontal, plusVertical, titleLabel].forEach {
+            $0.isUserInteractionEnabled = false
+        }
+
+        box.snp.makeConstraints { make in
+            make.top.leading.trailing.equalToSuperview()
+            make.height.equalTo(box.snp.width)
+        }
+        circle.snp.makeConstraints { make in
+            make.width.height.equalTo(32)
+            make.center.equalToSuperview()
+        }
+        plusHorizontal.snp.makeConstraints { make in
+            make.width.equalTo(14)
+            make.height.equalTo(3)
+            make.center.equalToSuperview()
+        }
+        plusVertical.snp.makeConstraints { make in
+            make.width.equalTo(3)
+            make.height.equalTo(14)
+            make.center.equalToSuperview()
+        }
+        titleLabel.snp.makeConstraints { make in
+            make.top.equalTo(box.snp.bottom).offset(10)
+            make.leading.trailing.equalToSuperview()
+            make.height.equalTo(14)
+        }
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+}
+
+// MARK: - 컬렉션 머리글
+
+/// 컬렉션 안에 들어갔을 때 목록 위에 뜨는 '← {컬렉션명} · 폴더 n개' 줄.
+final class ShareCollectionHeaderView: UIView {
+
+    /// 뒤로 가기를 눌렀을 때
+    var onBack: (() -> Void)?
+
+    let backButton = UIButton().then {
+        $0.setImage(Image.goBack, for: .normal)
+        $0.imageView?.contentMode = .scaleAspectFit
+    }
+    private let titleLabel = UILabel()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+
+        addSubview(backButton)
+        addSubview(titleLabel)
+
+        backButton.snp.makeConstraints { make in
+            make.leading.centerY.equalToSuperview()
+            make.width.height.equalTo(24)
+        }
+        titleLabel.snp.makeConstraints { make in
+            make.leading.equalTo(backButton.snp.trailing).offset(6)
+            make.centerY.equalToSuperview()
+            make.trailing.lessThanOrEqualToSuperview()
+        }
+
+        backButton.addTarget(self, action: #selector(backButtonTapped), for: .touchUpInside)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    /// 컬렉션 이름은 진하게, 폴더 개수는 옅게 한 줄에 붙여 씁니다.
+    func configure(name: String, folderCount: Int) {
+        let title = NSMutableAttributedString(
+            string: name,
+            attributes: [
+                .font: TypoStyle.SuitH4.font as Any,
+                .foregroundColor: UIColor.gray_700,
+            ]
+        )
+        title.append(NSAttributedString(
+            string: " · 폴더 \(folderCount)개",
+            attributes: [
+                .font: TypoStyle.SuitD2.font as Any,
+                .foregroundColor: UIColor.gray_300,
+            ]
+        ))
+        titleLabel.attributedText = title
+    }
+
+    @objc private func backButtonTapped() {
+        onBack?()
     }
 }
