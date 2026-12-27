@@ -125,12 +125,7 @@ class TabBarViewController: UITabBarController {
                 // 조회에 실패하면 catch 로 빠져서 안 부릅니다. 부르면 구독자를 미구독으로 떨어뜨려요.
                 //
                 // 아래 프로필 사진 비교에서 일찍 빠져나가므로 반드시 그 앞이어야 합니다.
-                SubscriptionStore.shared.applyServerMembership(
-                    plan: data.membership?.plan,
-                    store: data.membership?.store,
-                    appAccountToken: data.membership?.appAccountToken,
-                    period: data.membership?.period,
-                    freeTrialStatus: data.membership?.freeTrialStatus)
+                SubscriptionStore.shared.applyServerMembership(from: data.membership)
 
                 guard UserManager.profileImageUrl != data.profileImgUrl else { return }
                 UserManager.profileImageUrl = data.profileImgUrl

@@ -239,6 +239,18 @@ final class SubscriptionStore: ObservableObject {
     /// 기록돼서, "아직 안 물어봤다" 와 구분됩니다.
     ///
     /// 조회에 **실패했을 때는 부르지 마세요.** 부르면 구독자를 미구독으로 떨어뜨립니다.
+    /// `/user` 응답을 그대로 받아 반영합니다.
+    ///
+    /// 부르는 곳이 둘(앱 시작, 결제 직전)이라 필드 나열을 한 군데로 모읍니다.
+    /// 서버가 필드를 늘릴 때 한쪽만 고쳐 놓는 일을 막으려는 것입니다.
+    func applyServerMembership(from membership: UserInfoResponse.Membership?) {
+        applyServerMembership(plan: membership?.plan,
+                              store: membership?.store,
+                              appAccountToken: membership?.appAccountToken,
+                              period: membership?.period,
+                              freeTrialStatus: membership?.freeTrialStatus)
+    }
+
     func applyServerMembership(plan: String?,
                                store: String? = nil,
                                appAccountToken: String? = nil,
@@ -482,6 +494,10 @@ final class SubscriptionStore: ObservableObject {
     enum StoreError: LocalizedError {
         case productUnavailable
         case notVerified
+        /// 구독 상태를 받아 오지 못했습니다.
+        ///
+        /// 누구인지 모르는 채로 결제하면 체험을 잘못 줄 수 있어서 **결제하지 않습니다.**
+        case membershipUnavailable
         /// 무료 체험을 막는 서명을 받지 못했습니다.
         ///
         /// 서명 없이 결제하면 체험을 이미 쓴 계정에도 Apple 이 체험을 줄 수 있어서,
@@ -492,6 +508,8 @@ final class SubscriptionStore: ObservableObject {
             switch self {
             case .productUnavailable:
                 return "상품 정보를 불러오지 못했어요.\n잠시 후 다시 시도해 주세요."
+            case .membershipUnavailable:
+                return "결제를 준비하지 못했어요.\n잠시 후 다시 시도해 주세요."
             case .trialSignatureUnavailable:
                 return "결제를 준비하지 못했어요.\n잠시 후 다시 시도해 주세요."
             case .notVerified:
@@ -503,10 +521,22 @@ final class SubscriptionStore: ObservableObject {
     func purchase(_ plan: SubscriptionPlan) async throws -> PurchaseOutcome {
         guard let product = products[plan] else { throw StoreError.productUnavailable }
 
-        // 서버가 내려준 값을 그대로 넘깁니다. 앱이 만든 값은 서버가 못 알아봅니다.
+        // 결제 직전에 서버 상태를 다시 받아 옵니다.
         //
-        // TODO: 아직 `/user` 를 못 불렀으면 토큰이 없어 그냥 결제합니다.
-        // 구매 직전 조회(이중 결제 차단)를 붙이면 그때 반드시 채워집니다.
+        // 앱을 켤 때 받아 둔 값은 오래됐을 수 있고, 그때 조회가 실패했으면 아예 없습니다.
+        // 이 값으로 두 가지가 갈립니다.
+        //
+        // - `appAccountToken`: 이 거래를 위시보드 계정에 묶는 값
+        // - `freeTrialStatus`: 무료 체험을 막아야 하는지
+        //
+        // 특히 체험은 **틀리면 되돌릴 수 없습니다.** 한 번 나간 체험은 거둘 수 없어서,
+        // 모르는 채로 결제하느니 막고 다시 시도하게 합니다. 결제 시트 자체도 네트워크를
+        // 쓰기 때문에, 여기서 실패하는 상황이면 결제도 어차피 어렵습니다.
+        guard await refreshServerMembership() else {
+            throw StoreError.membershipUnavailable
+        }
+
+        // 서버가 내려준 값을 그대로 넘깁니다. 앱이 만든 값은 서버가 못 알아봅니다.
         var options: Set<Product.PurchaseOption> = []
         if let token = serverAppAccountToken {
             options.insert(.appAccountToken(token))
@@ -639,6 +669,20 @@ final class SubscriptionStore: ObservableObject {
     ///
     /// 정식 Moya 타겟·UseCase 는 서버 구독 스펙(#228) 과 함께 들어올 예정이라,
     /// 지금은 테스트 화면이 쓰던 호출을 그대로 씁니다.
+    /// 서버의 구독 상태를 다시 받아 옵니다. 실패하면 false 입니다.
+    ///
+    /// 실패해도 **이미 받아 둔 값은 지우지 않습니다.** 지우면 구독자가 잠깐
+    /// 미구독으로 보입니다. 부르는 쪽에서 false 를 보고 판단하면 됩니다.
+    private func refreshServerMembership() async -> Bool {
+        do {
+            let data = try await GetUserInfoUseCase().execute()
+            applyServerMembership(from: data.membership)
+            return true
+        } catch {
+            return false
+        }
+    }
+
     // MARK: - 무료 체험 차단 서명
 
     /// 이 구매에 체험 차단 서명이 필요한지.
