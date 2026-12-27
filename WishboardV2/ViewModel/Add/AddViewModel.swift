@@ -32,7 +32,8 @@ final class AddViewModel {
     @Published var imageChanged: Bool? = false
     
     @Published var selectedAlarm: String? = nil
-    @Published var folders: [FolderListResponse] = []
+    /// 폴더 섹션에 깔 목록. 컬렉션과 그 안의 폴더가 함께 내려옵니다.
+    @Published var folders: [FolderOrCollectionInfo] = []
     
     // 저장 버튼 활성화 여부
     /// 필수값은 상품명과 가격입니다. 이미지는 없어도 저장할 수 있습니다.
@@ -175,10 +176,14 @@ final class AddViewModel {
     
     // 폴더 데이터 가져오기
     /// 폴더 가져오기
+    ///
+    /// 페이징이 없고 컬렉션과 그 안의 폴더가 함께 내려옵니다.
+    /// 구독이 끝나면 컬렉션과 그 안의 폴더에 `hidden` 이 붙어 **내려오기는 합니다.**
+    /// 아이템을 담는 화면이라 숨기는 일은 폴더 섹션에서 합니다.
     func fetchFolders() async throws {
         do {
-            let usecase = GetFolderListUseCase()
-            let response = try await usecase.execute(order: .custom)
+            let usecase = GetFolderListV3UseCase()
+            let response = try await usecase.execute(order: nil)
             folders = response
         } catch {
             folders = []
@@ -187,10 +192,18 @@ final class AddViewModel {
     }
     
     // 새 폴더 추가
-    func addFolder(name: String) async throws {
+    /// 폴더를 만듭니다.
+    /// - Parameter collectionId: 하위 폴더 선택 모드에서 만들면 그 컬렉션의 id. 최상위면 nil 입니다.
+    func addFolder(name: String, in collectionId: Int? = nil) async throws {
         do {
-            let usecase = AddFolderNameUseCase()
-            let newFolder = try await usecase.execute(folderName: name)
+            let usecase = AddFolderV3UseCase()
+            let request: CreateFolderV3Request
+            if let collectionId {
+                request = .folder(name: name, in: collectionId)
+            } else {
+                request = .folder(name: name)
+            }
+            let newFolder = try await usecase.execute(request: request)
             
             try await self.fetchFolders()
             
@@ -201,6 +214,24 @@ final class AddViewModel {
             
             DispatchQueue.main.async {
                 SnackBar.shared.show(type: .addFolder)
+            }
+        } catch {
+            throw error
+        }
+    }
+    
+    /// 컬렉션을 만듭니다. 구독이 없으면 서버가 403 으로 막습니다.
+    ///
+    /// 컬렉션에는 아이템을 바로 담을 수 없어, 만든 뒤에 골라 두지 않습니다.
+    func addCollection(name: String) async throws {
+        do {
+            let usecase = AddFolderV3UseCase()
+            let _ = try await usecase.execute(request: .collection(name: name))
+            
+            try await self.fetchFolders()
+            
+            DispatchQueue.main.async {
+                SnackBar.shared.show(type: .addCollection)
             }
         } catch {
             throw error
