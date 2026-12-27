@@ -737,7 +737,15 @@ final class SubscriptionStore: ObservableObject {
         // **자동 갱신은 서버가 1순위입니다.** StoreKit 은 이 기기의 Apple 계정만 알아서,
         // 안드로이드나 다른 Apple 계정에서 결제한 구독이면 답을 주지 못합니다.
         // 서버가 값을 주지 않았을 때만 StoreKit 으로 내려갑니다.
-        let autoRenew = serverAutoRenew ?? (await willAutoRenew())
+        //
+        // `??` 로 쓸 수 없습니다. 오른쪽이 `@autoclosure` 라 `await` 를 담지 못해
+        // "'async' call in an autoclosure that does not support concurrency" 가 납니다.
+        let autoRenew: Bool?
+        if let serverValue = serverAutoRenew {
+            autoRenew = serverValue
+        } else {
+            autoRenew = await willAutoRenew()
+        }
 
         // 해지한 사람에게는 '언제까지 쓸 수 있는지'를, 그 밖에는 '다음에 언제 빠지는지'를
         // 보여 줍니다. 자동 갱신이 꺼져 있으면 서버가 다음 결제일을 주지 않습니다.
