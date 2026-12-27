@@ -56,9 +56,11 @@ final class HomeStickyHeaderView: UICollectionReusableView {
     }
 
     /// '원' 은 가리지 않습니다. 디자인에서 숫자만 흐려져 있습니다.
+    ///
+    /// 개수(`전체 N개`)는 SuitD3 인데 가격은 SuitH5 입니다. 서체가 서로 다릅니다.
     private let wonLabel = UILabel().then {
         $0.text = "원"
-        $0.setTypoStyleWithSingleLine(typoStyle: .SuitD3)
+        $0.setTypoStyleWithSingleLine(typoStyle: .SuitH5)
         $0.textColor = .gray_200
     }
 
@@ -310,8 +312,9 @@ final class HomeStickyHeaderView: UICollectionReusableView {
     /// 흐리게 만들지 못하면 그냥 그린 그림을 돌려줍니다. 가려지지 않은 숫자가
     /// 보이더라도 어차피 임의의 값이라 새는 정보는 없습니다.
     private static func makeBlurredPriceImage(_ text: String) -> UIImage? {
+        // 숫자도 '원' 과 한 덩어리라 같은 SuitH5 로 그립니다.
         let attributes: [NSAttributedString.Key: Any] = [
-            .font: TypoStyle.SuitD3.font as Any,
+            .font: TypoStyle.SuitH5.font as Any,
             .foregroundColor: UIColor.gray_200,
         ]
         let textSize = (text as NSString).size(withAttributes: attributes)
