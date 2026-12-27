@@ -180,7 +180,7 @@ final class NativeAdFullScreenViewController: UIViewController {
         view.addSubview(adView)
         view.addSubview(closeButton)
 
-        [adBadgeContainer, adChoicesView, mediaContainer, contentStack]
+        [adBadgeContainer, adChoicesView, mediaContainer, contentStack, ctaButton]
             .forEach { adView.addSubview($0) }
 
         adBadgeContainer.addSubview(adBadgeLabel)
