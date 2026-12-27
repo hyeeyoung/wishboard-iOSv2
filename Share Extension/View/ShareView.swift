@@ -119,6 +119,15 @@ final class ShareView: UIView, LoadingPresentable {
     private var selectedFolder: ShareFolder? {
         didSet { refreshFolderList() }
     }
+
+    /// 컬렉션 머리글이 없을 때(최상위)의 시트 높이. 머리글이 서면 그만큼 늘어납니다.
+    private static let baseSheetHeight: CGFloat = 351
+    private static let collectionHeaderHeight: CGFloat = 24
+    private static let collectionHeaderGap: CGFloat = 8
+
+    /// 제약을 건 뒤에만 높이를 고칠 수 있어서 둡니다.
+    private var didSetupConstraints = false
+
     /// 지금 들어가 있는 컬렉션 id. nil 이면 최상위 목록입니다.
     ///
     /// 목록을 다시 받으면 컬렉션 객체는 새로 만들어지므로, 객체가 아니라 id 를 들고 있다가
@@ -218,7 +227,7 @@ final class ShareView: UIView, LoadingPresentable {
     private func setUpConstraint() {
         backgroundView.snp.makeConstraints { make in
             make.leading.trailing.bottom.equalToSuperview()
-            make.height.equalTo(383)
+            make.height.equalTo(Self.baseSheetHeight)
         }
         itemImage.snp.makeConstraints { make in
             make.width.height.equalTo(80)
@@ -256,13 +265,13 @@ final class ShareView: UIView, LoadingPresentable {
         collectionHeaderView.snp.makeConstraints { make in
             make.leading.trailing.equalToSuperview().inset(16)
             make.top.equalTo(setNotificationButton.snp.bottom).offset(16)
-            make.height.equalTo(24)
+            make.height.equalTo(0)
         }
         addFolderButton.snp.makeConstraints { make in
             make.width.equalTo(FolderCollectionViewCell.itemSize.width)
             make.height.equalTo(FolderCollectionViewCell.itemSize.height)
             make.leading.equalToSuperview().offset(16)
-            make.top.equalTo(collectionHeaderView.snp.bottom).offset(8)
+            make.top.equalTo(collectionHeaderView.snp.bottom).offset(0)
         }
         folderCollectionView.snp.makeConstraints { make in
             make.leading.equalTo(addFolderButton.snp.trailing).offset(10)
@@ -280,6 +289,31 @@ final class ShareView: UIView, LoadingPresentable {
             make.top.horizontalEdges.equalToSuperview()
             make.bottom.equalTo(completeButton.snp.top)
         }
+
+        didSetupConstraints = true
+        applyCollectionHeaderLayout(visible: openedCollection != nil)
+    }
+
+    /// 컬렉션 머리글은 보일 때만 자리를 차지합니다.
+    ///
+    /// 늘 자리를 잡아 두면 최상위에서도 '상품 알림 설정하기' 와 폴더 목록 사이가
+    /// 머리글 높이와 간격만큼(24 + 8) 벌어집니다. 그 자리는 원래 16 이었습니다.
+    /// 그래서 머리글이 설 때만 그만큼 늘리고, 시트 높이도 같이 따라갑니다.
+    private func applyCollectionHeaderLayout(visible: Bool) {
+        guard didSetupConstraints else { return }
+
+        let extra = visible ? Self.collectionHeaderHeight + Self.collectionHeaderGap : 0
+
+        collectionHeaderView.snp.updateConstraints { make in
+            make.height.equalTo(visible ? Self.collectionHeaderHeight : 0)
+        }
+        addFolderButton.snp.updateConstraints { make in
+            make.top.equalTo(collectionHeaderView.snp.bottom).offset(visible ? Self.collectionHeaderGap : 0)
+        }
+        backgroundView.snp.updateConstraints { make in
+            make.height.equalTo(Self.baseSheetHeight + extra)
+        }
+        layoutIfNeeded()
     }
     
     private func addTargets() {
@@ -436,6 +470,7 @@ final class ShareView: UIView, LoadingPresentable {
             } else {
                 self.collectionHeaderView.isHidden = true
             }
+            self.applyCollectionHeaderLayout(visible: self.openedCollection != nil)
 
             self.folderCollectionView.reloadData()
         }

@@ -79,6 +79,12 @@ class TabBarViewController: UITabBarController {
         DeeplinkRouter.flushPending()
 
         // 결제는 했는데 동의를 못 받은 채 앱을 나간 경우를 여기서 다시 묻습니다.
+        //
+        // Plus 를 써 본 적이 있는 사람에게만 묻습니다. 서버의 `needsConsent` 는
+        // '아직 답하지 않았다' 는 뜻이라 결제도 체험도 한 적 없는 사람까지 true 로
+        // 내려오고, 그것만 믿으면 모든 사람에게 뜹니다.
+        // 결제 직후(PaywallViewController) 경로는 이 조건 없이 그대로 묻습니다.
+        guard SubscriptionStore.shared.membership.hasUsedPlus else { return }
         guard !Self.hasCheckedUsageConsent else { return }
         Self.hasCheckedUsageConsent = true
         _Concurrency.Task { @MainActor in

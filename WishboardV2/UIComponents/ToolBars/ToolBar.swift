@@ -151,6 +151,14 @@ final public class ToolBar: UIView {
         self.itemSelectButton.isHidden = !showsItemSelectButton
         self.addButton.isHidden = !showsAddButton
         
+        // 아직 화면에 붙기 전이면 제약을 걸지 않습니다.
+        //
+        // 여기서 `equalToSuperview()` 를 쓰기 때문에, 상위 뷰가 없는 상태로 부르면
+        // SnapKit 이 그 자리에서 앱을 멈춰 세웁니다. 상단바를 직접 배치하는 화면
+        // (결제 내역·결제 상세) 은 붙이기 전에 제목부터 넣으므로, 그런 화면에서는
+        // 아무것도 하지 않고 화면이 건 제약을 그대로 둡니다.
+        guard superview != nil else { return }
+
         self.snp.makeConstraints { make in
             make.height.equalTo(42)
             make.top.leading.trailing.equalToSuperview()

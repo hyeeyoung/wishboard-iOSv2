@@ -1025,6 +1025,13 @@ extension SubscriptionStore {
             }
         }
 
+        /// Plus 를 써 본 적이 있는지. 지금 쓰는 중이거나, 무료 체험을 이미 써 버린 경우입니다.
+        ///
+        /// 결제·체험을 한 번도 하지 않은 사람에게는 물을 일이 없는 것들을 거를 때 씁니다.
+        var hasUsedPlus: Bool {
+            self != .none(trialAvailable: true)
+        }
+
         /// 프로필 옆 딱지 문구. 구독 전에는 딱지가 없습니다.
         var badgeText: String? {
             switch self {

@@ -358,18 +358,32 @@ final class ItemDetailViewController: UIViewController {
 
     /// 새 시트에서 '폴더' 를 골라 추가.
     ///
-    /// 만들기만 하고 아이템에 바로 지정하지는 않습니다. 지정은 폴더 선택 시트에서 고르는 동작이라,
-    /// 여기서 몰래 지정해 버리면 무엇이 지정됐는지 알기 어렵습니다.
+    /// 만든 뒤 그 폴더를 이 아이템에 바로 지정합니다. 이 시트는 '폴더를 지정해주세요' 를
+    /// 눌러 들어온 자리라, 만들기만 하고 끝내면 아이템은 여전히 폴더가 없는 채로 남아
+    /// 사용자가 같은 일을 한 번 더 해야 합니다.
     private func addFolderFromNewSheet(name: String) {
         Task {
             do {
                 self.newFolderSheetView.actionButton.startAnimation()
-                try await self.viewModel.addFolder(name: name)
+                let folderId = try await self.viewModel.addFolder(name: name)
                 AnalyticsManager.shared.log(.folderCreated)
+
+                // 여기서부터는 폴더가 이미 만들어진 뒤입니다. 지정이 실패하더라도
+                // 아래 409 안내('동일 이름의 폴더가 있어요!')는 맞지 않으므로,
+                // 시트는 닫고 사유만 따로 알립니다.
+                var assignFailed = false
+                if let folderId = folderId {
+                    do {
+                        try await self.viewModel.modifyItemFolder(folderId: folderId)
+                    } catch {
+                        assignFailed = true
+                    }
+                }
+
                 self.dismissKeyboard()
                 self.newFolderSheetView.actionButton.stopAnimation()
                 self.hideNewFolderSheet()
-                SnackBar.shared.show(type: .addFolder)
+                SnackBar.shared.show(type: assignFailed ? .errorMessage : .addFolder)
             } catch {
                 self.newFolderSheetView.actionButton.stopAnimation()
                 if error.httpStatusCode == 409 {

@@ -121,6 +121,7 @@ final class PaymentHistoryViewController: UIViewController, ToolBarDelegate {
         toolBar.snp.makeConstraints { make in
             make.top.equalTo(view.safeAreaLayoutGuide)
             make.horizontalEdges.equalToSuperview()
+            make.height.equalTo(42)
         }
         footerStack.snp.makeConstraints { make in
             make.horizontalEdges.equalToSuperview().inset(20)
