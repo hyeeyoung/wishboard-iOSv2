@@ -21,6 +21,11 @@ public enum Image{
     // arrow
     public static let arrowRight = UIImage(named: "arrow_right")!
     public static let arrowDown = UIImage(named: "ic_arrow_down")!
+    /// 폴더 선택 시트에서 컬렉션을 접을 때 쓰는 24x24 셰브론입니다.
+    /// 기존 `arrowDown`(9x5) 과는 크기도 두께도 달라 서로 대신 쓸 수 없습니다.
+    public static let chevronUp24 = UIImage(named: "ic_chevron_up")!
+    /// 폴더 선택 시트에서 컬렉션을 펼칠 때 쓰는 24x24 셰브론입니다.
+    public static let chevronDown24 = UIImage(named: "ic_chevron_down")!
     
     // camera
     public static let cameraGray = UIImage(named: "camera_gray")!

@@ -14,7 +14,13 @@ final class ItemDetailViewModel {
     var itemId: Int?
     // Published properties to bind with the view
     @Published var item: WishListResponse?
-    @Published var folders: [FolderListResponse] = []
+    /// 아이템이 담긴 폴더가 속한 컬렉션 이름. 최상위 폴더면 nil 입니다.
+    ///
+    /// 화면 모델인 `WishListResponse` 는 v2 모델이라 컬렉션 정보를 들고 있지 않습니다.
+    /// 상세 화면에서만 필요한 값이라 여기에 따로 담아 둡니다.
+    @Published var collectionName: String?
+    /// 폴더 선택 시트에 그릴 목록. 폴더와 컬렉션이 섞여 있습니다.
+    @Published var folders: [FolderOrCollectionInfo] = []
 
     init() {
         
@@ -28,6 +34,9 @@ final class ItemDetailViewModel {
             let data = try await usecase.execute(id: itemId)
             
             DispatchQueue.main.async {
+                // 컬렉션 이름은 v2 모델로 옮기면서 사라지므로 먼저 챙겨 둡니다.
+                // (`$item` 을 구독해 화면을 그리므로 item 보다 먼저 넣어야 합니다)
+                self.collectionName = data.collectionName
                 // 목록 화면과 모델을 맞추려고 v2 모델로 옮겨 담습니다.
                 self.item = WishListResponse(data)
             }
@@ -37,11 +46,12 @@ final class ItemDetailViewModel {
     }
     
     // 폴더 데이터 가져오기
+    /// 폴더 선택 시트용 목록입니다. 페이징이 없고 컬렉션과 그 안의 폴더가 함께 내려옵니다.
     func fetchFolders() {
         Task {
             do {
-                let usecase = GetFolderListUseCase()
-                let data = try await usecase.execute()
+                let usecase = GetFolderListV3UseCase()
+                let data = try await usecase.execute(order: nil)
                 
                 DispatchQueue.main.async {
                     self.folders = data
@@ -50,6 +60,20 @@ final class ItemDetailViewModel {
                 throw error
             }
         }
+    }
+    
+    /// 상세 화면에서 바로 폴더를 만듭니다. (폴더 미지정 상태에서 띄우는 '새 폴더/컬렉션 추가' 시트)
+    func addFolder(name: String) async throws {
+        let usecase = AddFolderV3UseCase()
+        let _ = try await usecase.execute(request: .folder(name: name))
+        self.fetchFolders()
+    }
+    
+    /// 상세 화면에서 바로 컬렉션을 만듭니다. 구독이 없으면 403 입니다.
+    func addCollection(name: String) async throws {
+        let usecase = AddFolderV3UseCase()
+        let _ = try await usecase.execute(request: .collection(name: name))
+        self.fetchFolders()
     }
     
     // 아이템의 폴더 지정하기
