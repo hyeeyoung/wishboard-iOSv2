@@ -46,6 +46,10 @@ final class AddViewController: UIViewController {
     private let backgroundDimView = UIView()
     private let folderSelectBottomSheet = FolderSelectBottomSheet()
     private let addFolderBottomSheet = FolderBottomSheet()
+    /// 최상위에서 '새 폴더' 를 누르면 뜨는 '새 폴더/컬렉션 추가' 시트.
+    private let newFolderSheetView = NewFolderOrCollectionBottomSheet()
+    /// 지금 폴더를 만들어 넣을 컬렉션. 최상위에 만드는 중이면 nil 입니다.
+    private var addingFolderCollectionId: Int?
     private let shoppingLinkBottomSheet = ShoppingLinkBottomSheet()
     /// 클립보드에 복사해 둔 링크로 아이템 정보를 불러올지 묻는 토스트
     private let clipboardLinkToast = ClipboardLinkToast()
@@ -167,6 +171,7 @@ final class AddViewController: UIViewController {
         
         setupBackgroundDimView()
         setupBottomSheet()
+        setupNewFolderSheet()
         
         // 기존 값 주입은 폴더 조회와 무관합니다.
         // 묶어 두면 폴더 조회가 실패했을 때 수정 화면이 빈 채로 열립니다.
@@ -243,7 +248,7 @@ final class AddViewController: UIViewController {
             .receive(on: RunLoop.main)
             .sink { [weak self] folders in
                 guard let self = self else { return }
-                self.addView.folderSection.folders = folders
+                self.addView.folderSection.entries = folders
                 // 고른 폴더가 없을 때도 그대로 반영해야 선택 표시가 남지 않습니다.
                 let selectedFolderId = self.viewModel.selectedFolderId
                 self.addView.folderSection.selectFolder(with: selectedFolderId)
@@ -298,9 +303,18 @@ final class AddViewController: UIViewController {
     
     // MARK: - Actions
     private func setupActions() {
-        addView.folderSection.onNewFolderTap = {
+        addView.folderSection.onNewFolderTap = { [weak self] collectionId in
+            guard let self else { return }
             self.view.endEditing(true)
-            self.showAddFolderBottomSheet()
+            self.addingFolderCollectionId = collectionId
+
+            if collectionId == nil {
+                // 최상위에서는 폴더와 컬렉션 중에 고르게 합니다.
+                self.showNewFolderSheet()
+            } else {
+                // 컬렉션 안에는 폴더만 만들 수 있습니다.
+                self.showAddFolderBottomSheet()
+            }
         }
         
         addView.folderSection.onFolderSelected = { [weak self] folderId in
@@ -359,6 +373,7 @@ final class AddViewController: UIViewController {
     @objc private func dismissModal() {
         self.hideSelectFolderBottomSheet()
         self.hideAddFolerBottomSheet()
+        self.hideNewFolderSheet()
         self.hideDateBottomSheet()
         self.hideLinkBottomSheet()
     }
@@ -395,6 +410,9 @@ final class AddViewController: UIViewController {
         // Folder Binding
         folderSelectBottomSheet.selectAction = { [weak self] folderId, _ in
             self?.hideSelectFolderBottomSheet()
+            // 시트에서는 컬렉션 안의 폴더도 고를 수 있습니다. 칩 줄은 최상위로 되돌려
+            // 어느 컬렉션의 폴더를 골랐는지가 '~~ 선택됨' 으로 보이게 합니다.
+            self?.addView.folderSection.closeCollection()
             self?.viewModel.selectedFolderId = folderId
         }
         folderSelectBottomSheet.onClose = { [weak self] in
@@ -410,7 +428,8 @@ final class AddViewController: UIViewController {
             _Concurrency.Task {
                 do {
                     self?.addFolderBottomSheet.actionButton.startAnimation()
-                    try await self?.viewModel.addFolder(name: folderName)
+                    try await self?.viewModel.addFolder(name: folderName,
+                                                        in: self?.addingFolderCollectionId)
                     self?.view.endEditing(true)
                     self?.addFolderBottomSheet.actionButton.stopAnimation()
                     self?.hideAddFolerBottomSheet()
@@ -467,7 +486,7 @@ final class AddViewController: UIViewController {
     }
     
     /// 폴더 선택 시트 노출
-    private func showSelectFolderBottomSheet(for folders: [FolderListResponse]) {
+    private func showSelectFolderBottomSheet(for folders: [FolderOrCollectionInfo]) {
         // 시트가 덮는 동안 토스트가 그 위에 남아 뒤쪽 화면을 조작하게 되므로 함께 내립니다.
         clipboardLinkToast.dismiss()
         DispatchQueue.main.async {
@@ -526,6 +545,123 @@ final class AddViewController: UIViewController {
                     make.bottom.equalToSuperview().offset(self.view.frame.height * 0.4)
                 }
                 self.view.layoutIfNeeded()
+            }
+        }
+    }
+
+    // MARK: - 새 폴더/컬렉션 추가 시트
+
+    /// 최상위 폴더 선택 모드에서 '새 폴더' 를 눌렀을 때 뜨는 시트입니다.
+    /// 하위 폴더 선택 모드에서는 폴더만 만들 수 있어 `addFolderBottomSheet` 을 그대로 씁니다.
+    private func setupNewFolderSheet() {
+        view.addSubview(newFolderSheetView)
+
+        newFolderSheetView.snp.makeConstraints { make in
+            make.leading.trailing.equalToSuperview()
+            make.height.equalTo(NewFolderOrCollectionBottomSheet.sheetHeight)
+            make.bottom.equalToSuperview().offset(NewFolderOrCollectionBottomSheet.sheetHeight)
+        }
+
+        newFolderSheetView.onClose = { [weak self] in
+            self?.view.endEditing(true)
+            self?.hideNewFolderSheet()
+        }
+
+        newFolderSheetView.onGuideTapped = { [weak self] in
+            self?.view.endEditing(true)
+            let sheet = CollectionFolderGuideBottomSheet()
+            sheet.modalPresentationStyle = .overFullScreen
+            self?.present(sheet, animated: false)
+        }
+
+        newFolderSheetView.onActionButtonTap = { [weak self] kind, name in
+            switch kind {
+            case .folder:
+                self?.addFolderFromNewSheet(name: name)
+            case .collection:
+                self?.addCollectionFromNewSheet(name: name)
+            }
+        }
+    }
+
+    private func showNewFolderSheet() {
+        // 시트가 덮는 동안 토스트가 그 위에 남아 뒤쪽 화면을 조작하게 되므로 함께 내립니다.
+        clipboardLinkToast.dismiss()
+        DispatchQueue.main.async {
+            // 지난번에 고른 선택지와 입력값이 남지 않도록 비우고 나서 띄웁니다.
+            self.newFolderSheetView.resetView()
+            self.newFolderSheetView.initView()
+
+            UIView.animate(withDuration: 0.3) {
+                self.backgroundDimView.alpha = 1.0
+                self.newFolderSheetView.snp.updateConstraints { make in
+                    make.bottom.equalToSuperview()
+                }
+                self.view.layoutIfNeeded()
+            }
+        }
+    }
+
+    private func hideNewFolderSheet() {
+        DispatchQueue.main.async {
+            self.newFolderSheetView.resetView()
+
+            UIView.animate(withDuration: 0.3) {
+                self.backgroundDimView.alpha = 0.0
+                self.newFolderSheetView.snp.updateConstraints { make in
+                    make.bottom.equalToSuperview()
+                        .offset(NewFolderOrCollectionBottomSheet.sheetHeight)
+                }
+                self.view.layoutIfNeeded()
+            }
+        }
+    }
+
+    /// 새 시트에서 '폴더' 를 골라 추가. 만든 폴더는 바로 골라 둡니다.
+    private func addFolderFromNewSheet(name: String) {
+        _Concurrency.Task {
+            do {
+                self.newFolderSheetView.actionButton.startAnimation()
+                try await self.viewModel.addFolder(name: name)
+                self.view.endEditing(true)
+                self.newFolderSheetView.actionButton.stopAnimation()
+                self.hideNewFolderSheet()
+            } catch {
+                self.newFolderSheetView.actionButton.stopAnimation()
+                if error.httpStatusCode == 409 {
+                    self.newFolderSheetView.displayErrorMessage("동일 이름의 폴더가 있어요!")
+                } else {
+                    SnackBar.shared.show(type: .errorMessage)
+                }
+            }
+        }
+    }
+
+    /// 새 시트에서 '컬렉션' 을 골라 추가.
+    ///
+    /// 컬렉션은 유료 기능이라, 구독하지 않은 사람은 여기서 결제 유도 화면으로 보냅니다.
+    /// 시트는 띄워 둔 채로 두어, 결제를 마치고 돌아오면 그대로 이어서 만들 수 있습니다.
+    private func addCollectionFromNewSheet(name: String) {
+        guard SubscriptionStore.shared.isSubscribed else {
+            view.endEditing(true)
+            present(PaywallViewController.makePresentable(entryPoint: .collection), animated: true)
+            return
+        }
+
+        _Concurrency.Task {
+            do {
+                self.newFolderSheetView.actionButton.startAnimation()
+                try await self.viewModel.addCollection(name: name)
+                self.view.endEditing(true)
+                self.newFolderSheetView.actionButton.stopAnimation()
+                self.hideNewFolderSheet()
+            } catch {
+                self.newFolderSheetView.actionButton.stopAnimation()
+                if error.httpStatusCode == 409 {
+                    self.newFolderSheetView.displayErrorMessage("동일 이름의 컬렉션이 있어요!")
+                } else {
+                    SnackBar.shared.show(type: .errorMessage)
+                }
             }
         }
     }
