@@ -56,14 +56,14 @@ final class NativeAdFullScreenViewController: UIViewController {
     /// 재료를 끼워 넣는 틀. 이 안에 넣고 아웃렛으로 이어 줘야 클릭이 집계됩니다.
     private let adView = NativeAdView()
 
-    /// 닫기 버튼.
+    /// 닫기 버튼. **언제든 눌립니다.**
     ///
-    /// 광고를 한 번 누르기 전에는 잠가 둡니다. 기획이 정한 동작입니다.
-    /// 잠긴 동안에도 숨기지는 않습니다. 정책이 닫기 버튼은 또렷이 보여야 한다고 합니다.
+    /// 전에는 광고를 한 번 누르기 전까지 잠가 뒀는데, 제한을 두지 않기로 했습니다.
+    /// 닫으려면 광고를 눌러야 하는 구조는 누를 생각이 없는 사람까지 누르게 만들어서,
+    /// 그렇게 생긴 클릭은 애드몹이 무효 트래픽으로 봅니다.
     private let closeButton = UIButton(type: .system).then {
         $0.setImage(Image.quit, for: .normal)
-        $0.tintColor = .gray_200
-        $0.isEnabled = false
+        $0.tintColor = .gray_700
     }
 
     /// 광고임을 알리는 딱지. SDK 가 아니라 우리가 그려야 합니다.
@@ -311,10 +311,6 @@ final class NativeAdFullScreenViewController: UIViewController {
         // 늦으면 SDK 가 우리가 잡아 둔 자리를 무시하고 기본 모서리에 그립니다.
         adView.adChoicesView = adChoicesView
 
-        // 광고를 누른 걸 알아야 닫기 버튼을 풀 수 있습니다. CTA 버튼은 터치를 꺼 둬서
-        // `addTarget` 으로는 알 수 없고, SDK 가 알려 주는 이 길뿐입니다.
-        nativeAd.delegate = self
-
         // 누르면 열리는 화면을 띄울 주인입니다. 광고를 미리 받아 둘 때는 이 화면이
         // 아직 없어서, 띄우기 직전인 여기서 넘겨 줍니다.
         nativeAd.rootViewController = self
@@ -326,15 +322,6 @@ final class NativeAdFullScreenViewController: UIViewController {
 
     // MARK: - 동작
 
-    /// 닫기 버튼을 풉니다.
-    private func unlockCloseButton() {
-        guard !closeButton.isEnabled else { return }
-        closeButton.isEnabled = true
-        UIView.transition(with: closeButton, duration: 0.2, options: .transitionCrossDissolve) {
-            self.closeButton.tintColor = .gray_700
-        }
-    }
-
     @objc private func closeTapped() {
         guard !hasClosed else { return }
         hasClosed = true
@@ -342,17 +329,5 @@ final class NativeAdFullScreenViewController: UIViewController {
         dismiss(animated: true) { [weak self] in
             self?.onClose()
         }
-    }
-}
-
-extension NativeAdFullScreenViewController: NativeAdDelegate {
-
-    /// 광고를 누르면 닫기 버튼을 풉니다.
-    ///
-    /// SDK 는 '눌렸다' 만 알려 주고 **어느 재료가** 눌렸는지는 알려 주지 않습니다.
-    /// 그래서 제목이나 이미지를 눌러도 같이 풀립니다. 기획 문구는 'CTA 를 누른 경우' 지만,
-    /// 광고를 눌렀다는 점은 같고 사용자에게 더 너그러운 쪽이라 이렇게 뒀습니다.
-    func nativeAdDidRecordClick(_ nativeAd: NativeAd) {
-        unlockCloseButton()
     }
 }
