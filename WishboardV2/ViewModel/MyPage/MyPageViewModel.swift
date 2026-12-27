@@ -63,8 +63,101 @@ class MypageViewModel {
             settings[index].title = state.menuTitle
         }
 
-        guard membership != state else { return }
-        membership = state
+        // 메뉴 노출이 이 값을 보고 갈리므로 먼저 넣고 나서 판단합니다.
+        if membership != state {
+            membership = state
+        }
+        applyUsageConsentVisibility()
+    }
+
+    // MARK: - Plus 이용 기록 제공 동의 (#251)
+
+    private static let usageConsentTitle = "Plus 이용 기록 제공 동의"
+
+    /// 동의 여부를 되돌릴 때 함께 보내야 하는 콜아웃 버전.
+    ///
+    /// 서버가 GET 으로 내려준 값을 그대로 돌려줍니다. 이 값이 없으면 PUT 을 보낼 수 없어서,
+    /// 받아 오기 전에는 메뉴 자체를 띄우지 않습니다.
+    private var usageConsentVersion: String?
+    private var usageConsentAgreed = false
+    /// 과거에 한 번이라도 답한 적이 있는지. 메뉴를 띄울지 정하는 데 씁니다.
+    private var hasAnsweredUsageConsent = false
+
+    /// 이용 기록 동의 상태를 받아 옵니다. 마이페이지에 들어올 때마다 부릅니다.
+    func fetchUsageConsent() {
+        Task { @MainActor in
+            guard let consent = try? await GetRefundDataSharingConsentUseCase().execute(),
+                  let version = consent.version else {
+                // 받아 오지 못하면 메뉴를 띄우지 않습니다. 버전이 없으면 되돌릴 수도 없습니다.
+                return
+            }
+            self.usageConsentVersion = version
+            self.usageConsentAgreed = consent.agreed ?? false
+            self.hasAnsweredUsageConsent = consent.agreedVersion != nil
+            self.applyUsageConsentVisibility()
+        }
+    }
+
+    /// 토글을 올리고 내릴 때마다 서버에 보냅니다.
+    func updateUsageConsent(isOn: Bool) {
+        guard let version = usageConsentVersion else { return }
+        usageConsentAgreed = isOn
+        updateUsageConsentSetting(isOn: isOn)
+
+        Task {
+            _ = try? await UpdateRefundDataSharingConsentUseCase()
+                .execute(agreed: isOn, version: version)
+        }
+    }
+
+    /// 메뉴를 넣거나 뺍니다.
+    ///
+    /// 구독이나 무료 체험을 **한 번이라도 거친** 사람에게만 보입니다. 아무것도 한 적이
+    /// 없으면 제공할 이용 기록 자체가 없어서 띄우지 않습니다.
+    private func applyUsageConsentVisibility() {
+        let shouldShow = usageConsentVersion != nil && hasUsedPlus
+        let index = settings.firstIndex(where: { $0.id == .usageConsent })
+
+        guard shouldShow else {
+            if let index {
+                settings.remove(at: index)
+                setPlusEndsGroup(true)
+            }
+            return
+        }
+
+        let setting = Setting(id: .usageConsent,
+                              title: Self.usageConsentTitle,
+                              type: .switch(isOn: usageConsentAgreed, showDivider: true))
+        if let index {
+            settings[index] = setting
+        } else if let plusIndex = settings.firstIndex(where: { $0.id == .plus }) {
+            // 'Wish Board Plus' 메뉴와 한 묶음이라 바로 아래에 붙입니다.
+            settings.insert(setting, at: plusIndex + 1)
+        }
+        // 묶음의 마지막 줄이 토글로 바뀌었으니 구분선도 옮깁니다.
+        setPlusEndsGroup(false)
+    }
+
+    /// 구독이나 무료 체험을 거친 적이 있는지.
+    ///
+    /// `.none(trialAvailable: true)` 는 구독도 체험도 한 적이 없는 사람입니다.
+    /// 체험 없이 결제만 하고 해지한 경우는 체험 이력에 안 잡혀서, 예전에 동의를
+    /// 물어본 적이 있는지(`agreedVersion`)로 함께 봅니다.
+    private var hasUsedPlus: Bool {
+        if hasAnsweredUsageConsent { return true }
+        return membership != .none(trialAvailable: true)
+    }
+
+    /// 'Wish Board Plus' 메뉴가 묶음의 마지막 줄인지 정합니다.
+    private func setPlusEndsGroup(_ endsGroup: Bool) {
+        guard let index = settings.firstIndex(where: { $0.id == .plus }) else { return }
+        settings[index].type = .normal(showDivider: endsGroup)
+    }
+
+    private func updateUsageConsentSetting(isOn: Bool) {
+        guard let index = settings.firstIndex(where: { $0.id == .usageConsent }) else { return }
+        settings[index].type = .switch(isOn: isOn, showDivider: true)
     }
     
     /// 유저 데이터 조회

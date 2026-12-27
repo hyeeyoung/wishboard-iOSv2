@@ -33,6 +33,7 @@ enum SettingID {
     case pushNotification
     case changePassword
     case plus
+    case usageConsent
     case bulkRegister
     case howToUse
     case contact
@@ -92,6 +93,8 @@ class MypageViewController: UIViewController {
         // 탭 VC 는 한 번 만들어지면 계속 살아 있어 viewDidLoad 가 다시 돌지 않습니다.
         // 구독 상태와 프로필은 다른 화면에서도 바뀌므로 들어올 때마다 다시 받습니다.
         viewModel.fetchUserData()
+        // 결제 직후 바텀시트나 다른 기기에서 답했을 수 있어 같이 다시 받습니다.
+        viewModel.fetchUsageConsent()
 
         // 결제·해지는 앱 밖(App Store 시트)에서도 일어나서, 들어올 때마다 확인합니다.
         _Concurrency.Task { @MainActor in
@@ -227,7 +230,8 @@ extension MypageViewController: MypageViewDelegate {
             self.navigationController?.pushViewController(vc, animated: true)
             #endif
 
-        case .pushNotification, .version:
+        // 스위치가 달린 줄과 버전정보는 눌러도 할 일이 없습니다.
+        case .pushNotification, .usageConsent, .version:
             break
         }
     }
@@ -268,6 +272,10 @@ extension MypageViewController: MypageViewDelegate {
     /// 알림 허용 상태값 변경
     func pushStateStatusChanged(isOn: Bool) {
         viewModel.updatePushStatus(isOn: isOn)
+    }
+
+    func usageConsentChanged(isOn: Bool) {
+        viewModel.updateUsageConsent(isOn: isOn)
     }
 }
 
