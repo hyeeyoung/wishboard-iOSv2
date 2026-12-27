@@ -26,7 +26,6 @@
 		A37000000000000000001010 /* GetFolderItemListV3UseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37000000000000000000010 /* GetFolderItemListV3UseCase.swift */; };
 		A37000000000000000001011 /* GetFolderThumbnailImagesV3UseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37000000000000000000011 /* GetFolderThumbnailImagesV3UseCase.swift */; };
 		A37000000000000000001012 /* SetFolderThumbnailV3UseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37000000000000000000012 /* SetFolderThumbnailV3UseCase.swift */; };
-		A37000000000000000001013 /* DeleteFolderThumbnailV3UseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37000000000000000000013 /* DeleteFolderThumbnailV3UseCase.swift */; };
 		A37000000000000000001014 /* GetItemDetailV3UseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37000000000000000000014 /* GetItemDetailV3UseCase.swift */; };
 		A37000000000000000001015 /* AddItemV3UseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37000000000000000000015 /* AddItemV3UseCase.swift */; };
 		A37000000000000000001016 /* ModifyItemV3UseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37000000000000000000016 /* ModifyItemV3UseCase.swift */; };
@@ -74,7 +73,6 @@
 		232186032C70B58F008BD81B /* LoadingPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 232185E02C70B447008BD81B /* LoadingPlugin.swift */; };
 		2325525F2C838C28001FC96D /* AddItemUseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2325525E2C838C28001FC96D /* AddItemUseCase.swift */; };
 		2347A9002C7ABADF009F9480 /* GetFolderItemListUseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2347A8FF2C7ABADF009F9480 /* GetFolderItemListUseCase.swift */; };
-		B1460008000000000000146B /* DeleteFolderThumbnailUseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1460007000000000000146B /* DeleteFolderThumbnailUseCase.swift */; };
 		B1460006000000000000146B /* SetFolderThumbnailUseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1460005000000000000146B /* SetFolderThumbnailUseCase.swift */; };
 		B1460004000000000000146B /* GetFolderThumbnailImagesUseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1460003000000000000146B /* GetFolderThumbnailImagesUseCase.swift */; };
 		B1460002000000000000146B /* FolderThumbnailResponse.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1460001000000000000146B /* FolderThumbnailResponse.swift */; };
@@ -171,7 +169,6 @@
 		A37000000000000000000010 /* GetFolderItemListV3UseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GetFolderItemListV3UseCase.swift; sourceTree = "<group>"; };
 		A37000000000000000000011 /* GetFolderThumbnailImagesV3UseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GetFolderThumbnailImagesV3UseCase.swift; sourceTree = "<group>"; };
 		A37000000000000000000012 /* SetFolderThumbnailV3UseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetFolderThumbnailV3UseCase.swift; sourceTree = "<group>"; };
-		A37000000000000000000013 /* DeleteFolderThumbnailV3UseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeleteFolderThumbnailV3UseCase.swift; sourceTree = "<group>"; };
 		A37000000000000000000014 /* GetItemDetailV3UseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GetItemDetailV3UseCase.swift; sourceTree = "<group>"; };
 		A37000000000000000000015 /* AddItemV3UseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddItemV3UseCase.swift; sourceTree = "<group>"; };
 		A37000000000000000000016 /* ModifyItemV3UseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModifyItemV3UseCase.swift; sourceTree = "<group>"; };
@@ -219,7 +216,6 @@
 		232185E62C70B447008BD81B /* CartAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CartAPI.swift; sourceTree = "<group>"; };
 		2325525E2C838C28001FC96D /* AddItemUseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddItemUseCase.swift; sourceTree = "<group>"; };
 		2347A8FF2C7ABADF009F9480 /* GetFolderItemListUseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GetFolderItemListUseCase.swift; sourceTree = "<group>"; };
-		B1460007000000000000146B /* DeleteFolderThumbnailUseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeleteFolderThumbnailUseCase.swift; sourceTree = "<group>"; };
 		B1460005000000000000146B /* SetFolderThumbnailUseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetFolderThumbnailUseCase.swift; sourceTree = "<group>"; };
 		B1460003000000000000146B /* GetFolderThumbnailImagesUseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GetFolderThumbnailImagesUseCase.swift; sourceTree = "<group>"; };
 		B1460001000000000000146B /* FolderThumbnailResponse.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderThumbnailResponse.swift; sourceTree = "<group>"; };
@@ -557,11 +553,9 @@
 				A37000000000000000000010 /* GetFolderItemListV3UseCase.swift */,
 				A37000000000000000000011 /* GetFolderThumbnailImagesV3UseCase.swift */,
 				A37000000000000000000012 /* SetFolderThumbnailV3UseCase.swift */,
-				A37000000000000000000013 /* DeleteFolderThumbnailV3UseCase.swift */,
 				23BF1EA92F65CF1E004784B9 /* ReorderFoldersUseCase.swift */,
 				238595222C71C71300B85CBC /* GetFoldersUseCase.swift */,
 				2347A8FF2C7ABADF009F9480 /* GetFolderItemListUseCase.swift */,
-				B1460007000000000000146B /* DeleteFolderThumbnailUseCase.swift */,
 				B1460005000000000000146B /* SetFolderThumbnailUseCase.swift */,
 				B1460003000000000000146B /* GetFolderThumbnailImagesUseCase.swift */,
 				2347A9072C7ABFF6009F9480 /* ModifyFolderNameUseCase.swift */,
@@ -754,7 +748,6 @@
 				232185EE2C70B559008BD81B /* AuthManager.swift in Sources */,
 				232185F52C70B56B008BD81B /* AddCartUseCase.swift in Sources */,
 				2347A9002C7ABADF009F9480 /* GetFolderItemListUseCase.swift in Sources */,
-				B1460008000000000000146B /* DeleteFolderThumbnailUseCase.swift in Sources */,
 				B1460006000000000000146B /* SetFolderThumbnailUseCase.swift in Sources */,
 				B1460004000000000000146B /* GetFolderThumbnailImagesUseCase.swift in Sources */,
 				B1460002000000000000146B /* FolderThumbnailResponse.swift in Sources */,
@@ -801,7 +794,6 @@
 				A37000000000000000001010 /* GetFolderItemListV3UseCase.swift in Sources */,
 				A37000000000000000001011 /* GetFolderThumbnailImagesV3UseCase.swift in Sources */,
 				A37000000000000000001012 /* SetFolderThumbnailV3UseCase.swift in Sources */,
-				A37000000000000000001013 /* DeleteFolderThumbnailV3UseCase.swift in Sources */,
 				A37000000000000000001014 /* GetItemDetailV3UseCase.swift in Sources */,
 				A37000000000000000001015 /* AddItemV3UseCase.swift in Sources */,
 				A37000000000000000001016 /* ModifyItemV3UseCase.swift in Sources */,

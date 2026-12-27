@@ -17,7 +17,6 @@ public protocol FolderRepositoryInterface {
     func reorderFolders(ids: [Int]) async throws -> EmptyResponse
     func getFolderThumbnailImages(folderId: String, page: Int, size: Int) async throws -> CommonPaginationResponse<[FolderThumbnailImageResponse]>
     func setFolderThumbnail(folderId: String, itemImageId: Int) async throws -> FolderThumbnailResponse
-    func deleteFolderThumbnail(folderId: String) async throws -> FolderThumbnailResponse
 }
 
 public final class FolderRepository: FolderRepositoryInterface {
@@ -49,8 +48,5 @@ public final class FolderRepository: FolderRepositoryInterface {
     }
     public func setFolderThumbnail(folderId: String, itemImageId: Int) async throws -> FolderThumbnailResponse {
         return try await FolderManager.shared.setFolderThumbnail(folderId: folderId, itemImageId: itemImageId)
-    }
-    public func deleteFolderThumbnail(folderId: String) async throws -> FolderThumbnailResponse {
-        return try await FolderManager.shared.deleteFolderThumbnail(folderId: folderId)
     }
 }

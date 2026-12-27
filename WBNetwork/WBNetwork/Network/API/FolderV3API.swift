@@ -107,8 +107,6 @@ public enum FolderV3API {
     case getFolderThumbnailImages(folderId: Int, page: Int, size: Int)
     /// 폴더 대표 사진 지정 (컬렉션 안 폴더는 구독이 없으면 403)
     case setFolderThumbnail(folderId: Int, itemImageId: Int)
-    /// 폴더 대표 사진 해제 (컬렉션 안 폴더는 구독이 없으면 403)
-    case deleteFolderThumbnail(folderId: Int)
 }
 
 extension FolderV3API: TargetType, AccessTokenAuthorizable {
@@ -138,8 +136,6 @@ extension FolderV3API: TargetType, AccessTokenAuthorizable {
             return "/\(folderId)/thumbnail/images"
         case .setFolderThumbnail(let folderId, _):
             return "/\(folderId)/thumbnail"
-        case .deleteFolderThumbnail(let folderId):
-            return "/\(folderId)/thumbnail"
         }
     }
 
@@ -152,7 +148,7 @@ extension FolderV3API: TargetType, AccessTokenAuthorizable {
             return .post
         case .modifyFolder, .reorderFolders, .setFolderThumbnail:
             return .put
-        case .deleteFolder, .deleteFolderThumbnail:
+        case .deleteFolder:
             return .delete
         }
     }
@@ -192,8 +188,6 @@ extension FolderV3API: TargetType, AccessTokenAuthorizable {
             parameters = ["page": page, "size": size]
         case .setFolderThumbnail(_, let itemImageId):
             parameters = ["itemImageId": itemImageId]
-        case .deleteFolderThumbnail:
-            parameters = [:]
         }
 
         let encoding: ParameterEncoding = self.method == .post || self.method == .put ? JSONEncoding.default : URLEncoding.default

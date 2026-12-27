@@ -40,7 +40,4 @@ public final class FolderV3Manager {
     public func setFolderThumbnail(folderId: Int, itemImageId: Int) async throws -> FolderThumbnailResponse {
         return try await API.FolderV3.request(.setFolderThumbnail(folderId: folderId, itemImageId: itemImageId))
     }
-    public func deleteFolderThumbnail(folderId: Int) async throws -> FolderThumbnailResponse {
-        return try await API.FolderV3.request(.deleteFolderThumbnail(folderId: folderId))
-    }
 }

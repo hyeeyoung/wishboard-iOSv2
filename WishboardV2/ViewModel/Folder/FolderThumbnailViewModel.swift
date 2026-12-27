@@ -55,7 +55,7 @@ final class FolderThumbnailViewModel {
         return selectedItemImageId != initialSelectedItemImageId
     }
 
-    private(set) var folderId: String
+    private(set) var folderId: Int
 
     // Paging
     @Published private(set) var isInitialLoading: Bool = false
@@ -64,7 +64,7 @@ final class FolderThumbnailViewModel {
     private var page: Int = 0          // 서버의 data.number (0-based)
     private let pageSize: Int = 10     // 서버의 data.size와 일치
 
-    init(folderId: String) {
+    init(folderId: Int) {
         self.folderId = folderId
     }
 
@@ -84,7 +84,7 @@ final class FolderThumbnailViewModel {
 
         _Concurrency.Task {
             do {
-                let usecase = GetFolderThumbnailImagesUseCase()
+                let usecase = GetFolderThumbnailImagesV3UseCase()
                 let response = try await usecase.execute(folderId: folderId, page: page, size: pageSize)
 
                 if reset { images.removeAll() }
@@ -161,11 +161,11 @@ final class FolderThumbnailViewModel {
     /// 선택한 이미지를 대표 사진으로 지정합니다.
     ///
     /// 고른 것이 없으면 저장 버튼이 활성화되지 않으므로 여기까지 오지 않습니다.
-    /// 대표 사진 해제는 보류된 기능이라, 해제 요청은 보내지 않습니다.
+    /// 대표 사진 해제는 앱에 없는 기능이라 지정만 보냅니다.
     func saveThumbnail() async throws {
         guard let itemImageId = selectedItemImageId else { return }
 
-        let usecase = SetFolderThumbnailUseCase()
+        let usecase = SetFolderThumbnailV3UseCase()
         _ = try await usecase.execute(folderId: folderId, itemImageId: itemImageId)
     }
 }
