@@ -170,11 +170,8 @@ final class SubscriptionStore: ObservableObject {
 
     /// 서버가 알려 준 무료 체험 정보.
     ///
-    /// TODO: 아직 받을 곳이 없어 항상 nil 입니다.
-    /// 유저 조회 응답의 `membership` 에 체험 관련 필드가 생기면,
-    /// `UserInfoResponse` 에 추가하고 `applyServerTrialInfo(_:)` 로 넘겨 주세요.
-    /// 지금 서버가 주는 건 `plan` 과 `expiresAt` 뿐이라
-    /// (`SubscriptionTestServer.Membership`), 체험 관련 판단을 할 수 없습니다.
+    /// `membership.freeTrialStatus` 에서 옵니다. 서버가 모르는 값을 주면 **그대로 둡니다.**
+    /// 틀린 체험 문구를 띄우느니 직전 값을 유지하는 편이 낫습니다.
     private var serverTrialInfo: ServerTrialInfo?
 
     /// 지금 구독의 결제 주기. 서버가 알려 줍니다.
@@ -192,6 +189,25 @@ final class SubscriptionStore: ObservableObject {
     /// StoreKit 의 만료일 대신 이 값을 쓰는 이유는, 서버가 다른 Apple 계정이나
     /// 안드로이드에서 결제한 구독의 만료일도 알고 있기 때문입니다.
     @Published private(set) var currentExpiresAt: Date?
+
+    /// 자동 갱신이 켜져 있는지. **서버가 알려 준 값**입니다.
+    ///
+    /// 양쪽 스토어 중 하나라도 켜져 있으면 true 이고, FREE 면 false 입니다.
+    /// 해지했지만 아직 기간이 남은 상태는 `plan` 이 PLUS 이면서 이 값이 false 입니다.
+    ///
+    /// StoreKit 의 `willAutoRenew` 는 **이 기기의 Apple 계정**만 알아서, 안드로이드나
+    /// 다른 Apple 계정에서 결제한 구독이면 아무 답도 주지 못합니다. 그래서 이 값이 1순위입니다.
+    /// 서버가 주지 않았으면 nil 입니다.
+    private var serverAutoRenew: Bool?
+
+    /// 다음 결제일. 서버가 알려 줍니다. 자동 갱신이 꺼져 있으면 nil 입니다.
+    private var serverNextPaymentAt: Date?
+
+    /// 다음 결제 금액과 통화. 서버가 모르면 nil 입니다.
+    ///
+    /// App Store 가격과 달리 **다른 스토어에서 결제한 구독의 금액도** 알고 있습니다.
+    private var serverNextPaymentPrice: Decimal?
+    private var serverNextPaymentCurrency: String?
 
     /// 서버가 주는 시각 문자열을 날짜로 바꿉니다.
     ///
@@ -273,25 +289,22 @@ final class SubscriptionStore: ObservableObject {
     /// 기록돼서, "아직 안 물어봤다" 와 구분됩니다.
     ///
     /// 조회에 **실패했을 때는 부르지 마세요.** 부르면 구독자를 미구독으로 떨어뜨립니다.
-    /// `/user` 응답을 그대로 받아 반영합니다.
     ///
-    /// 부르는 곳이 둘(앱 시작, 결제 직전)이라 필드 나열을 한 군데로 모읍니다.
-    /// 서버가 필드를 늘릴 때 한쪽만 고쳐 놓는 일을 막으려는 것입니다.
+    /// 응답 구조체를 통째로 받습니다. 필드를 하나씩 받는 오버로드를 따로 두면
+    /// 서버가 필드를 늘릴 때 한쪽만 고쳐 놓게 되므로, 입구를 하나로 둡니다.
+    /// 구매 검증(`/membership/verify`) 의 응답도 같은 구조라 그대로 넘기면 됩니다.
     func applyServerMembership(from membership: UserInfoResponse.Membership?) {
-        applyServerMembership(plan: membership?.plan,
-                              store: membership?.store,
-                              appAccountToken: membership?.appAccountToken,
-                              period: membership?.period,
-                              freeTrialStatus: membership?.freeTrialStatus,
-                              expiresAt: membership?.expiresAt)
-    }
+        let plan = membership?.plan
+        let store = membership?.store
+        let appAccountToken = membership?.appAccountToken
+        let period = membership?.period
+        let freeTrialStatus = membership?.freeTrialStatus
+        let expiresAt = membership?.expiresAt
+        let autoRenew = membership?.autoRenew
+        let nextPaymentAt = membership?.nextPaymentAt
+        let nextPaymentPrice = membership?.nextPaymentPrice
+        let nextPaymentCurrency = membership?.nextPaymentCurrency
 
-    func applyServerMembership(plan: String?,
-                               store: String? = nil,
-                               appAccountToken: String? = nil,
-                               period: String? = nil,
-                               freeTrialStatus: String? = nil,
-                               expiresAt: String? = nil) {
         // 등급이 늘어날 수 있습니다. 서버 설명대로 **모르는 값은 FREE 가 아니라 유료**로 봅니다.
         // 새 등급이 생겼을 때 돈 낸 사람을 미구독으로 떨어뜨리지 않기 위해서입니다.
         // 값 자체가 없으면(구독한 적이 없어 membership 이 통째로 안 내려온 경우) 미구독입니다.
@@ -325,6 +338,14 @@ final class SubscriptionStore: ObservableObject {
         if let appAccountToken, let uuid = UUID(uuidString: appAccountToken) {
             serverAppAccountToken = uuid
         }
+
+        // 자동 갱신이 꺼져 있으면 다음 결제 관련 값은 전부 내려오지 않습니다.
+        // 서버가 준 그대로 반영합니다. nil 이면 nil 로 둬야 '모른다' 가 유지됩니다.
+        serverAutoRenew = autoRenew
+        serverNextPaymentAt = Self.parseServerDate(nextPaymentAt)
+        serverNextPaymentPrice = nextPaymentPrice
+        serverNextPaymentCurrency = nextPaymentCurrency
+
         recomputeSubscribed()
     }
 
@@ -707,31 +728,42 @@ final class SubscriptionStore: ObservableObject {
 
     /// 탈퇴 버튼을 눌렀을 때 세워야 할 안내. 없으면 nil 이고 그대로 탈퇴합니다.
     func withdrawWarning() async -> WithdrawWarning? {
+        // 계정을 지우기 직전이라 오래된 값으로 안내하면 안 됩니다. 한 번 새로 받아 옵니다.
+        // 실패해도 이미 받아 둔 값은 지워지지 않아 그대로 이어서 판단합니다.
+        _ = await refreshServerMembership()
+
         guard isSubscribed else { return nil }
 
-        let date = currentExpiresAt.map(Self.displayDate)
-        let autoRenew = await willAutoRenew()
+        // **자동 갱신은 서버가 1순위입니다.** StoreKit 은 이 기기의 Apple 계정만 알아서,
+        // 안드로이드나 다른 Apple 계정에서 결제한 구독이면 답을 주지 못합니다.
+        // 서버가 값을 주지 않았을 때만 StoreKit 으로 내려갑니다.
+        let autoRenew = serverAutoRenew ?? (await willAutoRenew())
+
+        // 해지한 사람에게는 '언제까지 쓸 수 있는지'를, 그 밖에는 '다음에 언제 빠지는지'를
+        // 보여 줍니다. 자동 갱신이 꺼져 있으면 서버가 다음 결제일을 주지 않습니다.
+        let usableUntil = currentExpiresAt.map(Self.displayDate)
+        let chargeDate = (serverNextPaymentAt ?? currentExpiresAt).map(Self.displayDate)
 
         // 이미 해지한 사람에게 "결제가 계속돼요" 라고 하면 안 됩니다. 그래서 먼저 봅니다.
         // 체험 중에 해지한 경우도 여기로 옵니다. 더 나갈 돈이 없는 건 같습니다.
         if autoRenew == false {
-            return .cancelled(usableUntil: date)
+            return .cancelled(usableUntil: usableUntil)
         }
 
         // 체험 중이면 아직 한 번도 결제된 적이 없어서, 본인이 '구독 중'인 줄 모릅니다.
         // 그래서 따로 떼어 안내합니다.
         if serverTrialInfo?.isInFreeTrial == true {
             return .freeTrial(storeName: storeDisplayName,
-                              firstChargeDate: date,
+                              firstChargeDate: chargeDate,
                               price: currentPriceText)
         }
 
-        // `autoRenew` 가 nil 이면 이 기기의 StoreKit 이 모르는 구독입니다.
-        // 다른 Apple 계정이나 안드로이드에서 결제한 경우인데, 서버는 구독 중이라고
-        // 하므로 **결제가 이어진다고 보고** 경고합니다. 경고를 빠뜨려 돈이 계속
-        // 빠지는 쪽이, 이미 해지한 사람이 경고를 한 번 더 보는 쪽보다 나쁩니다.
+        // 여기까지 왔는데 `autoRenew` 가 nil 이면 서버도 StoreKit 도 모르는 구독입니다.
+        // 그래도 서버는 구독 중이라고 하므로 **결제가 이어진다고 보고** 경고합니다.
+        // 경고를 빠뜨려 돈이 계속 빠지는 쪽이, 이미 해지한 사람이 경고를 한 번 더
+        // 보는 쪽보다 나쁩니다.
         return .autoRenewing(storeName: storeDisplayName,
-                             nextChargeDate: date,
+                             nextChargeDate: chargeDate,
                              price: currentPriceText)
     }
 
@@ -745,18 +777,32 @@ final class SubscriptionStore: ObservableObject {
         }
     }
 
-    /// `월 1,900원` 처럼 주기를 앞에 붙인 가격.
+    /// `월 ₩1,900` 처럼 주기를 앞에 붙인 가격.
     ///
-    /// 서버가 알려 준 주기(`currentPeriod`)로 어느 상품인지 고르고, 가격은 App Store 에서
-    /// 받은 값을 씁니다. 서버에는 가격이 없습니다.
+    /// 금액은 **서버가 알려 준 다음 결제 금액이 1순위**입니다. 다른 스토어에서 결제한
+    /// 구독의 금액도 알고 있고, 할인이 걸려 있으면 실제로 빠질 금액이 옵니다.
+    /// 서버가 금액을 모르면 App Store 에서 받은 값으로 내려갑니다.
     ///
     /// 주기를 모르면(서버가 모르는 상품) nil 입니다. 가격 줄을 빼고 보여 줍니다.
     private var currentPriceText: String? {
-        guard let plan = currentPeriod, let price = priceText(for: plan) else { return nil }
+        guard let plan = currentPeriod,
+              let price = serverNextPaymentPriceText ?? priceText(for: plan) else { return nil }
         switch plan {
         case .monthly: return "월 \(price)"
         case .yearly: return "연 \(price)"
         }
+    }
+
+    /// 서버가 알려 준 다음 결제 금액을 그 통화 형식으로 적습니다. 모르면 nil 입니다.
+    private var serverNextPaymentPriceText: String? {
+        guard let price = serverNextPaymentPrice,
+              let code = serverNextPaymentCurrency, !code.isEmpty else { return nil }
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .currency
+        // 통화 코드를 먼저 바꾸면 locale 을 넣을 때 되돌아갑니다. 순서를 지켜야 합니다.
+        formatter.locale = Locale(identifier: "ko_KR")
+        formatter.currencyCode = code
+        return formatter.string(from: NSDecimalNumber(decimal: price))
     }
 
     /// 애플이 제공하는 구독 관리 시트. 해지는 여기서 이뤄집니다.
@@ -773,10 +819,6 @@ final class SubscriptionStore: ObservableObject {
         await refreshStatus()
     }
 
-    /// 결제 사실을 서버에 알립니다. 실패해도 조용히 넘어갑니다.
-    ///
-    /// 정식 Moya 타겟·UseCase 는 서버 구독 스펙(#228) 과 함께 들어올 예정이라,
-    /// 지금은 테스트 화면이 쓰던 호출을 그대로 씁니다.
     /// 서버의 구독 상태를 다시 받아 옵니다. 실패하면 false 입니다.
     ///
     /// 실패해도 **이미 받아 둔 값은 지우지 않습니다.** 지우면 구독자가 잠깐
@@ -837,44 +879,36 @@ final class SubscriptionStore: ObservableObject {
     }
 
     private func verifyWithServer(transactionID: UInt64) async -> VerifyOutcome {
-        let response: SubscriptionTestServer.Response
         do {
-            response = try await SubscriptionTestServer.verify(transactionId: transactionID)
-        } catch {
-            // 네트워크가 끊겼거나 토큰이 없습니다. 다음에 다시 보냅니다.
-            return .retryable
-        }
+            // 거래 번호는 **문자열**로 보냅니다. 64비트라 숫자로 보내면 자리가 깎일 수 있습니다.
+            let membership = try await VerifyMembershipUseCase()
+                .execute(request: .apple(transactionId: String(transactionID)))
 
-        if response.isSuccess {
             // 200 의 data 가 곧 membership 입니다. `/user` 를 한 번 더 부를 필요가 없습니다.
-            if let membership = response.membership {
-                applyServerMembership(plan: membership.plan,
-                                      store: membership.store,
-                                      appAccountToken: membership.appAccountToken,
-                                      period: membership.period,
-                                      freeTrialStatus: membership.freeTrialStatus)
-            }
+            applyServerMembership(from: membership)
             return .verified
-        }
-
-        switch response.statusCode {
-        case 400, 401:
-            // 확인할 수 없는 구매, 값 누락, 토큰 문제. 다시 보내도 같습니다.
-            // 이쪽 문구는 사용자에게 보여 줄 말이 아니라 그대로 넘기지 않습니다.
-            return .rejected(isConflict: false, message: nil)
-        case 409:
-            // 두 가지가 같은 409 로 옵니다.
-            //   가. 다른 계정에서 이용 중인 구독
-            //   나. 다른 요청이 같은 데이터를 수정 중 — 잠시 후 다시 보내면 되는 경우
-            // 상태 코드만으로는 둘을 못 가릅니다. 스펙대로 즉시 재시도는 하지 않습니다.
-            // 나. 였다면 거래를 끝내지 않았으니 다음 실행 때 다시 올라갑니다.
-            //
-            // 둘을 코드로는 못 가르지만 서버가 각각 다른 문구를 주므로,
-            // 그대로 띄우면 사용자에게는 맞는 말이 보입니다.
-            return .rejected(isConflict: true, message: response.serverMessage)
-        default:
-            // 500·502·503 과 그 밖의 응답. 잠시 후 다시 보내면 됩니다.
-            return .retryable
+        } catch {
+            // 응답 자체가 없으면(네트워크 끊김) 상태 코드가 없어 0 으로 떨어지고,
+            // 아래 default 를 타서 '다시 보내면 되는 경우' 가 됩니다.
+            switch error.httpStatusCode ?? 0 {
+            case 400, 401:
+                // 확인할 수 없는 구매, 값 누락, 토큰 문제. 다시 보내도 같습니다.
+                // 이쪽 문구는 사용자에게 보여 줄 말이 아니라 그대로 넘기지 않습니다.
+                return .rejected(isConflict: false, message: nil)
+            case 409:
+                // 두 가지가 같은 409 로 옵니다.
+                //   가. 다른 계정에서 이용 중인 구독
+                //   나. 다른 요청이 같은 데이터를 수정 중 — 잠시 후 다시 보내면 되는 경우
+                // 상태 코드만으로는 둘을 못 가릅니다. 스펙대로 즉시 재시도는 하지 않습니다.
+                // 나. 였다면 거래를 끝내지 않았으니 다음 실행 때 다시 올라갑니다.
+                //
+                // 둘을 코드로는 못 가르지만 서버가 각각 다른 문구를 주므로,
+                // 그대로 띄우면 사용자에게는 맞는 말이 보입니다.
+                return .rejected(isConflict: true, message: error.apiError?.message)
+            default:
+                // 네트워크 끊김, 500·502·503, 그 밖의 응답. 잠시 후 다시 보내면 됩니다.
+                return .retryable
+            }
         }
     }
 
