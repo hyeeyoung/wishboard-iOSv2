@@ -26,6 +26,17 @@ final class FolderDetailView: UIView, LoadingPresentable {
         $0.isUserInteractionEnabled = false
     }
     private var folderTitle: String?
+    /// 본문 맨 위에 깔리는 큰 폴더 제목.
+    ///
+    /// 컬렉션뷰의 **하위 뷰**로 넣습니다. 그래야 내용과 같이 스크롤돼 위로 사라집니다.
+    /// 셀이나 섹션 헤더로 만들면 안 됩니다. 이 화면의 섹션 헤더는 상단에 고정되는데
+    /// `UICollectionViewFlowLayout` 은 섹션별로 고정을 끌 수 없어, 큰 제목까지 같이 붙어 버립니다.
+    private let largeTitleLabel = UILabel().then {
+        $0.font = TypoStyle.SuitH0.font
+        $0.textColor = .gray_700
+        $0.numberOfLines = 1
+        $0.lineBreakMode = .byTruncatingTail
+    }
     public let collectionView: UICollectionView
     private let emptyLabel = UILabel().then {
         $0.text = "앗, 아이템이 없어요!\n갖고 싶은 아이템을 등록해 보세요!"
@@ -40,6 +51,19 @@ final class FolderDetailView: UIView, LoadingPresentable {
 
     /// 홈화면과 동일한 스티키헤더. 스크롤해도 제목바 아래에 붙어 계속 노출됩니다.
     static let headerHeight: CGFloat = 36
+
+    /// 큰 제목 좌우 여백. 스티키헤더의 '전체 N개' 와 같은 줄에 맞춥니다.
+    private static let largeTitleSideInset: CGFloat = 16
+    /// 상단바와 큰 제목 사이
+    private static let largeTitleTopSpacing: CGFloat = 14
+    /// 큰 제목과 스티키헤더 사이
+    private static let largeTitleBottomSpacing: CGFloat = 14
+    /// 큰 제목 한 줄의 높이
+    private static var largeTitleHeight: CGFloat { ceil(TypoStyle.SuitH0.font.lineHeight) }
+    /// 큰 제목이 차지하는 영역 전체. 이만큼을 컬렉션뷰 위쪽 여백으로 비워 둡니다.
+    static var largeTitleAreaHeight: CGFloat {
+        largeTitleTopSpacing + largeTitleHeight + largeTitleBottomSpacing
+    }
     /// 아이템이 들어있는 섹션 인덱스
     private static let itemSection: Int = 0
 
@@ -53,6 +77,9 @@ final class FolderDetailView: UIView, LoadingPresentable {
     /// 드래그 선택 시작 시점의 선택 상태. 손가락을 되돌렸을 때 원래 상태로 복원하기 위해 사용합니다.
     private var dragStartSelection: Set<Int> = []
     private var dragSelectionController: ItemDragSelectionController?
+
+    /// 첫 배치에서 한 번만 맨 위로 맞췄는지.
+    private var hasPlacedInitialOffset = false
 
     private var currentColumnType: GridColumnType = {
         GridColumnType(rawValue: UserManager.gridColumnType) ?? .two
@@ -89,6 +116,8 @@ final class FolderDetailView: UIView, LoadingPresentable {
         addSubview(emptyLabel)
         addSubview(loadingContainerView)
 
+        collectionView.addSubview(largeTitleLabel)
+
         refreshControl.addTarget(self, action: #selector(handleRefresh), for: .valueChanged)
         collectionView.refreshControl = refreshControl
         collectionView.register(
@@ -104,6 +133,11 @@ final class FolderDetailView: UIView, LoadingPresentable {
 
     private func setupConstraints() {
         toolbar.configure(title: folderTitle ?? "", showsItemSelectButton: true)
+        // 맨 위에서는 큰 제목이 본문에 있으니 상단바 제목은 숨긴 채로 시작합니다.
+        toolbar.setTitleHidden(true, animated: false)
+
+        largeTitleLabel.text = folderTitle
+        collectionView.contentInset.top = Self.largeTitleAreaHeight
 
         selectionToolBar.snp.makeConstraints { make in
             make.top.horizontalEdges.equalToSuperview()
@@ -156,6 +190,46 @@ final class FolderDetailView: UIView, LoadingPresentable {
 
         collectionView.setCollectionViewLayout(layout, animated: false)
         collectionView.reloadData()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+
+        let width = collectionView.bounds.width
+        guard width > 0 else { return }
+
+        // 컬렉션뷰의 하위 뷰라서 이 좌표는 '내용' 기준입니다. 내용이 시작하는 0 지점보다
+        // 위(음수)에 두면 맨 위에서만 보이고, 스크롤하면 내용과 같이 올라가 사라집니다.
+        largeTitleLabel.frame = CGRect(
+            x: Self.largeTitleSideInset,
+            y: -Self.largeTitleAreaHeight + Self.largeTitleTopSpacing,
+            width: max(0, width - Self.largeTitleSideInset * 2),
+            height: Self.largeTitleHeight
+        )
+
+        // 위쪽 여백을 준다고 해서 보던 위치가 늘 같이 따라오지는 않습니다.
+        // 첫 배치 때 한 번은 직접 맨 위로 맞춰, 큰 제목이 가려진 채로 열리지 않게 합니다.
+        guard !hasPlacedInitialOffset else { return }
+        hasPlacedInitialOffset = true
+        scrollToTop()
+        updateToolbarTitle(animated: false)
+    }
+
+    /// 맨 위로 되돌립니다.
+    ///
+    /// 큰 제목 자리를 위쪽 여백으로 잡아 둬서, 맨 위는 0 이 아니라 그 여백만큼 음수입니다.
+    private func scrollToTop() {
+        collectionView.setContentOffset(CGPoint(x: 0, y: -collectionView.contentInset.top), animated: false)
+    }
+
+    /// 큰 제목이 올라가 사라졌는지에 맞춰 상단바 제목을 켜고 끕니다.
+    ///
+    /// 컬렉션뷰의 델리게이트는 화면이 들고 있어, 스크롤될 때마다 화면이 여기로 넘겨 줍니다.
+    func updateToolbarTitle(animated: Bool = true) {
+        guard !isSelectionMode else { return }
+        // 큰 제목의 아래끝이 보이는 영역 위로 완전히 넘어갔는지 봅니다.
+        let passed = collectionView.contentOffset.y >= -Self.largeTitleBottomSpacing
+        toolbar.setTitleHidden(!passed, animated: animated)
     }
 
     @objc private func handleRefresh() {
@@ -239,8 +313,14 @@ final class FolderDetailView: UIView, LoadingPresentable {
         // 선택 하단바에 마지막 아이템이 가려지지 않도록 여백을 둡니다.
         collectionView.contentInset.bottom = isSelectionMode ? (ItemSelectionBottomBar.height + 34) : 0
 
+        // 선택 모드에서는 큰 제목을 접습니다. 선택용 상단바가 대신 뜨는데 거기엔 제목 자리가
+        // 없어서, 큰 제목만 덩그러니 남고 아이템 고르는 영역도 그만큼 줄어듭니다.
+        largeTitleLabel.isHidden = isSelectionMode
+        collectionView.contentInset.top = isSelectionMode ? 0 : Self.largeTitleAreaHeight
+
         applyLayout()
-        collectionView.setContentOffset(CGPoint(x: 0, y: 0), animated: false)
+        scrollToTop()
+        updateToolbarTitle(animated: false)
     }
 
     /// 현재 화면에 노출 중인 아이템 id 목록
@@ -344,7 +424,8 @@ extension FolderDetailView: HomeStickyHeaderDelegate {
     func didChangeGridColumn(_ column: GridColumnType) {
         currentColumnType = column
         applyLayout()
-        collectionView.setContentOffset(CGPoint(x: 0, y: 0), animated: false)
+        scrollToTop()
+        updateToolbarTitle(animated: false)
     }
 }
 
@@ -378,12 +459,16 @@ extension FolderDetailView: ItemDragSelectionControllerDelegate {
 
 // MARK: - 스티키 헤더 레이아웃
 
-/// 섹션 헤더를 컬렉션뷰 상단에 고정하는 플로우 레이아웃.
+/// 섹션 헤더를 컬렉션뷰 **맨 위**에 고정하는 플로우 레이아웃.
 ///
-/// `sectionHeadersPinToVisibleBounds`만 켜면 헤더가 고정되기는 하지만,
-/// `UICollectionViewFlowLayout`은 헤더에도 셀과 같은 zIndex(0)를 주기 때문에
-/// 스크롤로 셀이 헤더 영역에 겹치는 순간 셀이 헤더 위에 그려집니다.
-/// 그래서 헤더의 zIndex만 따로 올려 줍니다.
+/// `sectionHeadersPinToVisibleBounds` 를 쓰지 않고 직접 자리를 잡습니다. 그 기능은
+/// 헤더를 `adjustedContentInset.top` 만큼 내려 붙이는데, 그건 상단바가 내용 위를 덮는
+/// 화면을 위한 동작입니다. 이 화면은 컬렉션뷰가 이미 상단바 **아래**에서 시작하고,
+/// 위쪽 여백은 큰 폴더 제목 자리로 쓰고 있어서, 그대로 두면 헤더가 제목 자리만큼
+/// 내려가 허공에 뜹니다.
+///
+/// 그리고 `UICollectionViewFlowLayout` 은 헤더에도 셀과 같은 zIndex(0)를 주기 때문에,
+/// 스크롤로 셀이 헤더 영역에 겹치는 순간 셀이 헤더 위에 그려집니다. 그래서 zIndex 도 올려 줍니다.
 final class StickyHeaderFlowLayout: UICollectionViewFlowLayout {
 
     /// 셀(기본 0)보다 확실히 위에 오도록 하는 헤더의 zIndex
@@ -391,17 +476,53 @@ final class StickyHeaderFlowLayout: UICollectionViewFlowLayout {
 
     override init() {
         super.init()
-        sectionHeadersPinToVisibleBounds = true
+        sectionHeadersPinToVisibleBounds = false
     }
 
     required init?(coder: NSCoder) {
         super.init(coder: coder)
-        sectionHeadersPinToVisibleBounds = true
+        sectionHeadersPinToVisibleBounds = false
+    }
+
+    /// 스크롤될 때마다 헤더 자리를 다시 잡아야 합니다.
+    override func shouldInvalidateLayout(forBoundsChange newBounds: CGRect) -> Bool {
+        true
+    }
+
+    /// 스크롤로 다시 계산할 때, 셀 크기까지 델리게이트에 다시 물어보지는 않게 합니다.
+    ///
+    /// 움직이는 건 헤더뿐이고 셀 크기는 그대로입니다. 이걸 꺼 두지 않으면 스크롤하는 내내
+    /// 모든 셀의 크기를 다시 묻느라 버벅입니다.
+    override func invalidationContext(forBoundsChange newBounds: CGRect) -> UICollectionViewLayoutInvalidationContext {
+        let context = super.invalidationContext(forBoundsChange: newBounds)
+        (context as? UICollectionViewFlowLayoutInvalidationContext)?.invalidateFlowLayoutDelegateMetrics = false
+        return context
     }
 
     override func layoutAttributesForElements(in rect: CGRect) -> [UICollectionViewLayoutAttributes]? {
-        guard let attributes = super.layoutAttributesForElements(in: rect) else { return nil }
-        attributes.forEach { raiseIfHeader($0) }
+        guard let original = super.layoutAttributesForElements(in: rect) else { return nil }
+
+        // 돌려받은 객체는 레이아웃이 캐시해 둔 것입니다. 자리를 바꿀 거라 반드시 복사해야 합니다.
+        // 원본을 고치면 다음 번에 '이미 옮겨진 자리' 를 기준으로 또 옮기게 됩니다.
+        var attributes = original.compactMap { $0.copy() as? UICollectionViewLayoutAttributes }
+
+        let kind = UICollectionView.elementKindSectionHeader
+
+        // 헤더의 제자리가 화면 밖으로 밀려나면 `super` 가 빼고 줍니다.
+        // 위에 붙여 둬야 하니 빠진 섹션의 헤더를 다시 채워 넣습니다.
+        let shownSections = Set(attributes.filter { $0.representedElementCategory == .cell }
+            .map { $0.indexPath.section })
+        let headerSections = Set(attributes.filter { $0.representedElementKind == kind }
+            .map { $0.indexPath.section })
+
+        for section in shownSections.subtracting(headerSections) {
+            guard let header = super.layoutAttributesForSupplementaryView(
+                ofKind: kind, at: IndexPath(item: 0, section: section)
+            )?.copy() as? UICollectionViewLayoutAttributes else { continue }
+            attributes.append(header)
+        }
+
+        attributes.forEach { pinIfHeader($0) }
         return attributes
     }
 
@@ -409,15 +530,24 @@ final class StickyHeaderFlowLayout: UICollectionViewFlowLayout {
         ofKind elementKind: String,
         at indexPath: IndexPath
     ) -> UICollectionViewLayoutAttributes? {
-        guard let attributes = super.layoutAttributesForSupplementaryView(ofKind: elementKind, at: indexPath) else {
+        guard let attributes = super.layoutAttributesForSupplementaryView(ofKind: elementKind, at: indexPath)?
+            .copy() as? UICollectionViewLayoutAttributes else {
             return nil
         }
-        raiseIfHeader(attributes)
+        pinIfHeader(attributes)
         return attributes
     }
 
-    private func raiseIfHeader(_ attributes: UICollectionViewLayoutAttributes) {
-        guard attributes.representedElementKind == UICollectionView.elementKindSectionHeader else { return }
-        attributes.zIndex = StickyHeaderFlowLayout.headerZIndex
+    /// 헤더를 제자리와 화면 맨 위 중 아래쪽에 둡니다.
+    ///
+    /// `contentOffset.y` 는 컬렉션뷰 **테두리 맨 위**에 보이는 내용의 좌표입니다.
+    /// 제자리(보통 0)보다 위로는 올라가지 않으므로, 큰 제목이 보이는 동안에는 제자리에 있다가
+    /// 제목이 올라가 사라지는 순간부터 화면 맨 위에 붙습니다.
+    private func pinIfHeader(_ attributes: UICollectionViewLayoutAttributes) {
+        guard attributes.representedElementKind == UICollectionView.elementKindSectionHeader,
+              let collectionView else { return }
+
+        attributes.zIndex = Self.headerZIndex
+        attributes.frame.origin.y = max(attributes.frame.origin.y, collectionView.contentOffset.y)
     }
 }

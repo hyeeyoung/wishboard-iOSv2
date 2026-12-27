@@ -324,6 +324,11 @@ extension FolderDetailViewController: UICollectionViewDelegate {
         folderView.applySelectionAppearance(to: cell, at: indexPath)
         viewModel.loadNextIfNeeded(currentIndex: indexPath.item)
     }
+
+    /// 본문 맨 위의 큰 폴더 제목이 올라가 사라지면 상단바에 제목을 띄웁니다.
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        folderView.updateToolbarTitle()
+    }
 }
 
 extension FolderDetailViewController: ItemSelectionToolBarDelegate {
