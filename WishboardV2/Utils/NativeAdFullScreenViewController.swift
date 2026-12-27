@@ -276,8 +276,13 @@ final class NativeAdFullScreenViewController: UIViewController {
         iconImageView.image = nativeAd.icon?.image
         mediaView.mediaContent = nativeAd.mediaContent
 
+        // 문구는 '자세히 보기' 로 고정합니다.
+        //
+        // 광고가 주는 `nativeAd.callToAction` 은 쓰지 않습니다. 그대로 쓰면 "Install",
+        // "Shop Now" 같은 영어가 그대로 나와 앱 안에서 혼자 튑니다. 기획이 정한 문구는
+        // 하나입니다.
         ctaButton.setAttributedTitle(
-            NSAttributedString(string: nativeAd.callToAction ?? "자세히 보기", attributes: [
+            NSAttributedString(string: "자세히 보기", attributes: [
                 .font: TypoStyle.SuitH3.font as Any,
                 .foregroundColor: UIColor.white,
             ]), for: .normal)
