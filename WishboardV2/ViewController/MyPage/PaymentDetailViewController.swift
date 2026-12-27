@@ -173,7 +173,8 @@ final class PaymentDetailViewController: UIViewController, ToolBarDelegate {
 
         priceLabel.text = viewModel.priceText ?? "-"
         priceLabel.textColor = .gray_700
-        priceLabel.setTypoStyleWithSingleLine(typoStyle: .SuitH0)
+        // 디자인 시스템에 32pt 가 없어 폰트를 직접 지정합니다.
+        priceLabel.font = UIFont.Suit(size: 32, family: .Bold)
 
         productLabel.text = viewModel.productTitle
         productLabel.textColor = .gray_300
