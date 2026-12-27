@@ -250,6 +250,12 @@ final class UsageConsentBottomSheet: DimmedBottomSheetViewController {
         agreeButton.addTarget(self, action: #selector(agreeTapped), for: .touchUpInside)
     }
 
+    /// 배경을 눌러도 닫히지 않습니다.
+    ///
+    /// 두 버튼 중 하나를 눌러야 끝납니다. 배경 탭으로 닫으면 답을 받지 못한 채 창만
+    /// 사라져서, 동의도 미동의도 아닌 상태로 남습니다.
+    override func dimTapped() {}
+
     @objc private func declineTapped() {
         answer(agreed: false)
     }
