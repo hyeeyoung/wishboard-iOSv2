@@ -267,7 +267,7 @@ final class FolderDetailViewModel {
 
     /// 선택한 아이템을 폴더에서 일괄 제거. 아이템 자체는 삭제되지 않습니다.
     func removeItemsFromFolder(request: BulkRemoveItemsFromFolderRequest) async throws {
-        let usecase = RemoveItemsFromFolderBulkUseCase()
+        let usecase = RemoveItemsFromFolderBulkV3UseCase()
         _ = try await usecase.execute(request: request)
     }
 
