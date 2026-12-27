@@ -12,6 +12,7 @@ import UIKit
 import SnapKit
 import Then
 import Core
+import WBNetwork
 
 // MARK: - 공통 틀
 
@@ -146,8 +147,25 @@ class DimmedBottomSheetViewController: UIViewController {
 
 // MARK: - 이용 기록 제공 동의
 
-/// 결제를 마친 직후 한 번만 띄우는 시트.
+/// 환불 심사용 이용 기록 제공 동의를 받는 시트.
+///
+/// 띄울지 말지는 **서버가 정합니다**. 앱이 기억해 둔 값으로 정하면, 기기를 바꾸거나
+/// 지웠다 깔았을 때 이미 답한 사람에게 다시 묻게 됩니다. `presentIfNeeded(from:)` 를 쓰세요.
 final class UsageConsentBottomSheet: DimmedBottomSheetViewController {
+
+    /// 시트에 보여 준 콜아웃 버전. 답을 보낼 때 그대로 돌려줍니다.
+    private let version: String
+
+    /// 콜아웃에 한 줄씩 보여 줄 문구들. 서버가 내려 줍니다.
+    private let calloutMessages: [String]
+
+    init(version: String, calloutMessages: [String]) {
+        self.version = version
+        self.calloutMessages = calloutMessages
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     private let titleLabel = UILabel().then { $0.numberOfLines = 0 }
     private let bodyLabel = UILabel().then { $0.numberOfLines = 0 }
@@ -156,14 +174,16 @@ final class UsageConsentBottomSheet: DimmedBottomSheetViewController {
         $0.layer.cornerRadius = 12
     }
     private let footnoteLabel = UILabel().then { $0.numberOfLines = 0 }
-    private let declineButton = DimmedBottomSheetViewController.secondaryButton("동의 안 함")
-    private let agreeButton = DimmedBottomSheetViewController.primaryButton("동의하기")
+    private static let declineTitle = "동의 안 함"
+    private static let agreeTitle = "동의하기"
+
+    private let declineButton = DimmedBottomSheetViewController
+        .secondaryButton(UsageConsentBottomSheet.declineTitle)
+    private let agreeButton = DimmedBottomSheetViewController
+        .primaryButton(UsageConsentBottomSheet.agreeTitle)
 
     override func viewDidLoad() {
         super.viewDidLoad()
-
-        // 어떤 방법으로 닫더라도 다시 띄우지 않습니다.
-        UserManager.hasAnsweredUsageConsent = true
 
         titleLabel.text = "Plus 이용 기록 제공에\n동의해 주세요"
         titleLabel.textColor = .gray_700
@@ -175,12 +195,11 @@ final class UsageConsentBottomSheet: DimmedBottomSheetViewController {
 
         footnoteLabel.text = "동의하지 않아도 Plus 혜택은 그대로 이용할 수 있어요."
         footnoteLabel.textColor = .gray_200
-        footnoteLabel.setTypoStyleWithMultiLine(typoStyle: .SuitD3)
+        footnoteLabel.setTypoStyleWithMultiLine(typoStyle: .SuitD2)
 
-        let itemStack = UIStackView(arrangedSubviews: [
-            Self.checkRow("Plus 기능을 얼마나 사용했는지"),
-            Self.checkRow("Plus 기능이 정상적으로 제공됐는지"),
-        ]).then {
+        // 콜아웃 문구는 서버가 내려 줍니다. 개수가 정해져 있지 않아 하나일 수도,
+        // 여러 개일 수도 있습니다. 비어 있으면 상자째로 감춥니다.
+        let itemStack = UIStackView(arrangedSubviews: calloutMessages.map(Self.checkRow)).then {
             $0.axis = .vertical
             $0.spacing = 12
         }
@@ -188,6 +207,7 @@ final class UsageConsentBottomSheet: DimmedBottomSheetViewController {
         itemStack.snp.makeConstraints { make in
             make.edges.equalToSuperview().inset(16)
         }
+        infoBox.isHidden = calloutMessages.isEmpty
 
         let buttonStack = UIStackView(arrangedSubviews: [declineButton, agreeButton]).then {
             $0.axis = .horizontal
@@ -220,17 +240,74 @@ final class UsageConsentBottomSheet: DimmedBottomSheetViewController {
             make.bottom.equalToSuperview()
         }
 
+        // 공용 버튼의 글자는 SuitH4 인데, 이 시트의 목업은 아이템 상세의
+        // '쇼핑몰로 이동하기' 와 같은 SuitH3 입니다. 공용 버튼을 건드리면 구독 해지
+        // 시트까지 따라 바뀌므로, 여기서만 글자를 다시 입힙니다.
+        Self.restyleTitle(declineButton, Self.declineTitle, color: .gray_700)
+        Self.restyleTitle(agreeButton, Self.agreeTitle, color: .white)
+
         declineButton.addTarget(self, action: #selector(declineTapped), for: .touchUpInside)
         agreeButton.addTarget(self, action: #selector(agreeTapped), for: .touchUpInside)
     }
 
     @objc private func declineTapped() {
-        closeSheet { SnackBar.shared.show(type: .declineUsageData) }
+        answer(agreed: false)
     }
 
     @objc private func agreeTapped() {
-        // TODO: 동의 결과를 서버에 저장하는 API 가 아직 없습니다. 스펙이 나오면 여기서 보냅니다.
-        closeSheet { SnackBar.shared.show(type: .agreeUsageData) }
+        answer(agreed: true)
+    }
+
+    /// 답을 서버에 보내고 시트를 내립니다.
+    ///
+    /// 서버 응답을 기다리지 않고 바로 내립니다. 사용자가 버튼을 누른 순간 답은 정해졌고,
+    /// 저장이 늦는다고 화면을 붙잡아 둘 이유가 없습니다. 저장에 실패하면 서버의
+    /// `needsConsent` 가 계속 `true` 라 다음에 다시 묻게 됩니다.
+    private func answer(agreed: Bool) {
+        let version = self.version
+        // 프로젝트에 `Task` 모델 타입이 따로 있어 동시성 쪽을 명시합니다.
+        _Concurrency.Task {
+            _ = try? await UpdateRefundDataSharingConsentUseCase()
+                .execute(agreed: agreed, version: version)
+        }
+
+        closeSheet {
+            SnackBar.shared.show(type: agreed ? .agreeUsageData : .declineUsageData)
+        }
+    }
+
+    /// 서버에 물어보고, 동의가 필요할 때만 띄웁니다.
+    ///
+    /// 띄울지는 서버의 `needsConsent` 하나로 정합니다. '동의 안 함' 을 고른 사람도
+    /// `agreed` 가 `false` 라 아직 안 고른 사람과 구분되지 않기 때문입니다.
+    ///
+    /// 못 물어보면 이번에는 띄우지 않고 넘어갑니다. 서버가 계속 `needsConsent` 를
+    /// 내려 주므로 다음 기회에 다시 묻게 됩니다.
+    @MainActor
+    static func presentIfNeeded(from presenter: UIViewController) async {
+        guard UserManager.accessToken != nil else { return }
+        guard let consent = try? await GetRefundDataSharingConsentUseCase().execute(),
+              consent.needsConsent == true,
+              let version = consent.version else { return }
+
+        // 이미 무언가 떠 있으면 덮지 않습니다. 다음 기회에 다시 묻습니다.
+        guard presenter.presentedViewController == nil else { return }
+
+        let sheet = UsageConsentBottomSheet(version: version,
+                                            calloutMessages: consent.calloutMessages ?? [])
+        sheet.modalPresentationStyle = .overFullScreen
+        presenter.present(sheet, animated: false)
+    }
+
+    /// 공용 버튼의 글자만 이 시트 기준으로 바꿔 답니다.
+    ///
+    /// 배경·모서리·테두리는 공용 버튼 그대로 두고 글자만 다시 답니다.
+    /// `setAttributedTitle` 로 넣은 글자는 `titleLabel.font` 로 못 바꿉니다.
+    private static func restyleTitle(_ button: UIButton, _ title: String, color: UIColor) {
+        button.setAttributedTitle(NSAttributedString(string: title, attributes: [
+            .font: TypoStyle.SuitH3.font as Any,
+            .foregroundColor: color,
+        ]), for: .normal)
     }
 
     private static func checkRow(_ text: String) -> UIView {
@@ -241,7 +318,7 @@ final class UsageConsentBottomSheet: DimmedBottomSheetViewController {
             $0.textColor = .gray_700
             $0.numberOfLines = 0
         }
-        label.setTypoStyleWithMultiLine(typoStyle: .SuitB3)
+        label.setTypoStyleWithMultiLine(typoStyle: .SuitD1)
 
         container.addSubview(icon)
         container.addSubview(label)

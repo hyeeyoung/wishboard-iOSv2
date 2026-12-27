@@ -67,10 +67,23 @@ class TabBarViewController: UITabBarController {
         refreshUserInfo()
     }
 
+    /// 이번 실행에서 이용 기록 동의를 이미 물어봤는지.
+    ///
+    /// 저장하지 않는 값이라 앱을 껐다 켜면 다시 물어봅니다. 이게 맞습니다. 띄울지는
+    /// 서버가 정하고, 이 값은 한 번 켠 동안 두 번 묻지 않기 위한 것뿐입니다.
+    private static var hasCheckedUsageConsent = false
+
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         // 탭바가 올라오기 전에 도착한 딥링크를 여기서 이어서 처리합니다.
         DeeplinkRouter.flushPending()
+
+        // 결제는 했는데 동의를 못 받은 채 앱을 나간 경우를 여기서 다시 묻습니다.
+        guard !Self.hasCheckedUsageConsent else { return }
+        Self.hasCheckedUsageConsent = true
+        _Concurrency.Task { @MainActor in
+            await UsageConsentBottomSheet.presentIfNeeded(from: self)
+        }
     }
 
     /// 아이템 등록 화면을 띄웁니다. ADD 탭과 딥링크가 같이 씁니다.
