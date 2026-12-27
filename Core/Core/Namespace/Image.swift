@@ -126,6 +126,8 @@ public enum Image{
 
     /// '컬렉션과 폴더, 어떻게 다른가요' 옆의 물음표.
     public static let questionCircle = UIImage(named: "question_circle")!
+    /// 탈퇴 알럿 맨 위의 분홍 경고 뱃지. 48x48 입니다.
+    public static let warningBadge = UIImage(named: "warning_badge")!
 
     /// '새 폴더/컬렉션 추가' 시트의 선택지 아이콘.
     ///

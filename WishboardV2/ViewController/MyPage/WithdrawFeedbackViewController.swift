@@ -108,6 +108,67 @@ final class WithdrawFeedbackViewController: UIViewController, ToolBarDelegate {
         guard let reason = withdrawFeedbackView.selectedReason else { return }
 
         view.endEditing(true)
+
+        // 위시보드 계정을 지워도 **스토어 구독은 그대로 남습니다.** 애플·구글은 계속
+        // 돈을 받아 가기 때문에, 구독 중이면 탈퇴하기 전에 한 번 알려 줍니다.
+        Task { @MainActor [weak self] in
+            guard let self = self else { return }
+            guard let warning = await SubscriptionStore.shared.withdrawWarning() else {
+                self.performWithdraw(reason: reason)
+                return
+            }
+            self.presentWithdrawWarning(warning, reason: reason)
+        }
+    }
+
+    /// 탈퇴 전 구독 안내 알럿을 세웁니다. (#221)
+    private func presentWithdrawWarning(_ warning: SubscriptionStore.WithdrawWarning,
+                                        reason: WithdrawReason) {
+        let alert = WithdrawSubscriptionAlertViewController(warning: warning)
+
+        alert.primaryAction = { [weak self, weak alert] in
+            switch warning {
+            case .cancelled:
+                // '계속 이용하기' — 남은 기간을 쓰겠다는 뜻이라 창만 닫습니다.
+                alert?.dismiss(animated: true)
+            case .autoRenewing, .freeTrial:
+                alert?.dismiss(animated: true) {
+                    self?.openManageSubscriptions()
+                }
+            }
+        }
+
+        alert.withdrawAction = { [weak self, weak alert] in
+            alert?.dismiss(animated: true) {
+                self?.performWithdraw(reason: reason)
+            }
+        }
+
+        present(alert, animated: true)
+    }
+
+    /// 결제한 스토어의 구독 관리로 보냅니다.
+    ///
+    /// 해지는 **결제한 스토어에서만** 됩니다. 구글에서 산 구독을 애플 구독 관리 화면으로
+    /// 보내면 빈 화면만 보게 돼서, 결제 유도 화면과 같은 방식으로 안내만 합니다.
+    private func openManageSubscriptions() {
+        switch SubscriptionStore.shared.purchasedStore {
+        case .some(.google):
+            SnackBar.shared.show(type: .cancelOnGooglePlay)
+        case .some(.other):
+            SnackBar.shared.show(type: .cancelOnOtherStore)
+        case .none, .some(.apple):
+            Task { @MainActor in
+                // 해지하고 돌아오면 구독 상태를 다시 확인합니다.
+                // 탈퇴를 다시 누르면 그 값으로 알럿이 새로 정해집니다.
+                await SubscriptionStore.shared.openManageSubscriptions()
+            }
+        }
+    }
+
+    /// 실제 탈퇴 요청. 피드백을 먼저 남기고 탈퇴합니다.
+    private func performWithdraw(reason: WithdrawReason) {
+        guard !isWithdrawing else { return }
         isWithdrawing = true
 
         let detail = withdrawFeedbackView.detailText()
