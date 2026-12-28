@@ -426,8 +426,15 @@ final class SubscriptionStore: ObservableObject {
             for await verification in Transaction.updates {
                 guard let self else { return }
                 if case .verified(let transaction) = verification {
+                    // 내 계정 표를 아직 모르면 한 번 받아 옵니다. 갱신은 드물게 와서
+                    // 여기서 한 번 더 묻는 비용이 큽니다만, 모르면 보낼 수 없습니다.
+                    if self.serverAppAccountToken == nil {
+                        _ = await self.refreshServerMembership()
+                    }
                     // 자동 갱신·구입 요청 승인도 서버가 알아야 합니다. 여기서도 200 일 때만 끝냅니다.
-                    if case .verified = await self.verifyWithServer(transactionID: transaction.id) {
+                    // 다만 사용자가 누른 적 없는 경로라, 이 계정 것일 때만 보냅니다.
+                    if self.belongsToCurrentAccount(transaction),
+                       case .verified = await self.verifyWithServer(transactionID: transaction.id) {
                         await transaction.finish()
                     }
                 }
@@ -437,7 +444,17 @@ final class SubscriptionStore: ObservableObject {
 
         _Concurrency.Task {
             await loadProducts()
-            await resendUnfinishedTransactions()
+
+            // **서버 조회가 먼저입니다.** 재전송은 '이 거래가 지금 로그인한 계정 것인가'
+            // 를 봐야 하는데, 그 기준값(`serverAppAccountToken`)이 서버에서 옵니다.
+            // 전에는 이 뒤에 조회가 있어서, 재전송 시점에는 늘 기준값이 없었습니다.
+            //
+            // 못 받으면(로그인 전이거나 통신 실패) 판단할 수 없어 이번 실행에서는
+            // 보내지 않습니다. 거래는 그대로 남아 다음 실행 때 다시 시도합니다.
+            if await refreshServerMembership() {
+                await resendUnfinishedTransactions()
+            }
+
             await refreshStatus()
         }
     }
@@ -1028,6 +1045,30 @@ final class SubscriptionStore: ObservableObject {
         }
     }
 
+    /// 이 거래를 지금 로그인한 위시보드 계정 것으로 볼 수 있는지.
+    ///
+    /// **사용자가 누르지 않은 경로에서만 씁니다.** 결제(`purchase`)와 구매 복원
+    /// (`restore`)은 사용자가 직접 "이 구독을 이 계정으로" 라고 요청한 것이라
+    /// 묻지 않고 보냅니다. 복원을 막으면 탈퇴 후 재가입한 사람이 돈을 내고도
+    /// PLUS 를 못 받습니다.
+    ///
+    /// 막으려는 건 사용자가 아무것도 안 눌렀는데 조용히 붙는 경우입니다. 거래는
+    /// 기기의 **Apple 계정**에 붙어 있어서, 같은 기기에서 위시보드 계정만 갈아타도
+    /// `Transaction.unfinished` 와 `Transaction.updates` 에 그대로 나옵니다.
+    private func belongsToCurrentAccount(_ transaction: Transaction) -> Bool {
+        guard let mine = serverAppAccountToken else {
+            // 내 계정 표를 아직 모릅니다. 모르는 채로 보내면 남의 구독을 이 계정에
+            // 붙일 수 있습니다. 거래는 그대로 남으니 다음 기회에 다시 봅니다.
+            return false
+        }
+        guard let token = transaction.appAccountToken else {
+            // 표가 안 붙은 거래입니다. 이 경로가 원래 구제하려던 '결제 직후 통신이
+            // 끊겨 서버가 모르는 거래' 가 여기로 오므로 막지 않습니다.
+            return true
+        }
+        return token == mine
+    }
+
     /// 앱을 켤 때, 서버에 아직 못 알린 거래를 다시 보냅니다.
     ///
     /// `finish()` 를 안 부른 거래는 여기에 남아 있습니다. 결제 직후 통신이 끊겼거나
@@ -1036,6 +1077,8 @@ final class SubscriptionStore: ObservableObject {
         for await verification in Transaction.unfinished {
             guard case .verified(let transaction) = verification else { continue }
             guard SubscriptionProduct.all.contains(transaction.productID) else { continue }
+            // 사용자가 누르지 않은 경로라, 이 계정 것일 때만 보냅니다.
+            guard belongsToCurrentAccount(transaction) else { continue }
             if case .verified = await verifyWithServer(transactionID: transaction.id) {
                 await transaction.finish()
             }
