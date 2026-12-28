@@ -235,7 +235,7 @@ final class PaymentHistoryViewController: UIViewController, ToolBarDelegate {
     /// 구독 카드와 목록 사이 띠의 두께.
     private static let summaryDividerHeight: CGFloat = 8
     /// 카드 아래부터 띠까지의 여백.
-    private static let summaryDividerTopSpacing: CGFloat = 16
+    private static let summaryDividerTopSpacing: CGFloat = 32
 
     private func updateSummaryCard(_ model: PaymentSummaryCardView.Model?) {
         guard let model = model else {
