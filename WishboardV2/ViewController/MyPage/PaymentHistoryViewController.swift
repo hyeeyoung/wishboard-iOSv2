@@ -276,7 +276,7 @@ final class PaymentHistoryViewController: UIViewController, ToolBarDelegate {
     /// 밑줄 친 글씨. `setTitle` 로는 밑줄을 못 넣어 속성 문자열을 씁니다.
     private func setUnderlinedTitle(_ button: UIButton, _ title: String) {
         button.setAttributedTitle(
-            PaywallViewController.underlined(title, typo: .SuitD2, color: .gray_300), for: .normal)
+            PaywallViewController.underlined(title, typo: .SuitB3, color: .gray_600), for: .normal)
     }
 
     func leftNaviItemTap() {
