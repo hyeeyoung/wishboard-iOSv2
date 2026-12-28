@@ -26,9 +26,13 @@ final class PaymentSummaryCardView: UIView {
         let title: String
         /// 제목 아래 줄들. 체험 중이면 두 줄, 구독 중이면 한 줄입니다.
         let lines: [String]
-        /// 구분선 아래 안내 문구.
+        /// 맨 아래 안내 문구.
         let notice: String
     }
+
+    /// 제목 아래 두 글씨('다음 결제일…' 과 맨 아래 안내)의 공통 색.
+    /// 둘은 같은 색이어야 합니다. 글씨 크기만 다릅니다. (SuitD2 / SuitD3)
+    private static let subTextColor: UIColor = .gray_300
 
     /// 딱지는 글자만큼만 넓어야 해서, 한 줄을 통째로 쓰는 묶음에 왼쪽으로 붙여 담습니다.
     private let badgeRow = UIView()
@@ -37,7 +41,6 @@ final class PaymentSummaryCardView: UIView {
         $0.axis = .vertical
         $0.spacing = 2
     }
-    private let divider = UIView().then { $0.backgroundColor = .gray_100 }
     private let noticeLabel = UILabel().then { $0.numberOfLines = 0 }
     private let contentStack = UIStackView().then {
         $0.axis = .vertical
@@ -56,16 +59,13 @@ final class PaymentSummaryCardView: UIView {
         contentStack.snp.makeConstraints { make in
             make.edges.equalToSuperview().inset(16)
         }
-        divider.snp.makeConstraints { make in make.height.equalTo(1) }
-
-        [badgeRow, titleLabel, lineStack, divider, noticeLabel].forEach {
+        [badgeRow, titleLabel, lineStack, noticeLabel].forEach {
             contentStack.addArrangedSubview($0)
         }
         // 묶음 사이 간격이 저마다 달라 낱개로 띄웁니다.
         contentStack.setCustomSpacing(8, after: badgeRow)
         contentStack.setCustomSpacing(6, after: titleLabel)
         contentStack.setCustomSpacing(16, after: lineStack)
-        contentStack.setCustomSpacing(12, after: divider)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -100,14 +100,14 @@ final class PaymentSummaryCardView: UIView {
             let label = UILabel()
             label.numberOfLines = 0
             label.text = text
-            label.textColor = .gray_300
+            label.textColor = Self.subTextColor
             label.setTypoStyleWithMultiLine(typoStyle: .SuitD2)
             lineStack.addArrangedSubview(label)
         }
         lineStack.isHidden = model.lines.isEmpty
 
         noticeLabel.text = model.notice
-        noticeLabel.textColor = .gray_200
+        noticeLabel.textColor = Self.subTextColor
         noticeLabel.setTypoStyleWithMultiLine(typoStyle: .SuitD3)
     }
 }
