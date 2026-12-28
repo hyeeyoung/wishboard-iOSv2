@@ -77,6 +77,7 @@ final class PaymentHistoryViewController: UIViewController, ToolBarDelegate {
         toolBar.delegate = self
 
         emptyLabel.setTypoStyleWithMultiLine(typoStyle: .SuitD2)
+        Self.centerAlign(emptyLabel)
         setUnderlinedTitle(restoreButton, "구매 복원")
         setUnderlinedTitle(cancelButton, "구독 해지")
 
@@ -223,6 +224,25 @@ final class PaymentHistoryViewController: UIViewController, ToolBarDelegate {
         container.frame = CGRect(x: 0, y: 0, width: width, height: height)
 
         tableView.tableHeaderView = container
+    }
+
+    /// 타이포 스타일을 입히고 나면 가운데 정렬이 풀립니다.
+    ///
+    /// `setTypoStyleWithMultiLine` 이 줄 간격만 담은 문단 스타일을 새로 만들어 통째로 덮어쓰는데,
+    /// 그 문단 스타일의 정렬은 기본값(왼쪽)입니다. 라벨에 걸어 둔 `textAlignment` 은 이때 사라집니다.
+    /// 그래서 스타일을 입힌 **뒤에** 정렬을 다시 넣어 줘야 합니다.
+    private static func centerAlign(_ label: UILabel) {
+        guard let attributed = label.attributedText else { return }
+
+        let mutable = NSMutableAttributedString(attributedString: attributed)
+        let range = NSRange(location: 0, length: mutable.length)
+        mutable.enumerateAttribute(.paragraphStyle, in: range) { value, subRange, _ in
+            let style = (value as? NSParagraphStyle)?.mutableCopy() as? NSMutableParagraphStyle
+                ?? NSMutableParagraphStyle()
+            style.alignment = .center
+            mutable.addAttribute(.paragraphStyle, value: style, range: subRange)
+        }
+        label.attributedText = mutable
     }
 
     /// 밑줄 친 글씨. `setTitle` 로는 밑줄을 못 넣어 속성 문자열을 씁니다.
