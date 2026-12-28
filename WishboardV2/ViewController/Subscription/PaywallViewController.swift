@@ -607,9 +607,16 @@ final class PaywallViewController: UIViewController {
                               caption: Self.planCaption(for: .monthly, store: store, suffix: "매월 결제"))
 
         // 딱지는 연간을 고른 동안에만 띄웁니다. 월간을 고르면 테두리만 옮겨 가고 딱지는 숨깁니다.
-        // 유저 상태(체험 이력·구독 여부)와는 무관하고, 상품을 받으면 퍼센트 숫자만 바뀝니다.
+        //
+        // 이미 Plus 를 쓰는 중(구독·체험)이면 띄우지 않습니다. 지금 결제할 일이 없는데
+        // 할인을 권하는 말이 남아 있으면 곧 결제되는 것처럼 보입니다. 이때는 카드도
+        // 고를 수 없게 꺼 두므로(`showsSelection`), 딱지만 남으면 더 어색합니다.
+        //
+        // 체험 이력 유무와는 무관합니다. 아직 Plus 가 아니면 결제할 수 있으니 띄웁니다.
+        // 퍼센트 숫자는 상품을 받으면 바뀝니다.
         let percent = store.yearlyDiscountPercent() ?? SubscriptionStore.defaultYearlyDiscountPercent
-        yearlyCard.setDiscountBadge("약 \(percent)% 할인 🎉", isHidden: selectedPlan != .yearly)
+        yearlyCard.setDiscountBadge("약 \(percent)% 할인 🎉",
+                                    isHidden: isSubscribed || selectedPlan != .yearly)
 
         // 구독 중이면 고를 일이 없으니 어느 쪽도 고르지 않은 모양(회색 테두리)으로 둡니다.
         let showsSelection = !isSubscribed
