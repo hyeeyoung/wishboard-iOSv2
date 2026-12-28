@@ -29,7 +29,6 @@ final class WithdrawSubscriptionAlertViewController: UIViewController {
 
     private let dimmedView = UIView().then {
         $0.backgroundColor = .black_4
-        $0.alpha = 0
     }
     private let card = UIView().then {
         $0.backgroundColor = .white
@@ -46,7 +45,7 @@ final class WithdrawSubscriptionAlertViewController: UIViewController {
         $0.numberOfLines = 0
     }
     private let messageLabel = UILabel().then {
-        $0.textColor = .gray_300
+        $0.textColor = .gray_600
         $0.textAlignment = .center
         $0.numberOfLines = 0
     }
@@ -69,6 +68,11 @@ final class WithdrawSubscriptionAlertViewController: UIViewController {
         self.warning = warning
         super.init(nibName: nil, bundle: nil)
         modalPresentationStyle = .overFullScreen
+        // 화면 전체가 한 번에 떠오릅니다.
+        //
+        // 전에는 이 전환(약 0.35초)이 끝난 **뒤에** 어두운 배경을 따로 0.2초 동안
+        // 띄웠습니다. 둘이 이어 붙어 창이 늦게 뜨는 것처럼 보였고, 배경이 카드보다
+        // 뒤늦게 깔렸습니다. 배경도 이 전환에 같이 태웁니다.
         modalTransitionStyle = .crossDissolve
     }
 
@@ -85,11 +89,6 @@ final class WithdrawSubscriptionAlertViewController: UIViewController {
 
         primaryButton.addTarget(self, action: #selector(primaryTapped), for: .touchUpInside)
         withdrawButton.addTarget(self, action: #selector(withdrawTapped), for: .touchUpInside)
-    }
-
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        UIView.animate(withDuration: 0.2) { self.dimmedView.alpha = 1 }
     }
 
     private func setupViews() {
@@ -179,14 +178,14 @@ final class WithdrawSubscriptionAlertViewController: UIViewController {
         }
 
         titleLabel.text = title
-        titleLabel.setTypoStyleWithMultiLine(typoStyle: .SuitH2)
+        titleLabel.setTypoStyleWithMultiLine(typoStyle: .SuitH1)
         titleLabel.restoreTextAlignment(.center)
         messageLabel.text = message
-        messageLabel.setTypoStyleWithMultiLine(typoStyle: .SuitD2)
+        messageLabel.setTypoStyleWithMultiLine(typoStyle: .SuitD1)
         messageLabel.restoreTextAlignment(.center)
 
         setTitle(primaryButton, primaryTitle, color: .white, typo: .SuitH3)
-        setTitle(withdrawButton, "그래도 탈퇴하기", color: .gray_300, typo: .SuitB4)
+        setTitle(withdrawButton, "그래도 탈퇴하기", color: .gray_300, typo: .SuitB1)
 
         rows.forEach { infoStack.addArrangedSubview(Self.infoRow(label: $0.0, value: $0.1)) }
 
