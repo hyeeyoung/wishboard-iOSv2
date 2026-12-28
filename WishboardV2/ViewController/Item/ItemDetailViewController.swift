@@ -26,7 +26,7 @@ final class ItemDetailViewController: UIViewController {
     private var openedLinkURLString: String?
     
     private let bottomSheetView = FolderSelectBottomSheet()
-    /// 폴더가 지정되지 않은 아이템에서 '폴더를 지정해주세요!' 를 눌렀을 때 띄웁니다.
+    /// 지금은 띄우는 곳이 없습니다. `showNewFolderSheet()` 를 부르는 자리를 만들면 다시 쓰입니다.
     private let newFolderSheetView = NewFolderOrCollectionBottomSheet()
     private let backgroundDimView = UIView()
     private let id: Int
@@ -175,12 +175,7 @@ final class ItemDetailViewController: UIViewController {
         
         detailView.folderListButtonAction = { [weak self] in
             guard let self = self else { return }
-            // 폴더가 없는 아이템이면 고를 목록 대신 '새 폴더/컬렉션 추가' 시트를 띄웁니다.
-            // 구독 여부와 상관없이 똑같이 보여 주고, 컬렉션을 고른 뒤에야 결제로 안내합니다.
-            guard self.viewModel.item?.folderId != nil else {
-                self.showNewFolderSheet()
-                return
-            }
+            // 폴더가 지정됐든 아니든 폴더를 고르는 목록을 띄웁니다.
             self.showBottomSheet(for: self.viewModel.folders)
         }
 
