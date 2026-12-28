@@ -488,12 +488,19 @@ extension FolderFormItemView: UICollectionViewDataSource, UICollectionViewDelega
                         layout collectionViewLayout: UICollectionViewLayout,
                         sizeForItemAt indexPath: IndexPath) -> CGSize {
 
+        // **모든 셀의 높이를 줄 높이로 맞춥니다.**
+        //
+        // 높이가 저마다면 플로우 레이아웃이 낮은 셀을 줄 한가운데에 놓아, 폴더 알약이
+        // 컬렉션 알약보다 10 쯤 내려앉습니다. 셀 높이를 같게 하고 알약을 셀 윗변에
+        // 붙여 두면(`FolderCell` / `NewFolderCell`) 알약들의 윗변이 한 줄로 맞습니다.
+        let height = rowHeight
+
         if indexPath.item == 0 {
-            return CGSize(width: 66 + 20, height: FolderFormItemView.chipHeight) // 새폴더 버튼 크기
+            return CGSize(width: 66 + 20, height: height) // 새폴더 버튼 크기
         }
 
         guard chips.indices.contains(indexPath.item - 1) else {
-            return CGSize(width: 0, height: FolderFormItemView.chipHeight)
+            return CGSize(width: 0, height: height)
         }
 
         let font = TypoStyle.SuitB5.font
@@ -502,7 +509,7 @@ extension FolderFormItemView: UICollectionViewDataSource, UICollectionViewDelega
         case .folder(_, let name):
             let textWidth = (name as NSString).size(withAttributes: [.font: font]).width
             return CGSize(width: textWidth + FolderFormItemView.folderChipExtraWidth,
-                          height: FolderFormItemView.chipHeight)
+                          height: height)
 
         case .collection(_, let name, let subtitle, _):
             // 컬렉션 이름은 글자 수를 막지 않아, 긴 이름이 오면 칩도 그만큼 길어집니다.
@@ -515,7 +522,7 @@ extension FolderFormItemView: UICollectionViewDataSource, UICollectionViewDelega
             let width = max(nameWidth + FolderFormItemView.collectionChipExtraWidth,
                             subtitleWidth + FolderFormItemView.collectionSubtitleExtraWidth,
                             FolderFormItemView.collectionChipMinWidth)
-            return CGSize(width: width, height: FolderFormItemView.rowHeightWithSubtitle)
+            return CGSize(width: width, height: height)
         }
     }
 
