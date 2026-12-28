@@ -324,6 +324,13 @@ final class NewFolderOrCollectionBottomSheet: UIView {
                                 : "컬렉션명을 입력해 주세요.")
             return
         }
+
+        // 보내기 전에 키보드를 내립니다.
+        //
+        // 서버가 오류를 주면 토스트가 화면 아래쪽에 뜨는데, 키보드가 올라와 있으면
+        // 그 뒤에 가려 보이지 않습니다. 이름이 빈 경우는 시트 안에 글씨로 알려 주고
+        // 이어서 입력해야 하므로, 그때는 내리지 않습니다.
+        dismissKeyboard()
         onActionButtonTap?(selectedKind, text)
     }
 
