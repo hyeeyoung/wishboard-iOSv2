@@ -128,7 +128,12 @@ final class PaymentHistoryViewModel {
     /// 이 계정의 체험 이력은 StoreKit 만으로는 알 수 없습니다.
     func fetchMembership() {
         _Concurrency.Task { @MainActor in
-            guard let membership = try? await GetUserInfoUseCase().execute().membership else { return }
+            guard let data = try? await GetUserInfoUseCase().execute() else { return }
+            // 조회에 성공했으면 구독 상태의 주인에게도 알려 줍니다. 여기서만 쓰고 말면
+            // 결제 내역 카드만 최신이고 앱의 나머지는 옛 상태로 남습니다.
+            SubscriptionStore.shared.applyServerMembership(from: data.membership)
+
+            guard let membership = data.membership else { return }
             apply(membership)
         }
     }
