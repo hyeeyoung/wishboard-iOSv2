@@ -164,10 +164,11 @@ final class PaymentDetailViewController: UIViewController, ToolBarDelegate {
         badgeHolder.isHidden = status == nil
         if let status = status {
             // 환불된 건만 분홍이고 나머지는 회색입니다. (이슈 #228 에서 바뀐 부분)
+            // 반경을 주지 않아 높이의 절반으로 둥글려집니다. (알약)
             let pill = PillLabel(text: status.badgeLabel,
-                                 typo: .SuitB4,
-                                 textColor: status.isRefunded ? .pink_700 : .gray_300,
-                                 backgroundColor: status.isRefunded ? .pink_200 : .gray_100)
+                                 typo: .SuitB3,
+                                 textColor: status.isRefunded ? .pink_700 : .gray_600,
+                                 backgroundColor: status.isRefunded ? .pink_200 : .gray_50)
             badgeHolder.addSubview(pill)
             pill.snp.makeConstraints { make in make.edges.equalToSuperview() }
         }
