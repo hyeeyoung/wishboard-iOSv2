@@ -679,10 +679,11 @@ final class PaywallViewController: UIViewController {
             buttonTitle = "\(days)일 무료 체험 후 \(plan.title) Plus 시작하기"
         } else {
             // 체험 이력이 있어 첫 결제부터 돈이 빠지는 경우입니다.
+            // **'체험 후' 라고 하면 안 됩니다.** 이 사람은 체험 없이 바로 결제됩니다.
             emphasis = "\(plan.chargeCyclePhrase) \(price)"
             notice = """
             \(emphasis)이 자동 결제돼요.
-            아래 버튼을 누르면 체험 후 유료 전환에 동의하게 돼요.
+            아래 버튼을 누르면 유료 전환에 동의하게 돼요.
             """
             buttonTitle = "\(plan.title) Plus 시작하기"
         }
