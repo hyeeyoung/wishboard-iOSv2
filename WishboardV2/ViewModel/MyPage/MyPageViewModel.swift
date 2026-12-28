@@ -49,9 +49,9 @@ class MypageViewModel {
             Setting(id: .withdraw, title: "회원탈퇴", type: .normal(showDivider: false)),
         ]
 
-        // 인앱결제 연동 점검용 메뉴. 디버그 빌드에서만 보입니다.
+        // 구독 상태를 바꿔 화면을 보는 메뉴. 디버그 빌드에서만 보입니다.
         #if DEBUG
-        settings.append(Setting(id: .subscriptionTest, title: "구독 결제 테스트", type: .normal(showDivider: false)))
+        settings.append(Setting(id: .subscriptionTest, title: "구독 상태 바꾸기", type: .normal(showDivider: false)))
         #endif
 
         self.settings = settings

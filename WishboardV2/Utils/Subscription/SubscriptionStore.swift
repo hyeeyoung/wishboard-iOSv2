@@ -12,6 +12,17 @@ import WBNetwork
 import UIKit
 import Core
 
+/// 구독 상품 ID. iOS · Android 가 같은 ID 를 씁니다.
+///
+/// App Store Connect 에 등록된 ID 와 한 글자라도 다르면 상품이 내려오지 않습니다.
+enum SubscriptionProduct {
+    /// 월간 1,900원
+    static let monthly = "wishboard.membership.plus.monthly"
+    /// 연간 19,000원
+    static let yearly = "wishboard.membership.plus.yearly"
+    static let all: [String] = [monthly, yearly]
+}
+
 // MARK: - 무엇을 무엇으로 판단하는가
 
 // 판단의 근거는 **그 질문이 누구에 관한 것이냐** 로 갈립니다.
@@ -1266,6 +1277,38 @@ extension SubscriptionStore {
                 UserDefaults.standard.removeObject(forKey: debugPresetKey)
             }
         }
+    }
+
+    /// 디버그 화면에 보여 줄 지금 상태 요약.
+    ///
+    /// `serverAutoRenew` 같은 값이 `private` 이라 화면에서 직접 읽을 수 없어 여기서 만듭니다.
+    var debugStateSummary: String {
+        let periodText: String
+        switch currentPeriod {
+        case .monthly: periodText = "월간"
+        case .yearly: periodText = "연간"
+        case nil: periodText = "-"
+        }
+
+        let storeText: String
+        switch purchasedStore {
+        case .apple: storeText = "APPLE"
+        case .google: storeText = "GOOGLE"
+        case .other: storeText = "알 수 없음"
+        case nil: storeText = "-"
+        }
+
+        let rows: [(String, String)] = [
+            ("프리셋", debugPreset?.title ?? "끔 (서버 값을 따르는 중)"),
+            ("구독 여부", isSubscribed ? "구독 중" : "미구독"),
+            ("딱지", membership.badgeText ?? "없음"),
+            ("주기", periodText),
+            ("만료일", currentExpiresAt.map { Self.displayDate($0) } ?? "-"),
+            ("자동 갱신", serverAutoRenew.map { $0 ? "켬" : "끔" } ?? "모름"),
+            ("결제 스토어", storeText),
+            ("스토어 체험 자격", isEligibleForTrial ? "있음" : "없음"),
+        ]
+        return rows.map { "\($0.0)  \($0.1)" }.joined(separator: "\n")
     }
 
     /// 구독 상태를 골라 둡니다. `nil` 을 주면 평소대로 서버를 따릅니다.
