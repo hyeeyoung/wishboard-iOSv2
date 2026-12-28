@@ -326,7 +326,17 @@ final class PaymentDetailRowView: UIView {
     private let copyButton = UIButton(type: .system).then {
         $0.setImage(Image.copyIcon.withRenderingMode(.alwaysOriginal), for: .normal)
         $0.isHidden = true
+        // 복사한 뒤 체크로 바꿔 끼우는데 그림 크기가 서로 다릅니다(16x18 / 24x24).
+        // 버튼이 그림을 제 크기로 그려서, 맞춰 줄이도록 해 둡니다.
+        $0.imageView?.contentMode = .scaleAspectFit
+        $0.contentHorizontalAlignment = .fill
+        $0.contentVerticalAlignment = .fill
     }
+
+    /// 체크를 보여 주는 시간.
+    private static let copiedDuration: TimeInterval = 1.2
+    /// 걸어 둔 되돌리기. 연달아 누르면 앞의 것을 취소하고 다시 겁니다.
+    private var revertWork: DispatchWorkItem?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -365,6 +375,9 @@ final class PaymentDetailRowView: UIView {
         valueLabel.textColor = .gray_700
         valueLabel.setTypoStyleWithSingleLine(typoStyle: .SuitD2)
 
+        // 줄을 다시 그릴 때 체크가 남아 있으면 안 됩니다.
+        revertWork?.cancel()
+        copyButton.setImage(Image.copyIcon.withRenderingMode(.alwaysOriginal), for: .normal)
         copyButton.isHidden = !row.isCopyable
         // 복사 버튼이 있으면 값이 버튼에 닿지 않게 자리를 비워 둡니다.
         valueLabel.snp.remakeConstraints { make in
@@ -378,7 +391,35 @@ final class PaymentDetailRowView: UIView {
         }
     }
 
-    @objc private func copyTapped() { onCopyTap?() }
+    @objc private func copyTapped() {
+        onCopyTap?()
+        showCopied()
+    }
+
+    /// 복사한 걸 아이콘으로도 알려 줍니다. 잠시 뒤 원래대로 돌아옵니다.
+    private func showCopied() {
+        // 연달아 누르면 앞서 걸어 둔 되돌리기를 취소하고 시간을 다시 잽니다.
+        // 안 그러면 두 번째 체크가 첫 번째 시간에 맞춰 일찍 사라집니다.
+        revertWork?.cancel()
+        setIcon(Image.checkGreen)
+
+        let work = DispatchWorkItem { [weak self] in self?.setIcon(Image.copyIcon) }
+        revertWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.copiedDuration, execute: work)
+    }
+
+    private func setIcon(_ image: UIImage) {
+        let apply = {
+            self.copyButton.setImage(image.withRenderingMode(.alwaysOriginal), for: .normal)
+        }
+        guard !UIAccessibility.isReduceMotionEnabled else {
+            apply()
+            return
+        }
+        UIView.transition(with: copyButton, duration: 0.15,
+                          options: [.transitionCrossDissolve, .allowUserInteraction],
+                          animations: apply)
+    }
 }
 
 // MARK: - 하단 안내 콜아웃
