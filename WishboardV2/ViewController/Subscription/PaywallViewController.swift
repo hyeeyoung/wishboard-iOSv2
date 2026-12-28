@@ -56,6 +56,15 @@ final class PaywallViewController: UIViewController {
 
     private let contentView = UIView()
 
+    /// 결제가 도는 동안 로딩이 덮을 영역.
+    ///
+    /// 닫기 버튼 아래쪽만 덮습니다. 아이템 등록 화면과 같은 방식이라, 결제가 길어져도
+    /// 사용자가 화면을 빠져나갈 길은 남습니다.
+    /// 로딩 중이 아닐 때 아래쪽 터치를 가로채지 않도록 꺼 둡니다.
+    private let loadingContainerView = UIView().then {
+        $0.isUserInteractionEnabled = false
+    }
+
     private let closeButton = UIButton(type: .system).then {
         $0.setImage(Image.quit, for: .normal)
         $0.tintColor = .gray_700
@@ -226,6 +235,13 @@ final class PaywallViewController: UIViewController {
         view.addSubview(closeButton)
         view.addSubview(floatingContainer)
         scrollView.addSubview(contentView)
+
+        // 결제하기 버튼(플로팅)까지 덮어야 해서 가장 마지막에 올립니다.
+        view.addSubview(loadingContainerView)
+        loadingContainerView.snp.makeConstraints { make in
+            make.top.equalTo(closeButton.snp.bottom).offset(8)
+            make.horizontalEdges.bottom.equalToSuperview()
+        }
 
         closeButton.snp.makeConstraints { make in
             make.leading.equalToSuperview().offset(16)
@@ -716,16 +732,24 @@ final class PaywallViewController: UIViewController {
         guard !isPurchasing else { return }
         isPurchasing = true
         ctaButton.isEnabled = false
+        showPurchaseLoading()
 
         _Concurrency.Task { @MainActor in
             defer {
                 self.isPurchasing = false
                 self.updateCTAAvailability()
+                self.hidePurchaseLoading()
             }
             do {
                 let outcome = try await store.purchase(selectedPlan)
                 switch outcome {
                 case .success:
+                    // 여기까지 왔으면 서버 반영까지 끝났습니다(`purchase` 안에서 `/verify`
+                    // 응답의 membership 을 이미 입혔습니다). `$membership` 구독으로 들어오는
+                    // 값은 메인 큐를 한 번 더 타서, 그걸 기다리면 그 사이 **결제가 끝난 화면에
+                    // 결제하기 버튼이 그대로 살아 있습니다.** 기다리지 않고 바로 맞춥니다.
+                    applySubscribedState(store.isSubscribed)
+
                     // 애플 결제 시트가 닫히는 중에 바로 띄우면 UIKit 이 그냥 무시합니다.
                     // 한 턴 미뤄 닫힘이 끝난 뒤에 올립니다.
                     DispatchQueue.main.async { [weak self] in
@@ -741,6 +765,9 @@ final class PaywallViewController: UIViewController {
 
                 case .verifyPending:
                     // 결제는 됐습니다. 거래를 남겨 뒀으니 다음 실행 때 서버에 다시 보냅니다.
+                    // 서버가 아직 몰라도 StoreKit 기준으로는 구독 중이라, 화면도 맞춰 둡니다.
+                    // 그러지 않으면 결제가 끝났는데 결제하기 버튼이 다시 눌립니다.
+                    applySubscribedState(store.isSubscribed)
                     SnackBar.shared.show(type: .verifyRetrying)
 
                 case .verifyRejected(let isConflict, let message):
@@ -751,6 +778,19 @@ final class PaywallViewController: UIViewController {
                 SnackBar.shared.show(type: .errorMessage)
             }
         }
+    }
+
+    /// 결제가 도는 동안 로딩을 덮습니다.
+    ///
+    /// 아이템 등록·수정과 같은 공용 로딩뷰이고, 입력한 내용이 비쳐 보이도록 딤드로 덮습니다.
+    private func showPurchaseLoading() {
+        loadingContainerView.isUserInteractionEnabled = true
+        LoadingView.show(in: loadingContainerView, background: .dimmed)
+    }
+
+    private func hidePurchaseLoading() {
+        LoadingView.hide(in: loadingContainerView)
+        loadingContainerView.isUserInteractionEnabled = false
     }
 
     /// 서버가 받아 주지 않았을 때 띄울 스낵바를 고릅니다.
