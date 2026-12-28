@@ -363,11 +363,16 @@ final class CancelSubscriptionBottomSheet: DimmedBottomSheetViewController {
     private let titleLabel = UILabel().then { $0.numberOfLines = 0 }
     private let noticeBox = UIView().then {
         $0.backgroundColor = .gray_50
-        $0.layer.cornerRadius = 12
+        $0.layer.cornerRadius = 10
     }
     private let noticeLabel = UILabel().then { $0.numberOfLines = 0 }
     private let confirmButton = DimmedBottomSheetViewController.secondaryButton("그래도 해지하기")
     private let keepButton = DimmedBottomSheetViewController.primaryButton("Plus 혜택 유지하기")
+
+    /// 안내 문구의 바탕 색.
+    private static let noticeColor: UIColor = .gray_300
+    /// 그중 날짜만 조금 진하게 씁니다.
+    private static let noticeDateColor: UIColor = .gray_600
     private let closeBtn = DimmedBottomSheetViewController.closeButton()
 
     override func viewDidLoad() {
@@ -377,9 +382,19 @@ final class CancelSubscriptionBottomSheet: DimmedBottomSheetViewController {
         titleLabel.textColor = .gray_700
         titleLabel.setTypoStyleWithMultiLine(typoStyle: .SuitH1)
 
-        noticeLabel.text = "해지해도 이미 결제한 기간이 끝날 때까지 Plus를 쓸 수 있어요. 다음 결제를 막으려면 결제일 24시간 전까지 해지해 주세요."
-        noticeLabel.textColor = .gray_200
-        noticeLabel.setTypoStyleWithMultiLine(typoStyle: .SuitD3)
+        applyNoticeText()
+
+        // 공용 버튼은 SuitH4 입니다. 이 시트만 SuitH3 라, 여기서 덮어씁니다.
+        // 공용 쪽을 고치면 이용 기록 동의 시트까지 같이 바뀝니다.
+        confirmButton.setAttributedTitle(NSAttributedString(string: "그래도 해지하기", attributes: [
+            .font: TypoStyle.SuitH3.font as Any,
+            .foregroundColor: UIColor.gray_700,
+        ]), for: .normal)
+        keepButton.setAttributedTitle(NSAttributedString(string: "Plus 혜택 유지하기", attributes: [
+            .font: TypoStyle.SuitH3.font as Any,
+            .foregroundColor: UIColor.white,
+        ]), for: .normal)
+
         noticeBox.addSubview(noticeLabel)
         noticeLabel.snp.makeConstraints { make in
             make.edges.equalToSuperview().inset(16)
@@ -389,7 +404,7 @@ final class CancelSubscriptionBottomSheet: DimmedBottomSheetViewController {
             SubscriptionAfterEndRow.makeView($0)
         }).then {
             $0.axis = .vertical
-            $0.spacing = 20
+            $0.spacing = 6
         }
 
         let buttonStack = UIStackView(arrangedSubviews: [confirmButton, keepButton]).then {
@@ -427,6 +442,40 @@ final class CancelSubscriptionBottomSheet: DimmedBottomSheetViewController {
         closeBtn.addTarget(self, action: #selector(closeTapped), for: .touchUpInside)
         keepButton.addTarget(self, action: #selector(closeTapped), for: .touchUpInside)
         confirmButton.addTarget(self, action: #selector(confirmTapped), for: .touchUpInside)
+    }
+
+    /// 아래 안내 상자의 문구. 날짜만 조금 진하게 씁니다.
+    ///
+    /// 날짜는 **서버가 알려 준 구독 만료일**(`currentExpiresAt`) 입니다. StoreKit 의
+    /// 만료일을 쓰지 않는 이유는, 다른 Apple 계정이나 안드로이드에서 결제한 구독까지
+    /// 서버만 알고 있기 때문입니다.
+    private func applyNoticeText() {
+        let dateText = SubscriptionStore.shared.currentExpiresAt.map(PaymentFormat.sentenceDate)
+
+        let body: String
+        if let dateText {
+            body = "지금 Plus를 해지해도 \(dateText)까지 계속 이용하실 수 있습니다. 해당 날짜 이후로는 요금이 청구되지 않습니다."
+        } else {
+            // 서버가 만료일을 주지 못하는 경우가 있습니다. 날짜 없이도 뜻이 통하게 적습니다.
+            body = "지금 Plus를 해지해도 이미 결제한 기간이 끝날 때까지 계속 이용하실 수 있습니다. 해당 날짜 이후로는 요금이 청구되지 않습니다."
+        }
+
+        noticeLabel.text = body
+        noticeLabel.textColor = Self.noticeColor
+        noticeLabel.setTypoStyleWithMultiLine(typoStyle: .SuitD2)
+
+        // 날짜만 덮어씁니다. **순서가 중요합니다.** 줄 간격을 입히는 쪽이 글꼴을
+        // 문장 전체에 다시 깔아서, 먼저 진하게 해 두면 그때 지워집니다.
+        guard let dateText,
+              let range = body.range(of: dateText),
+              let styled = noticeLabel.attributedText else { return }
+
+        let emphasized = NSMutableAttributedString(attributedString: styled)
+        emphasized.addAttributes([
+            .font: TypoStyle.SuitB2.font as Any,
+            .foregroundColor: Self.noticeDateColor,
+        ], range: NSRange(range, in: body))
+        noticeLabel.attributedText = emphasized
     }
 
     @objc private func closeTapped() {

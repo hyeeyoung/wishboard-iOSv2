@@ -835,6 +835,65 @@ final class SubscriptionStore: ObservableObject {
     /// 애플이 제공하는 구독 관리 시트. 해지는 여기서 이뤄집니다.
     ///
     /// TODO: 여기서 해지해도 서버는 바로 알 수 없습니다. 파일 맨 위 4번.
+    /// 환불 요청의 결과.
+    enum RefundOutcome {
+        /// 애플에 요청을 넣었습니다. **승인됐다는 뜻이 아닙니다.**
+        case submitted
+        /// 사용자가 시트를 그냥 닫았습니다.
+        case cancelled
+        /// 이 기기에서 그 거래를 찾지 못했습니다. (다른 Apple 계정이거나 안드로이드 결제)
+        case notOnThisDevice
+        case failed
+    }
+
+    /// 결제 한 건에 대해 애플 환불 요청 시트를 띄웁니다.
+    ///
+    /// **거래를 이 기기에서 찾을 수 있을 때만 띄울 수 있습니다.** `Transaction.all` 은
+    /// 지금 로그인된 Apple 계정의 거래만 돌려줘서, 다른 계정이나 안드로이드에서 결제한
+    /// 구독은 아예 나오지 않습니다. 그래서 '계정이 같은가' 를 따로 맞춰 볼 필요가 없습니다.
+    /// 못 찾으면 `.notOnThisDevice` 이고, 부르는 쪽에서 애플 환불 페이지로 보냅니다.
+    ///
+    /// 돌려주는 값은 **요청의 상태이지 환불의 결과가 아닙니다.** 승인 여부는 나중에
+    /// 애플이 서버로 보내는 `REFUND` 알림으로 정해집니다.
+    func requestRefund(orderId: String) async -> RefundOutcome {
+        guard let scene = UIApplication.shared.connectedScenes
+            .compactMap({ $0 as? UIWindowScene })
+            .first(where: { $0.activationState == .foregroundActive })
+        else { return .failed }
+
+        guard let transaction = await transaction(withId: orderId) else {
+            return .notOnThisDevice
+        }
+
+        do {
+            switch try await transaction.beginRefundRequest(in: scene) {
+            case .success: return .submitted
+            case .userCancelled: return .cancelled
+            @unknown default: return .failed
+            }
+        } catch {
+            return .failed
+        }
+    }
+
+    /// 거래 ID 로 이 기기의 거래를 찾습니다.
+    ///
+    /// 서버가 주는 주문 번호는 Apple 의 `transactionId` 입니다. 구독은 갱신될 때마다
+    /// 새 `transactionId` 가 생기므로, 환불은 그 회차의 거래에 걸어야 합니다.
+    /// 혹시 서버가 최초 거래 ID 를 주더라도 `originalID` 로 한 번 더 봅니다.
+    private func transaction(withId id: String) async -> Transaction? {
+        var byOriginal: Transaction?
+
+        for await result in Transaction.all {
+            guard case .verified(let transaction) = result else { continue }
+            if String(transaction.id) == id { return transaction }
+            if byOriginal == nil, String(transaction.originalID) == id {
+                byOriginal = transaction
+            }
+        }
+        return byOriginal
+    }
+
     func openManageSubscriptions() async {
         guard let scene = UIApplication.shared.connectedScenes
             .compactMap({ $0 as? UIWindowScene })

@@ -140,8 +140,16 @@ public enum Image{
     ///
     /// 연한 회색 둥근 사각형 배경까지 svg 안에 들어 있어 36x36 그대로 씁니다.
     /// 트리 안내 시트의 `folderBlack` / `collectionBlack` 과는 다른 리소스입니다.
+    ///
+    /// 고른 쪽과 안 고른 쪽의 색이 다릅니다. **배경 사각형까지 그림 안에 있어
+    /// `tintColor` 로는 못 바꿉니다.** 배경째 칠해지기 때문에, 색이 다른 그림을
+    /// 두 벌 두고 갈아 끼웁니다.
+    /// - 고른 쪽은 gray_700: `folderIcon` / `collectionIconOn`
+    /// - 안 고른 쪽은 gray_300: `folderIconOff` / `collectionIcon`
     public static let folderIcon = UIImage(named: "folder_icon")!
+    public static let folderIconOff = UIImage(named: "folder_icon_off")!
     public static let collectionIcon = UIImage(named: "collection_icon")!
+    public static let collectionIconOn = UIImage(named: "collection_icon_on")!
 
     /// 결제 내역 상세의 '주문 번호 복사' 아이콘. 16x18 입니다.
     public static let copyIcon = UIImage(named: "ic_copy")!

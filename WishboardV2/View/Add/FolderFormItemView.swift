@@ -136,6 +136,13 @@ final class FolderFormItemView: FormItemView {
             make.edges.equalToSuperview().inset(UIEdgeInsets(top: 8, left: 8, bottom: 8, right: 8))
         }
 
+        // 제목은 어떤 경우에도 줄어들면 안 됩니다.
+        //
+        // 이 섹션은 제목 → 14 → 칩줄 이 세로로 꽉 물려 있어, 섹션 높이가 모자라면
+        // 자동 레이아웃이 가장 약한 것부터 양보시킵니다. 라벨의 기본 저항(251)이
+        // 제일 약해서 **'폴더' 가 0 높이로 눌려 사라집니다.** 그 일이 없도록 못 박습니다.
+        titleLabel.setContentCompressionResistancePriority(.required, for: .vertical)
+
         folderCollectionView.snp.makeConstraints { make in
             make.leading.bottom.equalToSuperview()
             make.top.equalTo(titleLabel.snp.bottom).offset(14)

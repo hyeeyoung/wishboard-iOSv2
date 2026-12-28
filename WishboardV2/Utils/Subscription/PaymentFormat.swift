@@ -77,6 +77,14 @@ enum PaymentFormat {
         formatter("yyyy.MM.dd").string(from: date)
     }
 
+    /// 문장 안에 넣는 날짜. `2026. 12. 30.`
+    ///
+    /// 표나 카드에 쓰는 `date(_:)` 와 모양이 다릅니다. 문장 속에서는 마침표 뒤를
+    /// 띄워야 읽히기 때문입니다.
+    static func sentenceDate(_ date: Date) -> String {
+        formatter("yyyy. M. d.").string(from: date)
+    }
+
     /// `2026.12.12 14:32`
     static func dateTime(_ date: Date) -> String {
         formatter("yyyy.MM.dd HH:mm").string(from: date)

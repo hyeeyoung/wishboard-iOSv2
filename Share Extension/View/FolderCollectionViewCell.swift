@@ -75,9 +75,14 @@ final class FolderCollectionViewCell: UICollectionViewCell {
         $0.textAlignment = .center
     }
     /// 컬렉션에만 붙는 '>'. 눌러서 안으로 들어갈 수 있다는 표시입니다.
+    ///
+    /// `arrowRight` 는 24pt 상자 한가운데에 5x10 짜리 꺾쇠만 들어 있습니다.
+    /// `scaleAspectFit` 으로 두면 **빈 여백까지 같이 줄어들어** 꺾쇠가 3x6 쯤으로
+    /// 쪼그라듭니다. 줄이지 말고 상자를 잘라, 꺾쇠를 원래 크기로 보여 줍니다.
     private let enterChevron = UIImageView().then {
         $0.image = Image.arrowRight.withTintColor(.gray_300, renderingMode: .alwaysOriginal)
-        $0.contentMode = .scaleAspectFit
+        $0.contentMode = .center
+        $0.clipsToBounds = true
         $0.isHidden = true
     }
     /// 컬렉션에만 쓰는 둘째 줄. '폴더 n개' 또는 '{폴더명} 선택됨'.
@@ -149,9 +154,10 @@ final class FolderCollectionViewCell: UICollectionViewCell {
             make.trailing.lessThanOrEqualToSuperview()
             make.height.equalTo(Self.lineHeight)
         }
-        // 셰브론은 12pt 글씨 옆에 놓이므로 글씨 높이에 맞춥니다.
+        // 꺾쇠 그림만큼만 자릅니다. 앱의 컬렉션 칩(`CollectionChipCell`) 과 같은 크기입니다.
         enterChevron.snp.makeConstraints { make in
-            make.width.height.equalTo(Self.lineHeight)
+            make.width.equalTo(6)
+            make.height.equalTo(11)
         }
         subLabel.snp.makeConstraints { make in
             make.top.equalTo(nameStack.snp.bottom).offset(Self.subLabelSpacing)

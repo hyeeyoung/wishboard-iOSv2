@@ -570,8 +570,20 @@ extension ShareView: UICollectionViewDataSource, UICollectionViewDelegate {
                 self.selectedFolder = folder
             }
         case .collection(let collection):
-            // 컬렉션은 고르는 것이 아니라 **들어가는** 것입니다.
-            self.enter(collection)
+            // 안의 폴더를 이미 골라 둔 컬렉션이면, 다시 눌렀을 때 선택을 풉니다.
+            //
+            // 고른 것을 다시 눌러 푸는 건 폴더와 같습니다. 고른 상태에서 또 들어가 버리면
+            // 선택을 되돌릴 길이 없습니다. 푼 다음 한 번 더 누르면 그때 들어갑니다.
+            let holdsSelection = selectedFolder.map { selected in
+                collection.folders.contains { $0.isSame(as: selected) }
+            } ?? false
+
+            if holdsSelection {
+                self.selectedFolder = nil
+            } else {
+                // 아무것도 고르지 않은 컬렉션은 **들어가는** 것입니다.
+                self.enter(collection)
+            }
         }
     }
 }

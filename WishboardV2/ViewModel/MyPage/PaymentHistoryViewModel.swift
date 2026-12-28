@@ -23,6 +23,8 @@ final class PaymentHistoryViewModel {
     @Published private(set) var isInitialLoading = false
     /// 한 번이라도 조회를 끝냈는지. 빈 화면은 이 값이 true 가 된 뒤에만 보여 줍니다.
     @Published private(set) var hasLoadedOnce = false
+    /// 당겨서 새로고침 중인지. 표의 인디케이터가 따로 돌아서 로딩뷰는 띄우지 않습니다.
+    @Published private(set) var isRefreshing = false
 
     private var isLoading = false
     private var hasMore = true
@@ -48,7 +50,8 @@ final class PaymentHistoryViewModel {
     func fetch(reset: Bool = false) {
         guard !isLoading, hasMore || reset else { return }
         isLoading = true
-        isInitialLoading = reset && sections.isEmpty
+        // 당겨서 새로고침은 자체 인디케이터가 있어 로딩뷰를 덮지 않습니다.
+        isInitialLoading = reset && !isRefreshing && sections.isEmpty
 
         if reset {
             page = 0
@@ -68,14 +71,29 @@ final class PaymentHistoryViewModel {
             } catch {
                 // 실패해도 이미 받아 둔 건 지우지 않습니다. 보던 목록이 사라지면
                 // 사용자는 결제 내역이 없어진 줄 압니다.
-                if reset { sections = [] }
+                //
+                // 당겨서 새로고침이 생기면서 이 경우를 자주 밟게 됩니다. 잠깐 끊긴 사이에
+                // 당기면 목록이 통째로 비어 '결제 내역이 없어요' 가 뜹니다.
                 hasMore = false
             }
 
             isLoading = false
             isInitialLoading = false
+            isRefreshing = false
             hasLoadedOnce = true
         }
+    }
+
+    /// 당겨서 새로고침. 목록과 상단 구독 카드를 함께 다시 받아 옵니다.
+    func refresh() {
+        // 이미 도는 조회가 있으면 거기에 맡깁니다. 그게 끝나면 인디케이터도 내려갑니다.
+        guard !isLoading else {
+            isRefreshing = false
+            return
+        }
+        isRefreshing = true
+        fetchMembership()
+        fetch(reset: true)
     }
 
     /// 다음 페이지를 미리 불러올 거리. 끝에서 이만큼 남으면 요청합니다.
@@ -110,7 +128,12 @@ final class PaymentHistoryViewModel {
     /// 이 계정의 체험 이력은 StoreKit 만으로는 알 수 없습니다.
     func fetchMembership() {
         _Concurrency.Task { @MainActor in
-            guard let membership = try? await GetUserInfoUseCase().execute().membership else { return }
+            guard let data = try? await GetUserInfoUseCase().execute() else { return }
+            // 조회에 성공했으면 구독 상태의 주인에게도 알려 줍니다. 여기서만 쓰고 말면
+            // 결제 내역 카드만 최신이고 앱의 나머지는 옛 상태로 남습니다.
+            SubscriptionStore.shared.applyServerMembership(from: data.membership)
+
+            guard let membership = data.membership else { return }
             apply(membership)
         }
     }

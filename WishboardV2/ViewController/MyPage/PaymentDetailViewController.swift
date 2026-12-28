@@ -101,6 +101,12 @@ final class PaymentDetailViewController: UIViewController, ToolBarDelegate {
             make.width.equalTo(scrollView.frameLayoutGuide)
             // 내용이 짧아도 콜아웃을 아래쪽에 두기 위해 화면 높이만큼은 차지하게 둡니다.
             make.height.greaterThanOrEqualTo(scrollView.frameLayoutGuide)
+            // 내용이 짧을 때 높이를 화면에 딱 맞춥니다.
+            //
+            // 이 줄이 없으면 높이가 하나로 정해지지 않습니다. 콜아웃이 아래에 붙어 있어
+            // 내용만으로는 '여기까지' 가 안 나오기 때문입니다. **이 자리에서 끊어 줘야**
+            // 콜아웃이 제 높이를 지킨 채 내려갑니다. 콜아웃 쪽에서 끊으면 상자가 늘어납니다.
+            make.height.equalTo(scrollView.frameLayoutGuide).priority(.low)
         }
 
         headerStack.snp.makeConstraints { make in
@@ -117,11 +123,11 @@ final class PaymentDetailViewController: UIViewController, ToolBarDelegate {
             make.horizontalEdges.equalToSuperview().inset(20)
         }
         // 콜아웃은 내용에서 32 이상 떨어뜨리고, 자리가 남으면 아래쪽으로 내려 붙입니다. (이슈 #228)
+        //
+        // 높이는 건드리지 않습니다. 위아래를 모두 잡아 두면 상자가 제 내용보다 길게
+        // **늘어나서**, 글과 링크 사이에 빈 공간이 생깁니다.
         calloutView.snp.makeConstraints { make in
             make.top.greaterThanOrEqualTo(rowStack.snp.bottom).offset(32)
-            // 32 만 띄우는 쪽을 기본으로 둡니다. 이 줄이 없으면 높이가 하나로 정해지지
-            // 않아 레이아웃이 모호해집니다. 화면이 남으면 위 부등식이 이겨 아래로 내려갑니다.
-            make.top.equalTo(rowStack.snp.bottom).offset(32).priority(.low)
             make.horizontalEdges.equalToSuperview().inset(20)
             make.bottom.equalToSuperview().offset(-64)
         }
@@ -164,10 +170,11 @@ final class PaymentDetailViewController: UIViewController, ToolBarDelegate {
         badgeHolder.isHidden = status == nil
         if let status = status {
             // 환불된 건만 분홍이고 나머지는 회색입니다. (이슈 #228 에서 바뀐 부분)
+            // 반경을 주지 않아 높이의 절반으로 둥글려집니다. (알약)
             let pill = PillLabel(text: status.badgeLabel,
-                                 typo: .SuitB4,
-                                 textColor: status.isRefunded ? .pink_700 : .gray_300,
-                                 backgroundColor: status.isRefunded ? .pink_200 : .gray_100)
+                                 typo: .SuitB3,
+                                 textColor: status.isRefunded ? .pink_700 : .gray_600,
+                                 backgroundColor: status.isRefunded ? .pink_200 : .gray_50)
             badgeHolder.addSubview(pill)
             pill.snp.makeConstraints { make in make.edges.equalToSuperview() }
         }
@@ -211,13 +218,46 @@ final class PaymentDetailViewController: UIViewController, ToolBarDelegate {
 
     /// 스토어로 보냅니다.
     ///
-    /// 체험 중이면 해지하러 가는 길이라 구독 관리 화면으로, 그 밖에는 환불을 넣는 길이라
-    /// 애플 환불 요청 페이지로 보냅니다.
+    /// 체험 중이면 해지하러 가는 길이라 구독 관리 화면으로 보냅니다. 그 밖에는 환불을
+    /// 넣는 길이라, 될 수 있으면 **앱 안에서** 애플 환불 요청 시트를 띄웁니다.
+    ///
+    /// 앱 안에서 띄우려면 그 거래가 이 기기에 있어야 합니다. 안드로이드에서 결제했거나
+    /// 다른 Apple 계정으로 결제한 구독은 찾을 수 없어서, 그때는 전처럼 애플 환불 요청
+    /// 페이지로 보냅니다.
     private func storeTapped() {
         if viewModel.status == .trialInProgress {
             _Concurrency.Task { await SubscriptionStore.shared.openManageSubscriptions() }
             return
         }
+
+        // 구글 결제는 볼 것도 없이 안내 페이지입니다.
+        guard viewModel.detail?.store?.uppercased() == "APPLE",
+              let orderId = viewModel.orderId else {
+            openAppleRefundPage()
+            return
+        }
+
+        _Concurrency.Task { @MainActor in
+            // 기기에 쌓인 거래를 훑는 동안 잠깐 멈출 수 있어 로딩을 덮습니다.
+            LoadingView.show(in: view)
+            let outcome = await SubscriptionStore.shared.requestRefund(orderId: orderId)
+            LoadingView.hide(in: view)
+
+            switch outcome {
+            case .submitted:
+                // **승인된 게 아닙니다.** 애플이 심사하고, 결과는 서버가 알림으로 받습니다.
+                // 그래서 이 화면의 상태는 아직 바꾸지 않습니다.
+                SnackBar.shared.show(type: .custom("환불 요청을 보냈어요. 결과는 Apple이 알려 줘요."))
+            case .cancelled:
+                break
+            case .notOnThisDevice, .failed:
+                // 이 기기에서 처리할 수 없으면 전처럼 애플 페이지로 보냅니다.
+                openAppleRefundPage()
+            }
+        }
+    }
+
+    private func openAppleRefundPage() {
         guard let url = URL(string: "https://reportaproblem.apple.com") else { return }
         UIApplication.shared.open(url)
     }
@@ -286,7 +326,17 @@ final class PaymentDetailRowView: UIView {
     private let copyButton = UIButton(type: .system).then {
         $0.setImage(Image.copyIcon.withRenderingMode(.alwaysOriginal), for: .normal)
         $0.isHidden = true
+        // 복사한 뒤 체크로 바꿔 끼우는데 그림 크기가 서로 다릅니다(16x18 / 24x24).
+        // 버튼이 그림을 제 크기로 그려서, 맞춰 줄이도록 해 둡니다.
+        $0.imageView?.contentMode = .scaleAspectFit
+        $0.contentHorizontalAlignment = .fill
+        $0.contentVerticalAlignment = .fill
     }
+
+    /// 체크를 보여 주는 시간.
+    private static let copiedDuration: TimeInterval = 1.2
+    /// 걸어 둔 되돌리기. 연달아 누르면 앞의 것을 취소하고 다시 겁니다.
+    private var revertWork: DispatchWorkItem?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -325,6 +375,9 @@ final class PaymentDetailRowView: UIView {
         valueLabel.textColor = .gray_700
         valueLabel.setTypoStyleWithSingleLine(typoStyle: .SuitD2)
 
+        // 줄을 다시 그릴 때 체크가 남아 있으면 안 됩니다.
+        revertWork?.cancel()
+        copyButton.setImage(Image.copyIcon.withRenderingMode(.alwaysOriginal), for: .normal)
         copyButton.isHidden = !row.isCopyable
         // 복사 버튼이 있으면 값이 버튼에 닿지 않게 자리를 비워 둡니다.
         valueLabel.snp.remakeConstraints { make in
@@ -338,7 +391,35 @@ final class PaymentDetailRowView: UIView {
         }
     }
 
-    @objc private func copyTapped() { onCopyTap?() }
+    @objc private func copyTapped() {
+        onCopyTap?()
+        showCopied()
+    }
+
+    /// 복사한 걸 아이콘으로도 알려 줍니다. 잠시 뒤 원래대로 돌아옵니다.
+    private func showCopied() {
+        // 연달아 누르면 앞서 걸어 둔 되돌리기를 취소하고 시간을 다시 잽니다.
+        // 안 그러면 두 번째 체크가 첫 번째 시간에 맞춰 일찍 사라집니다.
+        revertWork?.cancel()
+        setIcon(Image.checkGreen)
+
+        let work = DispatchWorkItem { [weak self] in self?.setIcon(Image.copyIcon) }
+        revertWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.copiedDuration, execute: work)
+    }
+
+    private func setIcon(_ image: UIImage) {
+        let apply = {
+            self.copyButton.setImage(image.withRenderingMode(.alwaysOriginal), for: .normal)
+        }
+        guard !UIAccessibility.isReduceMotionEnabled else {
+            apply()
+            return
+        }
+        UIView.transition(with: copyButton, duration: 0.15,
+                          options: [.transitionCrossDissolve, .allowUserInteraction],
+                          animations: apply)
+    }
 }
 
 // MARK: - 하단 안내 콜아웃

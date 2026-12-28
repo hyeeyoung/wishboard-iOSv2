@@ -40,6 +40,12 @@ enum FolderTotalPriceDisplay: Equatable {
         self = .amount(text)
     }
 
+    /// 서버가 금액을 가린 상태인지. (`totalPrices: null`)
+    ///
+    /// 빈 배열(`.empty`) 과 구분해야 합니다. 빈 배열은 '구독 중인데 합산할 금액이 없음'
+    /// 이라 아무것도 띄우지 않고, 이쪽은 '권한이 없어 가림' 이라 흐린 숫자를 띄웁니다.
+    var isLocked: Bool { self == .locked }
+
     /// 보여 줄 금액 문구. 가려야 하거나 금액이 없으면 nil 입니다.
     var amountText: String? {
         guard case .amount(let text) = self else { return nil }

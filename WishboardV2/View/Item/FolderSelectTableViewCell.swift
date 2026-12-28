@@ -66,6 +66,16 @@ final class FolderSelectTableViewCell: UITableViewCell {
         $0.contentMode = .scaleAspectFit
     }
 
+    /// 컬렉션 줄에서 썸네일 자리에 들어가는 그림.
+    ///
+    /// 컬렉션은 썸네일이 없습니다. 서버도 `thumbnail` 을 `null` 로 내려 줍니다.
+    /// 빈 동그라미 대신 컬렉션임을 알리는 그림을 가운데 둡니다.
+    private let collectionGlyph = UIImageView().then {
+        $0.image = Image.collectionBadge
+        $0.contentMode = .scaleAspectFit
+        $0.isHidden = true
+    }
+
     /// 컬렉션을 접고 펴는 셰브론. 컬렉션 줄에서만 보입니다.
     private let chevron = UIImageView().then {
         $0.image = Image.chevronDown24
@@ -92,6 +102,7 @@ final class FolderSelectTableViewCell: UITableViewCell {
 
         // image = nil 만으로는 받아 오던 작업이 취소되지 않습니다.
         folderImg.cancelImageLoad()
+        folderImg.image = nil
         titleLabel.text = nil
     }
 
@@ -101,12 +112,20 @@ final class FolderSelectTableViewCell: UITableViewCell {
         contentView.addSubview(titleLabel)
         contentView.addSubview(checkBtn)
         contentView.addSubview(chevron)
+        folderImg.addSubview(collectionGlyph)
 
         // Thumbnail 설정
         folderImg.snp.makeConstraints { make in
             make.centerY.equalToSuperview()
             make.width.height.equalTo(40)
             folderImgLeadingConstraint = make.leading.equalToSuperview().offset(16).constraint
+        }
+
+        // 40 짜리 동그라미 한가운데에 그림만 올립니다. (목업에서 지름의 0.42)
+        collectionGlyph.snp.makeConstraints { make in
+            make.center.equalToSuperview()
+            make.width.equalTo(17)
+            make.height.equalTo(16)
         }
 
         // titleLabel 설정
@@ -132,7 +151,6 @@ final class FolderSelectTableViewCell: UITableViewCell {
     ///   - isSelected: 폴더 줄에서만 뜻이 있습니다.
     ///   - isExpanded: 컬렉션 줄에서만 뜻이 있습니다.
     func configure(with row: FolderSelectRow, isSelected: Bool, isExpanded: Bool) {
-        folderImg.loadImage(from: row.thumbnail ?? "")
         titleLabel.text = row.name
 
         folderImgLeadingConstraint?.update(offset: 16 + (row.isNested ? Self.nestedIndent : 0))
@@ -145,10 +163,21 @@ final class FolderSelectTableViewCell: UITableViewCell {
             checkBtn.isHidden = false
             chevron.isHidden = true
             checkBtn.image = isSelected ? Image.checkGreenCircle24 : Image.circle24
+
+            collectionGlyph.isHidden = true
+            folderImg.backgroundColor = .black_05
+            folderImg.loadImage(from: row.thumbnail ?? "")
         case .collection:
             checkBtn.isHidden = true
             chevron.isHidden = false
             chevron.image = isExpanded ? Image.chevronUp24 : Image.chevronDown24
+
+            // 썸네일을 받아 오지 않습니다. **종류로 가릅니다.**
+            // 서버가 `null` 을 주기로 했지만, 혹시 값이 와도 컬렉션은 그림으로 그립니다.
+            folderImg.cancelImageLoad()
+            folderImg.image = nil
+            folderImg.backgroundColor = .gray_50
+            collectionGlyph.isHidden = false
         }
     }
 }

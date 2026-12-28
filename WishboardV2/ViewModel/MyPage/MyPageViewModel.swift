@@ -177,6 +177,19 @@ class MypageViewModel {
                 let usecase = GetUserInfoUseCase()
                 let data = try await usecase.execute()
 
+                // 받아 온 멤버십을 구독 상태의 주인에게 넘깁니다.
+                //
+                // **이게 없으면 구독이 끝나도 앱은 계속 Plus 인 줄 압니다.** 서버 멤버십을
+                // 스토어에 넣어 주는 곳이 탭바의 앱 실행 직후 조회뿐이라, 앱을 켜 둔 채로
+                // 구독이 끝나면 아무도 알려 주지 않습니다. 그러면 프로필의 Plus 딱지가
+                // 남고, 컬렉션명 수정 같은 유료 기능 문도 열린 채로 있습니다.
+                //
+                // 조회에 실패하면 catch 로 빠져서 여기 오지 않습니다. 실패를 넣으면
+                // 구독자를 미구독으로 떨어뜨립니다.
+                await MainActor.run {
+                    SubscriptionStore.shared.applyServerMembership(from: data.membership)
+                }
+
                 // 로그인 응답에 유저 ID 가 아직 없을 수 있어, 여기서도 받아 둡니다.
                 if let userId = data.id, UserManager.userId != userId {
                     UserManager.userId = userId

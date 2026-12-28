@@ -158,6 +158,7 @@
 		23CB0DD42C79E2910053EB40 /* ProfileHeaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23CB0DD32C79E2910053EB40 /* ProfileHeaderView.swift */; };
 		23CB0DD62C79E2A20053EB40 /* MyPageViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23CB0DD52C79E2A20053EB40 /* MyPageViewModel.swift */; };
 		23CB0DD82C79E43F0053EB40 /* SettingTableViewCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23CB0DD72C79E43F0053EB40 /* SettingTableViewCell.swift */; };
+		23CB0DE22C79E43F0053EB40 /* WBSwitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23CB0DE12C79E43F0053EB40 /* WBSwitch.swift */; };
 		23CBF49A2C5514510061D22F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23CBF4992C5514510061D22F /* AppDelegate.swift */; };
 		23CBF49C2C5514510061D22F /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23CBF49B2C5514510061D22F /* SceneDelegate.swift */; };
 		23CBF49E2C5514510061D22F /* ViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23CBF49D2C5514510061D22F /* ViewController.swift */; };
@@ -410,6 +411,7 @@
 		23CB0DD32C79E2910053EB40 /* ProfileHeaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileHeaderView.swift; sourceTree = "<group>"; };
 		23CB0DD52C79E2A20053EB40 /* MyPageViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyPageViewModel.swift; sourceTree = "<group>"; };
 		23CB0DD72C79E43F0053EB40 /* SettingTableViewCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingTableViewCell.swift; sourceTree = "<group>"; };
+		23CB0DE12C79E43F0053EB40 /* WBSwitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WBSwitch.swift; sourceTree = "<group>"; };
 		23CBF4962C5514510061D22F /* WishboardV2.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = WishboardV2.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		23CBF4992C5514510061D22F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		23CBF49B2C5514510061D22F /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
@@ -930,6 +932,7 @@
 				23CB0DD02C79E26F0053EB40 /* MyPageView.swift */,
 				23CB0DD32C79E2910053EB40 /* ProfileHeaderView.swift */,
 				23CB0DD72C79E43F0053EB40 /* SettingTableViewCell.swift */,
+				23CB0DE12C79E43F0053EB40 /* WBSwitch.swift */,
 				23F0F53C2C83FC65001ABAA9 /* ModifyProfileView.swift */,
 				23798B702C8C253700F6DA90 /* ModifyPasswordView.swift */,
 				A1470003000000000000147A /* WithdrawFeedbackView.swift */,
@@ -1528,6 +1531,7 @@
 				23F3FFBE2C78FAAF003C7DA9 /* SnackBar.swift in Sources */,
 				23CC00022D99000200A0EB42 /* ClipboardLinkToast.swift in Sources */,
 				23CB0DD82C79E43F0053EB40 /* SettingTableViewCell.swift in Sources */,
+				23CB0DE22C79E43F0053EB40 /* WBSwitch.swift in Sources */,
 				237468B82D77187300959E09 /* InputToolBar.swift in Sources */,
 				2385950C2C71BC7E00B85CBC /* PaddingLabel.swift in Sources */,
 				23AD9D6F2C80A280007AB8D1 /* AlarmListView.swift in Sources */,

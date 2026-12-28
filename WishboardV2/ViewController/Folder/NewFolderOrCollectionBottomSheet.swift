@@ -66,13 +66,15 @@ final class NewFolderOrCollectionBottomSheet: UIView {
     }
 
     private let folderCard = NewFolderOrCollectionOptionCard(
-        icon: Image.folderIcon,
+        icon: Image.folderIconOff,
+        selectedIcon: Image.folderIcon,
         title: "폴더",
         description: "위시템을 직접 담아 정리하는 공간"
     )
 
     private let collectionCard = NewFolderOrCollectionOptionCard(
         icon: Image.collectionIcon,
+        selectedIcon: Image.collectionIconOn,
         title: "컬렉션",
         description: "여러 폴더를 하나로 모아 관리하는 공간"
     )
@@ -324,6 +326,13 @@ final class NewFolderOrCollectionBottomSheet: UIView {
                                 : "컬렉션명을 입력해 주세요.")
             return
         }
+
+        // 보내기 전에 키보드를 내립니다.
+        //
+        // 서버가 오류를 주면 토스트가 화면 아래쪽에 뜨는데, 키보드가 올라와 있으면
+        // 그 뒤에 가려 보이지 않습니다. 이름이 빈 경우는 시트 안에 글씨로 알려 주고
+        // 이어서 입력해야 하므로, 그때는 내리지 않습니다.
+        dismissKeyboard()
         onActionButtonTap?(selectedKind, text)
     }
 
@@ -456,11 +465,13 @@ extension NewFolderOrCollectionBottomSheet {
         guard let userInfo = notification.userInfo,
               let keyboardFrame = userInfo[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
 
-        // 홈 인디케이터 영역만큼은 이미 버튼 아래 여백으로 들어가 있어 빼 줍니다.
-        let safeBottom = window?.safeAreaInsets.bottom ?? 0
-        let offset = keyboardFrame.height - safeBottom
+        // 키보드 높이만큼 그대로 올려, 시트 아랫변이 키보드 윗변에 맞닿게 합니다.
+        //
+        // 전에는 여기서 홈 인디케이터 높이를 빼고 올렸습니다. 그러면 시트 아랫부분이
+        // 그만큼 키보드에 가리는데, 하필 그 자리가 '추가' 버튼 아래 여백(34)이라
+        // 버튼이 키보드에 딱 붙어 보였습니다.
         UIView.animate(withDuration: 0.3) {
-            self.transform = CGAffineTransform(translationX: 0, y: -offset)
+            self.transform = CGAffineTransform(translationX: 0, y: -keyboardFrame.height)
         }
     }
 
@@ -486,6 +497,13 @@ final class NewFolderOrCollectionOptionCard: UIControl {
         $0.contentMode = .scaleAspectFit
     }
 
+    /// 상태에 따라 갈아 끼울 두 그림.
+    ///
+    /// 배경 사각형까지 그림 안에 있어 `tintColor` 로는 색을 못 바꿉니다. 배경째
+    /// 칠해지기 때문입니다. 그래서 색만 다른 그림을 두 벌 들고 바꿔 끼웁니다.
+    private let icon: UIImage
+    private let selectedIcon: UIImage
+
     private let titleLabel = UILabel().then {
         $0.font = TypoStyle.SuitH4.font
         $0.textColor = .gray_700
@@ -501,10 +519,14 @@ final class NewFolderOrCollectionOptionCard: UIControl {
         $0.isHidden = true
     }
 
-    init(icon: UIImage, title: String, description: String) {
+    /// - Parameters:
+    ///   - icon: 안 고른 상태의 그림 (gray_300)
+    ///   - selectedIcon: 고른 상태의 그림 (gray_700)
+    init(icon: UIImage, selectedIcon: UIImage, title: String, description: String) {
+        self.icon = icon
+        self.selectedIcon = selectedIcon
         super.init(frame: .zero)
 
-        iconView.image = icon
         titleLabel.text = title
         descriptionLabel.text = description
 
@@ -553,5 +575,6 @@ final class NewFolderOrCollectionOptionCard: UIControl {
     private func applyState() {
         layer.borderColor = (isOn ? UIColor.gray_700 : UIColor.gray_100).cgColor
         checkView.isHidden = !isOn
+        iconView.image = isOn ? selectedIcon : icon
     }
 }

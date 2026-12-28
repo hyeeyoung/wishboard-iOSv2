@@ -112,8 +112,15 @@ extension AppDelegate {
         guard UserManager.accessToken != nil, UserManager.refreshToken != nil else { return }
 
         _Concurrency.Task {
-            guard let info = try? await GetUserInfoUseCase().execute(),
-                  let userId = info.id else { return }
+            guard let info = try? await GetUserInfoUseCase().execute() else { return }
+
+            // 받아 온 김에 구독 상태도 맞춰 둡니다. 유저 ID 가 없어 아래에서 빠져나가도
+            // 멤버십은 반영되어야 해서, 그 앞에 둡니다.
+            await MainActor.run {
+                SubscriptionStore.shared.applyServerMembership(from: info.membership)
+            }
+
+            guard let userId = info.id else { return }
             UserManager.userId = userId
             MixpanelTracker.shared.identify(userId: userId)
         }

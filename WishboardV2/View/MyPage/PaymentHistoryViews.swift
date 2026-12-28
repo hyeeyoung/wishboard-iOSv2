@@ -26,9 +26,16 @@ final class PaymentSummaryCardView: UIView {
         let title: String
         /// 제목 아래 줄들. 체험 중이면 두 줄, 구독 중이면 한 줄입니다.
         let lines: [String]
-        /// 구분선 아래 안내 문구.
+        /// 맨 아래 안내 문구.
         let notice: String
     }
+
+    /// 카드의 최소 높이 = 가로 × 이 값.
+    private static let minHeightRatio: CGFloat = 0.4
+
+    /// 제목 아래 두 글씨('다음 결제일…' 과 맨 아래 안내)의 공통 색.
+    /// 둘은 같은 색이어야 합니다. 글씨 크기만 다릅니다. (SuitD2 / SuitD3)
+    private static let subTextColor: UIColor = .gray_300
 
     /// 딱지는 글자만큼만 넓어야 해서, 한 줄을 통째로 쓰는 묶음에 왼쪽으로 붙여 담습니다.
     private let badgeRow = UIView()
@@ -37,7 +44,6 @@ final class PaymentSummaryCardView: UIView {
         $0.axis = .vertical
         $0.spacing = 2
     }
-    private let divider = UIView().then { $0.backgroundColor = .gray_100 }
     private let noticeLabel = UILabel().then { $0.numberOfLines = 0 }
     private let contentStack = UIStackView().then {
         $0.axis = .vertical
@@ -56,16 +62,22 @@ final class PaymentSummaryCardView: UIView {
         contentStack.snp.makeConstraints { make in
             make.edges.equalToSuperview().inset(16)
         }
-        divider.snp.makeConstraints { make in make.height.equalTo(1) }
 
-        [badgeRow, titleLabel, lineStack, divider, noticeLabel].forEach {
+        // 목업 기준 카드의 최소 높이는 가로의 0.4 입니다.
+        // 내용이 짧아도 이만큼은 차지하고, 길어지면 내용만큼 늘어납니다.
+        //
+        // **SnapKit 으로 걸면 안 됩니다.** 이 카드를 다는 쪽(`updateSummaryCard`)이
+        // `snp.remakeConstraints` 를 쓰는데, 그것이 SnapKit 으로 건 제약을 모두 지워
+        // 이 최소 높이까지 같이 날아갑니다.
+        heightAnchor.constraint(greaterThanOrEqualTo: widthAnchor,
+                                multiplier: Self.minHeightRatio).isActive = true
+        [badgeRow, titleLabel, lineStack, noticeLabel].forEach {
             contentStack.addArrangedSubview($0)
         }
         // 묶음 사이 간격이 저마다 달라 낱개로 띄웁니다.
         contentStack.setCustomSpacing(8, after: badgeRow)
         contentStack.setCustomSpacing(6, after: titleLabel)
         contentStack.setCustomSpacing(16, after: lineStack)
-        contentStack.setCustomSpacing(12, after: divider)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -100,14 +112,14 @@ final class PaymentSummaryCardView: UIView {
             let label = UILabel()
             label.numberOfLines = 0
             label.text = text
-            label.textColor = .gray_300
+            label.textColor = Self.subTextColor
             label.setTypoStyleWithMultiLine(typoStyle: .SuitD2)
             lineStack.addArrangedSubview(label)
         }
         lineStack.isHidden = model.lines.isEmpty
 
         noticeLabel.text = model.notice
-        noticeLabel.textColor = .gray_200
+        noticeLabel.textColor = Self.subTextColor
         noticeLabel.setTypoStyleWithMultiLine(typoStyle: .SuitD3)
     }
 }
@@ -201,7 +213,7 @@ final class PaymentHistoryCell: UITableViewCell {
 
         titleLabel.text = PaymentFormat.listTitle(period: payment.period, status: status)
         titleLabel.textColor = .gray_700
-        titleLabel.setTypoStyleWithSingleLine(typoStyle: .SuitH3)
+        titleLabel.setTypoStyleWithSingleLine(typoStyle: .SuitB1)
 
         let priceText = PaymentFormat.price(payment.price, currency: payment.currency) ?? "-"
         // 환불된 건은 금액에 줄을 긋습니다. 빠져나간 돈이 아니라는 뜻입니다.
