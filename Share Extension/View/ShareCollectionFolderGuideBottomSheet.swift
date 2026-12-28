@@ -167,15 +167,29 @@ final class ShareCollectionFolderGuideBottomSheet: UIView {
         }
 
         if let badge = badge {
-            // 글씨가 커진 만큼 여백은 줄여, 다른 딱지들과 같은 22pt 높이로 맞춥니다.
-            let pill = PaddedLabel()
-            pill.edgeInsets = UIEdgeInsets(top: 3, left: 8, bottom: 3, right: 8)
-            pill.text = badge.text
-            pill.font = TypoStyle.SuitB2.font
-            pill.textColor = badge.textColor
-            pill.backgroundColor = badge.backgroundColor
-            pill.layer.cornerRadius = 11
-            pill.clipsToBounds = true
+            // 앱의 `PillLabel` 과 같은 구조입니다. 글자를 담은 라벨을 뷰로 감싸고,
+            // 여백은 그 뷰와 라벨 사이로 줍니다.
+            //
+            // `PaddedLabel`(UILabel 상속) 로 하면 안 됩니다. 그 구현은 `textRect(forBounds:)`
+            // 에서 여백을 더하고, `intrinsicContentSize` 가 그 결과에 **다시** 여백을 더합니다.
+            // 그래서 딱지가 두 배로 부풀고 글자도 한쪽으로 밀립니다.
+            let pill = UIView().then {
+                $0.backgroundColor = badge.backgroundColor
+                $0.layer.cornerRadius = 11
+                $0.clipsToBounds = true
+            }
+            let pillLabel = UILabel().then {
+                $0.text = badge.text
+                $0.font = TypoStyle.SuitB2.font
+                $0.textColor = badge.textColor
+                $0.textAlignment = .center
+            }
+            pill.addSubview(pillLabel)
+            pillLabel.snp.makeConstraints { make in
+                // 글씨가 커진 만큼 여백은 줄여, 다른 딱지들과 같은 22pt 높이로 맞춥니다.
+                make.edges.equalToSuperview()
+                    .inset(UIEdgeInsets(top: 3, left: 8, bottom: 3, right: 8))
+            }
 
             container.addSubview(pill)
             pill.snp.makeConstraints { make in

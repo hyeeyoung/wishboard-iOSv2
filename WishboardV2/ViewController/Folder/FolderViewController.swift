@@ -109,10 +109,6 @@ final class FolderViewController: UIViewController, ItemDetailDelegate {
     }
     
     private func addActions() {
-        // 키보드 닫기 처리: 바텀 시트의 어디든 탭하면 키보드를 내림
-        let tapGesture = UITapGestureRecognizer(target: self, action: #selector(dismissKeyboard))
-        self.backgroundDimView.addGestureRecognizer(tapGesture)
-        
         // 당겨서 새로고침은 자체 인디케이터가 있어, 로딩뷰를 띄우지 않는 경로로 조회합니다.
         self.folderView.refreshAction = { [weak self] in
             self?.viewModel.refresh()
@@ -131,11 +127,12 @@ final class FolderViewController: UIViewController, ItemDetailDelegate {
             make.edges.equalToSuperview()
         }
         let tapGesture = UITapGestureRecognizer(target: self, action: #selector(dismissModal))
-        tapGesture.delegate = self
         backgroundDimView.addGestureRecognizer(tapGesture)
     }
     
+    /// 어두운 뒷배경을 눌렀을 때. 올라와 있는 시트를 내리고 키보드도 같이 닫습니다.
     @objc private func dismissModal() {
+        self.dismissKeyboard()
         self.hideBottomSheet()
         self.hideNewFolderSheet()
     }
@@ -502,9 +499,3 @@ extension FolderViewController: FolderToolBarDelegate {
     }
 }
 
-extension FolderViewController: UIGestureRecognizerDelegate {
-    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        self.hideBottomSheet()
-        return true // 무조건 받도록
-    }
-}
