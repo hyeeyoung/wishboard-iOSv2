@@ -185,6 +185,29 @@ extension UILabel {
             self.attributedText = attributedString
         }
     }
+
+    /// 타이포 스타일을 입힌 뒤 정렬을 다시 넣습니다.
+    ///
+    /// `setTypoStyleWithSingleLine` 과 `setTypoStyleWithMultiLine` 은 줄 간격만 담은 문단 스타일을
+    /// 새로 만들어 통째로 덮어씁니다. 그 문단 스타일의 정렬은 기본값(왼쪽)이라, 라벨에 미리
+    /// 걸어 둔 `textAlignment` 이 이때 사라집니다.
+    ///
+    /// 가운데나 오른쪽으로 맞춰야 하는 라벨은 스타일을 입힌 **뒤에** 이 함수를 부르세요.
+    public func restoreTextAlignment(_ alignment: NSTextAlignment) {
+        textAlignment = alignment
+
+        guard let attributed = attributedText else { return }
+
+        let mutable = NSMutableAttributedString(attributedString: attributed)
+        let range = NSRange(location: 0, length: mutable.length)
+        mutable.enumerateAttribute(.paragraphStyle, in: range) { value, subRange, _ in
+            let style = (value as? NSParagraphStyle)?.mutableCopy() as? NSMutableParagraphStyle
+                ?? NSMutableParagraphStyle()
+            style.alignment = alignment
+            mutable.addAttribute(.paragraphStyle, value: style, range: subRange)
+        }
+        attributedText = mutable
+    }
 }
 
 //extension UITextView{
