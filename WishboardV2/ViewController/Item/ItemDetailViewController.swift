@@ -26,8 +26,6 @@ final class ItemDetailViewController: UIViewController {
     private var openedLinkURLString: String?
     
     private let bottomSheetView = FolderSelectBottomSheet()
-    /// 지금은 띄우는 곳이 없습니다. `showNewFolderSheet()` 를 부르는 자리를 만들면 다시 쓰입니다.
-    private let newFolderSheetView = NewFolderOrCollectionBottomSheet()
     private let backgroundDimView = UIView()
     private let id: Int
     
@@ -54,7 +52,6 @@ final class ItemDetailViewController: UIViewController {
         setupDetailView()
         setupBackgroundDimView()
         setupBottomSheet()
-        setupNewFolderSheet()
         
         // Data
         self.fetchData()
@@ -199,7 +196,6 @@ final class ItemDetailViewController: UIViewController {
     @objc private func dismissModal() {
         self.dismissKeyboard()
         self.hideBottomSheet()
-        self.hideNewFolderSheet()
     }
     
     /// 폴더 시트가 내려가 있을 때의 위치
@@ -287,140 +283,6 @@ final class ItemDetailViewController: UIViewController {
         }
     }
 
-    // MARK: - 새 폴더/컬렉션 추가 시트
-
-    private func setupNewFolderSheet() {
-        view.addSubview(newFolderSheetView)
-
-        newFolderSheetView.snp.makeConstraints { make in
-            make.leading.trailing.equalToSuperview()
-            make.height.equalTo(NewFolderOrCollectionBottomSheet.sheetHeight)
-            make.bottom.equalToSuperview().offset(NewFolderOrCollectionBottomSheet.sheetHeight)
-        }
-
-        newFolderSheetView.onClose = { [weak self] in
-            self?.dismissKeyboard()
-            self?.hideNewFolderSheet()
-        }
-
-        newFolderSheetView.onGuideTapped = { [weak self] in
-            self?.dismissKeyboard()
-            let sheet = CollectionFolderGuideBottomSheet()
-            sheet.modalPresentationStyle = .overFullScreen
-            self?.present(sheet, animated: false)
-        }
-
-        newFolderSheetView.onActionButtonTap = { [weak self] kind, name in
-            switch kind {
-            case .folder:
-                self?.addFolderFromNewSheet(name: name)
-            case .collection:
-                self?.addCollectionFromNewSheet(name: name)
-            }
-        }
-    }
-
-    private func showNewFolderSheet() {
-        DispatchQueue.main.async {
-            // 지난번에 고른 선택지와 입력값이 남지 않도록 비우고 나서 띄웁니다.
-            self.newFolderSheetView.resetView()
-            self.newFolderSheetView.initView()
-
-            UIView.animate(withDuration: 0.3) {
-                self.backgroundDimView.alpha = 1.0
-                self.newFolderSheetView.snp.updateConstraints { make in
-                    make.bottom.equalToSuperview()
-                }
-                self.view.layoutIfNeeded()
-            }
-        }
-    }
-
-    private func hideNewFolderSheet() {
-        DispatchQueue.main.async {
-            self.newFolderSheetView.resetView()
-
-            UIView.animate(withDuration: 0.3) {
-                self.backgroundDimView.alpha = 0.0
-                self.newFolderSheetView.snp.updateConstraints { make in
-                    make.bottom.equalToSuperview()
-                        .offset(NewFolderOrCollectionBottomSheet.sheetHeight)
-                }
-                self.view.layoutIfNeeded()
-            }
-        }
-    }
-
-    /// 새 시트에서 '폴더' 를 골라 추가.
-    ///
-    /// 만든 뒤 그 폴더를 이 아이템에 바로 지정합니다. 이 시트는 '폴더를 지정해주세요' 를
-    /// 눌러 들어온 자리라, 만들기만 하고 끝내면 아이템은 여전히 폴더가 없는 채로 남아
-    /// 사용자가 같은 일을 한 번 더 해야 합니다.
-    private func addFolderFromNewSheet(name: String) {
-        Task {
-            do {
-                self.newFolderSheetView.actionButton.startAnimation()
-                let folderId = try await self.viewModel.addFolder(name: name)
-                AnalyticsManager.shared.log(.folderCreated)
-
-                // 여기서부터는 폴더가 이미 만들어진 뒤입니다. 지정이 실패하더라도
-                // 아래 409 안내('동일 이름의 폴더가 있어요!')는 맞지 않으므로,
-                // 시트는 닫고 사유만 따로 알립니다.
-                var assignFailed = false
-                if let folderId = folderId {
-                    do {
-                        try await self.viewModel.modifyItemFolder(folderId: folderId)
-                    } catch {
-                        assignFailed = true
-                    }
-                }
-
-                self.dismissKeyboard()
-                self.newFolderSheetView.actionButton.stopAnimation()
-                self.hideNewFolderSheet()
-                SnackBar.shared.show(type: assignFailed ? .errorMessage : .addFolder)
-            } catch {
-                self.newFolderSheetView.actionButton.stopAnimation()
-                if error.httpStatusCode == 409 {
-                    self.newFolderSheetView.displayErrorMessage("동일 이름의 폴더가 있어요!")
-                } else {
-                    SnackBar.shared.show(type: .errorMessage)
-                }
-            }
-        }
-    }
-
-    /// 새 시트에서 '컬렉션' 을 골라 추가.
-    ///
-    /// 컬렉션은 유료 기능이라, 구독하지 않은 사람은 여기서 결제 유도 화면으로 보냅니다.
-    /// 시트는 띄워 둔 채로 두어, 결제를 마치고 돌아오면 그대로 이어서 만들 수 있습니다.
-    private func addCollectionFromNewSheet(name: String) {
-        guard SubscriptionStore.shared.isSubscribed else {
-            dismissKeyboard()
-            present(PaywallViewController.makePresentable(entryPoint: .collection), animated: true)
-            return
-        }
-
-        Task {
-            do {
-                self.newFolderSheetView.actionButton.startAnimation()
-                try await self.viewModel.addCollection(name: name)
-                self.dismissKeyboard()
-                self.newFolderSheetView.actionButton.stopAnimation()
-                self.hideNewFolderSheet()
-                // 컬렉션 전용 스낵바 문구가 아직 없어 문구를 직접 넘깁니다.
-                SnackBar.shared.show(type: .custom("컬렉션을 추가했어요!😉"))
-            } catch {
-                self.newFolderSheetView.actionButton.stopAnimation()
-                if error.httpStatusCode == 409 {
-                    self.newFolderSheetView.displayErrorMessage("동일 이름의 컬렉션이 있어요!")
-                } else {
-                    SnackBar.shared.show(type: .errorMessage)
-                }
-            }
-        }
-    }
-    
     // MARK: - Actions
     @objc private func dismissKeyboard() {
         self.view.endEditing(true)
