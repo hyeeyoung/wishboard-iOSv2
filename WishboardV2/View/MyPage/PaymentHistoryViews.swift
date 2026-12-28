@@ -213,7 +213,7 @@ final class PaymentHistoryCell: UITableViewCell {
 
         titleLabel.text = PaymentFormat.listTitle(period: payment.period, status: status)
         titleLabel.textColor = .gray_700
-        titleLabel.setTypoStyleWithSingleLine(typoStyle: .SuitH3)
+        titleLabel.setTypoStyleWithSingleLine(typoStyle: .SuitB1)
 
         let priceText = PaymentFormat.price(payment.price, currency: payment.currency) ?? "-"
         // 환불된 건은 금액에 줄을 긋습니다. 빠져나간 돈이 아니라는 뜻입니다.
