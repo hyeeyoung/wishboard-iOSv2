@@ -30,6 +30,9 @@ final class PaymentSummaryCardView: UIView {
         let notice: String
     }
 
+    /// 카드의 최소 높이 = 가로 × 이 값.
+    private static let minHeightRatio: CGFloat = 0.4
+
     /// 제목 아래 두 글씨('다음 결제일…' 과 맨 아래 안내)의 공통 색.
     /// 둘은 같은 색이어야 합니다. 글씨 크기만 다릅니다. (SuitD2 / SuitD3)
     private static let subTextColor: UIColor = .gray_300
@@ -59,6 +62,15 @@ final class PaymentSummaryCardView: UIView {
         contentStack.snp.makeConstraints { make in
             make.edges.equalToSuperview().inset(16)
         }
+
+        // 목업 기준 카드의 최소 높이는 가로의 0.4 입니다.
+        // 내용이 짧아도 이만큼은 차지하고, 길어지면 내용만큼 늘어납니다.
+        //
+        // **SnapKit 으로 걸면 안 됩니다.** 이 카드를 다는 쪽(`updateSummaryCard`)이
+        // `snp.remakeConstraints` 를 쓰는데, 그것이 SnapKit 으로 건 제약을 모두 지워
+        // 이 최소 높이까지 같이 날아갑니다.
+        heightAnchor.constraint(greaterThanOrEqualTo: widthAnchor,
+                                multiplier: Self.minHeightRatio).isActive = true
         [badgeRow, titleLabel, lineStack, noticeLabel].forEach {
             contentStack.addArrangedSubview($0)
         }
