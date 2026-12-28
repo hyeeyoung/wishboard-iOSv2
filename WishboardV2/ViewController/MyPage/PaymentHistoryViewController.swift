@@ -30,8 +30,12 @@ final class PaymentHistoryViewController: UIViewController, ToolBarDelegate {
         $0.backgroundColor = .white
         $0.showsVerticalScrollIndicator = false
         $0.sectionHeaderTopPadding = 0
+        // 내용이 화면보다 짧아도 당겨서 새로고침이 되도록 늘 튕기게 둡니다.
+        $0.alwaysBounceVertical = true
     }
     private let summaryCard = PaymentSummaryCardView()
+
+    private let refreshControl = UIRefreshControl()
 
     private let emptyLabel = UILabel().then {
         $0.text = """
@@ -89,6 +93,7 @@ final class PaymentHistoryViewController: UIViewController, ToolBarDelegate {
                            forHeaderFooterViewReuseIdentifier: PaymentHistorySectionHeaderView.reuseIdentifier)
 
         setupLayout()
+        setupRefreshControl()
         bind()
 
         restoreButton.addTarget(self, action: #selector(restoreTapped), for: .touchUpInside)
@@ -140,7 +145,25 @@ final class PaymentHistoryViewController: UIViewController, ToolBarDelegate {
         }
     }
 
+    private func setupRefreshControl() {
+        refreshControl.addTarget(self, action: #selector(handleRefresh), for: .valueChanged)
+        tableView.refreshControl = refreshControl
+    }
+
+    @objc private func handleRefresh() {
+        viewModel.refresh()
+    }
+
     private func bind() {
+        // 당겨서 새로고침이 끝나면 인디케이터를 내립니다. 성공·실패 모두 여기로 옵니다.
+        viewModel.$isRefreshing
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] isRefreshing in
+                guard !isRefreshing else { return }
+                self?.refreshControl.endRefreshing()
+            }
+            .store(in: &cancellables)
+
         viewModel.$sections
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
@@ -193,11 +216,12 @@ final class PaymentHistoryViewController: UIViewController, ToolBarDelegate {
         emptyLabel.isHidden = !isEmpty
         noticeBox.isHidden = isEmpty
 
-        // 구독 요약 카드는 목록의 `tableHeaderView` 라, 표를 숨기면 카드까지 사라집니다.
+        // 표는 숨기지 않습니다.
         //
-        // 결제 내역이 아직 없는데 구독 중인 경우가 있습니다. 체험을 막 시작해 첫 결제가
-        // 돌지 않았을 때입니다. 그때도 지금 무엇을 쓰고 있는지는 보여 줘야 합니다.
-        tableView.isHidden = isEmpty && tableView.tableHeaderView == nil
+        // 구독 요약 카드가 목록의 `tableHeaderView` 라 표를 숨기면 카드까지 사라지고,
+        // 당겨서 새로고침도 못 하게 됩니다. 내역이 없을 때가 오히려 다시 받아 보고 싶은
+        // 때입니다. 줄이 없는 표는 안내 문구에 가려 보이지도 않습니다.
+        tableView.isHidden = false
     }
 
     /// 구독 중일 때만 목록 맨 위에 카드를 답니다.
