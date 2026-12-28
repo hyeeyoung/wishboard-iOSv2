@@ -25,8 +25,9 @@ final class NewFolderCell: UICollectionViewCell {
     override init(frame: CGRect) {
         super.init(frame: frame)
         contentView.addSubview(button)
+        // 셀이 컬렉션 칩 높이를 따라 더 높아져도, 버튼은 늘 셀 윗변에 붙습니다.
         button.snp.makeConstraints {
-            $0.edges.equalToSuperview()
+            $0.top.horizontalEdges.equalToSuperview()
             $0.height.equalTo(26)
         }
         button.addTarget(self, action: #selector(didTap), for: .touchUpInside)

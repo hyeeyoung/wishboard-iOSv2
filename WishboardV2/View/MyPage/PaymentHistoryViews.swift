@@ -45,6 +45,13 @@ final class PaymentSummaryCardView: UIView {
         $0.spacing = 2
     }
     private let noticeLabel = UILabel().then { $0.numberOfLines = 0 }
+
+    /// 카드가 제 내용보다 높을 때, 남는 자리를 혼자 먹는 빈칸.
+    ///
+    /// 카드에는 최소 높이(가로 x 0.4)가 걸려 있어서 내용보다 높아질 때가 많습니다.
+    /// 이게 없으면 남는 높이가 글씨 묶음에 **고루 퍼져서**, 제목과 '다음 결제일'
+    /// 사이까지 같이 벌어집니다. 남는 자리는 맨 아래 안내 문구 위에만 생겨야 합니다.
+    private let spacer = UIView()
     private let contentStack = UIStackView().then {
         $0.axis = .vertical
         $0.alignment = .fill
@@ -71,13 +78,23 @@ final class PaymentSummaryCardView: UIView {
         // 이 최소 높이까지 같이 날아갑니다.
         heightAnchor.constraint(greaterThanOrEqualTo: widthAnchor,
                                 multiplier: Self.minHeightRatio).isActive = true
-        [badgeRow, titleLabel, lineStack, noticeLabel].forEach {
+        [badgeRow, titleLabel, lineStack, spacer, noticeLabel].forEach {
             contentStack.addArrangedSubview($0)
         }
+
+        // 글씨는 제 높이를 지키고, 남는 자리는 빈칸만 먹습니다.
+        [badgeRow, titleLabel, lineStack, noticeLabel].forEach {
+            $0.setContentHuggingPriority(.required, for: .vertical)
+        }
+        spacer.setContentHuggingPriority(.defaultLow, for: .vertical)
+        spacer.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
         // 묶음 사이 간격이 저마다 달라 낱개로 띄웁니다.
         contentStack.setCustomSpacing(8, after: badgeRow)
         contentStack.setCustomSpacing(6, after: titleLabel)
+        // 빈칸 앞뒤로 나눠 담지 않습니다. 16 은 '다음 결제일' 과 빈칸 사이의 최소 간격이고,
+        // 카드가 내용보다 높으면 그 아래로 빈칸이 더 벌어집니다.
         contentStack.setCustomSpacing(16, after: lineStack)
+        contentStack.setCustomSpacing(0, after: spacer)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
