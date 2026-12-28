@@ -101,6 +101,12 @@ final class PaymentDetailViewController: UIViewController, ToolBarDelegate {
             make.width.equalTo(scrollView.frameLayoutGuide)
             // 내용이 짧아도 콜아웃을 아래쪽에 두기 위해 화면 높이만큼은 차지하게 둡니다.
             make.height.greaterThanOrEqualTo(scrollView.frameLayoutGuide)
+            // 내용이 짧을 때 높이를 화면에 딱 맞춥니다.
+            //
+            // 이 줄이 없으면 높이가 하나로 정해지지 않습니다. 콜아웃이 아래에 붙어 있어
+            // 내용만으로는 '여기까지' 가 안 나오기 때문입니다. **이 자리에서 끊어 줘야**
+            // 콜아웃이 제 높이를 지킨 채 내려갑니다. 콜아웃 쪽에서 끊으면 상자가 늘어납니다.
+            make.height.equalTo(scrollView.frameLayoutGuide).priority(.low)
         }
 
         headerStack.snp.makeConstraints { make in
@@ -117,11 +123,11 @@ final class PaymentDetailViewController: UIViewController, ToolBarDelegate {
             make.horizontalEdges.equalToSuperview().inset(20)
         }
         // 콜아웃은 내용에서 32 이상 떨어뜨리고, 자리가 남으면 아래쪽으로 내려 붙입니다. (이슈 #228)
+        //
+        // 높이는 건드리지 않습니다. 위아래를 모두 잡아 두면 상자가 제 내용보다 길게
+        // **늘어나서**, 글과 링크 사이에 빈 공간이 생깁니다.
         calloutView.snp.makeConstraints { make in
             make.top.greaterThanOrEqualTo(rowStack.snp.bottom).offset(32)
-            // 32 만 띄우는 쪽을 기본으로 둡니다. 이 줄이 없으면 높이가 하나로 정해지지
-            // 않아 레이아웃이 모호해집니다. 화면이 남으면 위 부등식이 이겨 아래로 내려갑니다.
-            make.top.equalTo(rowStack.snp.bottom).offset(32).priority(.low)
             make.horizontalEdges.equalToSuperview().inset(20)
             make.bottom.equalToSuperview().offset(-64)
         }
