@@ -18,7 +18,7 @@ import EchoKit
 /// 토큰을 주입하지 않는 `WebViewController` 를 쓰세요.
 final class BulkRegisterWebViewController: UIViewController, Echoable {
 
-    private static let webViewURL = "https://wishboard-app-web.vercel.app/"
+    private static let webViewURL = "https://web.wishboard.space"
     private static let bridgeName = "wishboard"
 
     /// 토큰이 주입되는 웹뷰라, 이 호스트 밖으로는 이동시키지 않습니다.
