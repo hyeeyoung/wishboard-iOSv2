@@ -1319,6 +1319,15 @@ extension SubscriptionStore {
         return rows.map { "\($0.0)  \($0.1)" }.joined(separator: "\n")
     }
 
+    /// 프리셋이 켜져 있을 때, 그 상태의 서버 응답. 꺼져 있으면 nil 입니다.
+    ///
+    /// `/user` 를 **직접** 부르는 화면이 쓰라고 둡니다. 결제 내역 화면이 그렇습니다.
+    /// 그런 화면은 `SubscriptionStore` 를 거치지 않아 프리셋 가드가 걸리지 않고,
+    /// 진짜 서버 응답을 그대로 받아 프리셋과 어긋나 버립니다.
+    var debugMembershipOverride: UserInfoResponse.Membership? {
+        debugPreset?.decodedMembership()
+    }
+
     /// 구독 상태를 골라 둡니다. `nil` 을 주면 평소대로 서버를 따릅니다.
     func applyDebugPreset(_ preset: DebugMembershipPreset?) {
         Self.storedDebugPreset = preset
