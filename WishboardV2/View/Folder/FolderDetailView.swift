@@ -386,7 +386,8 @@ final class FolderDetailView: UIView, LoadingPresentable {
                 self?.header?.configure(totalCount: totalCount,
                                         isExcludingOwned: isExcludingOwned,
                                         showsLockedTotalPrice: !membership.hasPlus,
-                                        totalPriceText: totalPriceDisplay.amountText)
+                                        totalPriceText: totalPriceDisplay.amountText,
+                                        serverHidPrice: totalPriceDisplay.isLocked)
             }
             .store(in: &cancellables)
 
@@ -539,7 +540,8 @@ extension FolderDetailView: UICollectionViewDataSource, UICollectionViewDelegate
                 totalCount: viewModel.totalCount,
                 isExcludingOwned: viewModel.isExcludingOwned,
                 showsLockedTotalPrice: !SubscriptionStore.shared.membership.hasPlus,
-                totalPriceText: viewModel.totalPriceDisplay.amountText
+                totalPriceText: viewModel.totalPriceDisplay.amountText,
+                serverHidPrice: viewModel.totalPriceDisplay.isLocked
             )
         }
         return header

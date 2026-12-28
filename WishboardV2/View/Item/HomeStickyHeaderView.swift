@@ -281,17 +281,30 @@ final class HomeStickyHeaderView: UICollectionReusableView {
     ///     미구독 유저에게만 true 입니다.
     ///   - totalPriceText: 구독 중일 때 보여 줄 실제 합계 문구.
     ///     구독 중이라도 서버가 빈 배열(합산할 금액 없음)을 내려 주면 nil 이고, 이때는 띄우지 않습니다.
+    ///   - serverHidPrice: 서버가 금액을 가린 상태인지. (`totalPrices: null`)
     func configure(totalCount: Int,
                    isExcludingOwned: Bool,
                    showsLockedTotalPrice: Bool,
-                   totalPriceText: String?) {
+                   totalPriceText: String?,
+                   serverHidPrice: Bool) {
         // 폴더가 비어 있으면 합산할 가격도 없습니다. 가릴 것이 없는데 가린 척하면
         // 구독하면 0원이 보인다는 말이 되어, 아예 띄우지 않습니다.
         let hasItems = totalCount > 0
+
+        // **서버가 가렸으면 앱 판단과 무관하게 가립니다.**
+        //
+        // 앱을 쓰는 도중에 구독이나 체험이 끝나는 경우가 있습니다. 폴더 상세는 `/user` 를
+        // 다시 묻지 않아서(멤버십 갱신은 탭바 진입 때 돕니다) 앱은 한동안 Plus 인 줄 압니다.
+        // 그 사이 서버는 이미 금액을 가려 `totalPrices: null` 을 주는데, 앱 판단만 믿으면
+        // 흐린 숫자도 금액도 없는 **빈 자리**가 남습니다.
+        let isLocked = showsLockedTotalPrice || serverHidPrice
+
         let mode: TotalPriceMode
-        if showsLockedTotalPrice {
-            mode = hasItems ? .locked : .hidden
-        } else if let totalPriceText, hasItems {
+        if !hasItems {
+            mode = .hidden
+        } else if isLocked {
+            mode = .locked
+        } else if let totalPriceText {
             setTotalPriceText(totalPriceText)
             mode = .amount
         } else {
