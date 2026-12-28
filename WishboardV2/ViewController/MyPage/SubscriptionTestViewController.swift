@@ -87,6 +87,13 @@ final class SubscriptionTestViewController: UIViewController, ToolBarDelegate {
         view.endEditing(true)
 
         switch action {
+        #if DEBUG
+        case .debugPreset(let preset):
+            SubscriptionStore.shared.applyDebugPreset(preset)
+            let name = preset?.title ?? "끔 (서버 값)"
+            viewModel.log("🎚️ 화면 상태 → \(name)")
+        #endif
+
         case .loadProducts:
             viewModel.loadProducts()
         case .purchaseMonthly:

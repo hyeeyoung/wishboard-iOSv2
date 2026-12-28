@@ -446,7 +446,8 @@ final class SubscriptionTestViewModel {
         summary = parts.joined(separator: " · ")
     }
 
-    private func log(_ message: String) {
+    /// 로그 한 줄을 남깁니다. 화면에서 직접 쓸 일이 있어 열어 둡니다.
+    func log(_ message: String) {
         let stamp = SubscriptionTestFormatter.dateFormatter.string(from: Date())
         let line = message.isEmpty ? "" : "[\(stamp)] \(message)"
         appendLine(line)

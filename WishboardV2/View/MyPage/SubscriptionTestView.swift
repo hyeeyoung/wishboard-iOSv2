@@ -31,6 +31,10 @@ enum SubscriptionTestAction {
     case decodeJWS
     case copyLog
     case clearLog
+    #if DEBUG
+    /// 구독 상태를 골라 둡니다. nil 이면 평소대로 서버를 따릅니다.
+    case debugPreset(SubscriptionStore.DebugMembershipPreset?)
+    #endif
 }
 
 final class SubscriptionTestView: UIView {
@@ -237,6 +241,15 @@ final class SubscriptionTestView: UIView {
     // MARK: - 버튼 구성
 
     private func buildButtons() {
+        #if DEBUG
+        addSection("⓪ 화면 상태 바꾸기",
+                   caption: "결제 없이 구독 상태만 바꿔 화면을 봅니다. 서버가 내려줄 법한 응답을 그대로 만들어 넣는 방식이라, 고른 상태가 앱 전체에 바로 반영되고 앱을 껐다 켜도 유지됩니다. 켜져 있는 동안은 서버 응답을 받아도 덮어쓰지 않습니다. 결제 내역 목록만은 서버에서 받아오는 자료라 빈 화면으로 남습니다.")
+        for preset in SubscriptionStore.DebugMembershipPreset.allCases {
+            addButton(preset.title, action: .debugPreset(preset), style: .primary)
+        }
+        addButton("끄기 (서버 값으로 되돌리기)", action: .debugPreset(nil))
+        #endif
+
         addSection("① 애플 세팅 확인", caption: "여기서 상품이 0개면 결제 자체가 불가능합니다.")
         addButton("구독 상품 정보 불러오기", action: .loadProducts, style: .primary)
 
