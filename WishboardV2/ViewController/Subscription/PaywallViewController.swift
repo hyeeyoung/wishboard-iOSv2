@@ -136,7 +136,8 @@ final class PaywallViewController: UIViewController {
     /// 구독 중인 사용자에게만 보이는 해지 버튼
     private let cancelButton = UIButton(type: .system).then {
         $0.backgroundColor = .gray_100
-        $0.layer.cornerRadius = 18
+        // 높이 36 에 반경 12 입니다. 반경을 높이의 절반(18)으로 두면 알약이 됩니다.
+        $0.layer.cornerRadius = 12
         $0.isHidden = true
     }
 
