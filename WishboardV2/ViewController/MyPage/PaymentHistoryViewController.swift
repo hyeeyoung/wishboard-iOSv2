@@ -35,6 +35,11 @@ final class PaymentHistoryViewController: UIViewController, ToolBarDelegate {
     }
     private let summaryCard = PaymentSummaryCardView()
 
+    /// 구독 카드와 아래 목록을 가르는 두꺼운 띠. 좌우 여백 없이 화면을 가로지릅니다.
+    private let summaryDivider = UIView().then {
+        $0.backgroundColor = .gray_50
+    }
+
     private let refreshControl = UIRefreshControl()
 
     private let emptyLabel = UILabel().then {
@@ -227,6 +232,11 @@ final class PaymentHistoryViewController: UIViewController, ToolBarDelegate {
     /// 구독 중일 때만 목록 맨 위에 카드를 답니다.
     ///
     /// `tableHeaderView` 는 오토레이아웃으로 높이를 잡아 주지 않아, 직접 재어 넣습니다.
+    /// 구독 카드와 목록 사이 띠의 두께.
+    private static let summaryDividerHeight: CGFloat = 8
+    /// 카드 아래부터 띠까지의 여백.
+    private static let summaryDividerTopSpacing: CGFloat = 8
+
     private func updateSummaryCard(_ model: PaymentSummaryCardView.Model?) {
         guard let model = model else {
             tableView.tableHeaderView = nil
@@ -238,10 +248,16 @@ final class PaymentHistoryViewController: UIViewController, ToolBarDelegate {
 
         let container = UIView()
         container.addSubview(summaryCard)
+        container.addSubview(summaryDivider)
         summaryCard.snp.remakeConstraints { make in
             make.top.equalToSuperview().offset(16)
             make.horizontalEdges.equalToSuperview().inset(20)
-            make.bottom.equalToSuperview().offset(-8)
+        }
+        // 띠가 머리말의 맨 아래라, 여기서 `bottom` 을 잡아야 머리말 높이가 정해집니다.
+        summaryDivider.snp.remakeConstraints { make in
+            make.top.equalTo(summaryCard.snp.bottom).offset(Self.summaryDividerTopSpacing)
+            make.horizontalEdges.bottom.equalToSuperview()
+            make.height.equalTo(Self.summaryDividerHeight)
         }
 
         let width = tableView.bounds.width > 0 ? tableView.bounds.width : view.bounds.width
