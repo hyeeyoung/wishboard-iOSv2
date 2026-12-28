@@ -41,7 +41,8 @@ final class CollectionDetailView: UIView, LoadingPresentable {
         $0.setTitleColor(.white, for: .normal)
         $0.titleLabel?.font = TypoStyle.SuitH4.font
         $0.backgroundColor = .gray_700
-        $0.layer.cornerRadius = 15
+        // 높이 36 에 반경 12 입니다. 반경을 높이의 절반(18)으로 두면 알약이 됩니다.
+        $0.layer.cornerRadius = 12
         $0.clipsToBounds = true
         $0.contentEdgeInsets = UIEdgeInsets(top: 0, left: 16, bottom: 0, right: 16)
     }
@@ -118,7 +119,7 @@ final class CollectionDetailView: UIView, LoadingPresentable {
         emptyAddButton.snp.makeConstraints { make in
             make.top.equalTo(emptyLabel.snp.bottom).offset(12)
             make.centerX.equalToSuperview()
-            make.height.equalTo(30)
+            make.height.equalTo(36)
             make.bottom.equalToSuperview()
         }
 
