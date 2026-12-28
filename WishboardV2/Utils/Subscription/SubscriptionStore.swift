@@ -473,11 +473,7 @@ final class SubscriptionStore: ObservableObject {
             }
             #endif
 
-            // 결제 화면에서 체험 안내 문구를 띄울지 정하는 데만 씁니다.
-            // 마이페이지 메뉴 문구는 서버 응답을 따라야 해서 여기를 보지 않습니다.
-            if let yearly = mapped[.yearly] {
-                isEligibleForTrial = await yearly.subscription?.isEligibleForIntroOffer ?? false
-            }
+            await refreshTrialEligibility()
         } catch {
             // 네트워크가 끊겼을 때입니다. 화면은 가격 없이 그려지고, 다시 들어오면 재시도합니다.
             // 이미 받아 둔 게 있으면 지우지 않습니다. 지우면 보이던 가격까지 '-' 로 돌아갑니다.
@@ -485,6 +481,18 @@ final class SubscriptionStore: ObservableObject {
             print("⚠️ 상품 조회 실패: \(error)")
             #endif
         }
+    }
+
+    /// 스토어 기준 무료 체험 자격을 다시 확인합니다.
+    ///
+    /// 결제 화면에서 체험 안내 문구를 띄울지 정하는 데만 씁니다.
+    /// 마이페이지 메뉴 문구는 서버 응답을 따라야 해서 이 값을 보지 않습니다.
+    ///
+    /// `loadProducts()` 는 두 상품을 다 받으면 더 돌지 않아, 그 안에만 두면
+    /// 한 번 정해진 뒤로는 다시 계산할 길이 없습니다. 그래서 따로 빼 둡니다.
+    func refreshTrialEligibility() async {
+        guard let yearly = products[.yearly] else { return }
+        isEligibleForTrial = await yearly.subscription?.isEligibleForIntroOffer ?? false
     }
 
     func product(for plan: SubscriptionPlan) -> Product? {
@@ -1329,7 +1337,13 @@ extension SubscriptionStore {
             serverNextPaymentCurrency = nil
             recomputeSubscribed()
 
-            _Concurrency.Task { _ = await self.refreshServerMembership() }
+            // 서버 값과 스토어 체험 자격을 모두 원래대로 돌려놓습니다.
+            // `isEligibleForTrial` 은 프리셋이 덮어썼기 때문에 여기서 다시 계산해야 합니다.
+            _Concurrency.Task {
+                await self.refreshTrialEligibility()
+                _ = await self.refreshServerMembership()
+                await self.refreshStatus()
+            }
             return
         }
 
