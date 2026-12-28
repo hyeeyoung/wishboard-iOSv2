@@ -218,13 +218,46 @@ final class PaymentDetailViewController: UIViewController, ToolBarDelegate {
 
     /// 스토어로 보냅니다.
     ///
-    /// 체험 중이면 해지하러 가는 길이라 구독 관리 화면으로, 그 밖에는 환불을 넣는 길이라
-    /// 애플 환불 요청 페이지로 보냅니다.
+    /// 체험 중이면 해지하러 가는 길이라 구독 관리 화면으로 보냅니다. 그 밖에는 환불을
+    /// 넣는 길이라, 될 수 있으면 **앱 안에서** 애플 환불 요청 시트를 띄웁니다.
+    ///
+    /// 앱 안에서 띄우려면 그 거래가 이 기기에 있어야 합니다. 안드로이드에서 결제했거나
+    /// 다른 Apple 계정으로 결제한 구독은 찾을 수 없어서, 그때는 전처럼 애플 환불 요청
+    /// 페이지로 보냅니다.
     private func storeTapped() {
         if viewModel.status == .trialInProgress {
             _Concurrency.Task { await SubscriptionStore.shared.openManageSubscriptions() }
             return
         }
+
+        // 구글 결제는 볼 것도 없이 안내 페이지입니다.
+        guard viewModel.detail?.store?.uppercased() == "APPLE",
+              let orderId = viewModel.orderId else {
+            openAppleRefundPage()
+            return
+        }
+
+        _Concurrency.Task { @MainActor in
+            // 기기에 쌓인 거래를 훑는 동안 잠깐 멈출 수 있어 로딩을 덮습니다.
+            LoadingView.show(in: view)
+            let outcome = await SubscriptionStore.shared.requestRefund(orderId: orderId)
+            LoadingView.hide(in: view)
+
+            switch outcome {
+            case .submitted:
+                // **승인된 게 아닙니다.** 애플이 심사하고, 결과는 서버가 알림으로 받습니다.
+                // 그래서 이 화면의 상태는 아직 바꾸지 않습니다.
+                SnackBar.shared.show(type: .custom("환불 요청을 보냈어요. 결과는 Apple이 알려 줘요."))
+            case .cancelled:
+                break
+            case .notOnThisDevice, .failed:
+                // 이 기기에서 처리할 수 없으면 전처럼 애플 페이지로 보냅니다.
+                openAppleRefundPage()
+            }
+        }
+    }
+
+    private func openAppleRefundPage() {
         guard let url = URL(string: "https://reportaproblem.apple.com") else { return }
         UIApplication.shared.open(url)
     }
