@@ -49,11 +49,6 @@ class MypageViewModel {
             Setting(id: .withdraw, title: "회원탈퇴", type: .normal(showDivider: false)),
         ]
 
-        // 구독 상태를 바꿔 화면을 보는 메뉴. 디버그 빌드에서만 보입니다.
-        #if DEBUG
-        settings.append(Setting(id: .subscriptionTest, title: "구독 상태 바꾸기", type: .normal(showDivider: false)))
-        #endif
-
         self.settings = settings
     }
 

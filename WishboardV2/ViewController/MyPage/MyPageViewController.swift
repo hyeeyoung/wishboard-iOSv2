@@ -44,7 +44,6 @@ enum SettingID {
     case version
     case logout
     case withdraw
-    case subscriptionTest
 }
 
 enum SettingType {
@@ -239,12 +238,6 @@ extension MypageViewController: MypageViewDelegate {
 
         case .withdraw:
             self.moveToWithdrawFeedback()
-
-        case .subscriptionTest:
-            #if DEBUG
-            let vc = SubscriptionTestViewController()
-            self.navigationController?.pushViewController(vc, animated: true)
-            #endif
 
         // 스위치가 달린 줄과 버전정보는 눌러도 할 일이 없습니다.
         case .pushNotification, .usageConsent, .version:

@@ -110,15 +110,6 @@ final class PaymentHistoryViewModel {
     /// 이 계정의 체험 이력은 StoreKit 만으로는 알 수 없습니다.
     func fetchMembership() {
         _Concurrency.Task { @MainActor in
-            #if DEBUG
-            // 디버그 상태 스위치가 켜져 있으면 그 상태를 씁니다.
-            // 이 화면은 `/user` 를 직접 불러서, 그러지 않으면 프리셋과 어긋납니다.
-            if let override = SubscriptionStore.shared.debugMembershipOverride {
-                apply(override)
-                return
-            }
-            #endif
-
             guard let membership = try? await GetUserInfoUseCase().execute().membership else { return }
             apply(membership)
         }
