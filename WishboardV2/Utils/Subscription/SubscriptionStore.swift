@@ -360,6 +360,36 @@ final class SubscriptionStore: ObservableObject {
         recomputeSubscribed()
     }
 
+    /// 계정이 바뀔 때 이전 계정의 구독 상태를 버립니다.
+    ///
+    /// 이 객체는 싱글턴이라 로그아웃해도 값이 그대로 남습니다. 그대로 두면 다음 계정이
+    /// `/user` 응답을 받기 전까지 **이전 계정의 구독으로 그려집니다.** 프로필 딱지,
+    /// 컬렉션 메뉴, 폴더 총 가격이 전부 그렇습니다. `UserManager.removeUserData()` 가
+    /// 지운 캐시도 `recomputeSubscribed()` 가 옛 값으로 다시 써 버립니다.
+    ///
+    /// **StoreKit 쪽 값은 건드리지 않습니다.** `storeKitSubscribed` 와
+    /// `isEligibleForTrial` 은 기기에 로그인된 Apple 계정에 묶인 값이라,
+    /// 위시보드 계정이 바뀌어도 그대로 유효합니다.
+    func resetForAccountChange() {
+        // '모른다'(nil) 로 두면 `recomputeSubscribed()` 가 StoreKit 으로 떨어져서,
+        // **구독한 적 없는 새 계정이 Apple 계정의 구독으로 구독자가 됩니다.**
+        // 계정이 막 바뀐 참이라 그 값은 이 계정 것이 아닙니다. 미구독에서 시작하고,
+        // 곧바로 오는 `/user` 응답이 맞는 값으로 덮습니다.
+        serverIsPlus = false
+
+        currentExpiresAt = nil
+        currentPeriod = nil
+        purchasedStore = nil
+        serverTrialInfo = nil
+        serverAppAccountToken = nil
+        serverAutoRenew = nil
+        serverNextPaymentAt = nil
+        serverNextPaymentPrice = nil
+        serverNextPaymentCurrency = nil
+
+        recomputeSubscribed()
+    }
+
     /// 서버와 StoreKit 을 합쳐 구독 여부를 정합니다.
     private func recomputeSubscribed() {
         // 서버가 1순위입니다. 아직 답을 못 받았을 때만(앱 첫 실행·오프라인) StoreKit 을 씁니다.

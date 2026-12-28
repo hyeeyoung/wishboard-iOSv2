@@ -64,6 +64,10 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         DispatchQueue.main.async {
             // 기존 유저 데이터 삭제
             UserManager.removeUserData()
+            // 싱글턴이라 따로 비워 주지 않으면 이전 계정의 구독 상태가 그대로 남습니다.
+            _Concurrency.Task { @MainActor in
+                SubscriptionStore.shared.resetForAccountChange()
+            }
             MixpanelTracker.shared.reset()
             // 온보딩 화면으로 이동하는 로직
             self.setRootOnboarding()
@@ -76,6 +80,10 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         DispatchQueue.main.async {
             // 기존 유저 데이터 삭제
             UserManager.removeUserData()
+            // 싱글턴이라 따로 비워 주지 않으면 이전 계정의 구독 상태가 그대로 남습니다.
+            _Concurrency.Task { @MainActor in
+                SubscriptionStore.shared.resetForAccountChange()
+            }
             MixpanelTracker.shared.reset()
             // 온보딩 화면으로 이동하는 로직
             self.setRootOnboarding()
@@ -89,6 +97,10 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         DispatchQueue.main.async {
             // 기존 유저 데이터 삭제
             UserManager.removeUserData()
+            // 싱글턴이라 따로 비워 주지 않으면 이전 계정의 구독 상태가 그대로 남습니다.
+            _Concurrency.Task { @MainActor in
+                SubscriptionStore.shared.resetForAccountChange()
+            }
             MixpanelTracker.shared.reset()
             // 온보딩 화면으로 이동하는 로직 - 전환 완료 후 토스트 노출
             self.setRootOnboarding {
