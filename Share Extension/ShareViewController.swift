@@ -21,6 +21,15 @@ class ShareViewController: UIViewController {
     private let newFolderSheetView = ShareNewFolderOrCollectionBottomSheet()
     /// '컬렉션과 폴더, 어떻게 다른가요' 안내 시트
     private let guideSheetView = ShareCollectionFolderGuideBottomSheet()
+
+    /// 안내 시트 전용 어두운 배경.
+    ///
+    /// 공용 `backgroundDimView` 는 '새 폴더/컬렉션 추가' 시트 **아래**에 깔려 있습니다.
+    /// 안내 시트만 앞으로 끌어올리면 그 사이에 낀 추가 시트의 머리말이 안내 시트 위로
+    /// 비어져 나와, 머리말이 둘인 것처럼 보입니다.
+    /// 앱에서는 이 안내가 화면(`.overFullScreen`) 으로 떠서 아래 시트까지 통째로 덮습니다.
+    /// 익스텐션에는 그런 화면이 없어, 안내 시트 바로 밑에 깔 어두운 배경을 따로 둡니다.
+    private let guideDimView = UIView()
     private let alarmSheetView = SelectDateBottomSheet()
     private let backgroundDimView = UIView()
     
@@ -466,6 +475,15 @@ class ShareViewController: UIViewController {
     // MARK: - 컬렉션/폴더 안내 시트
 
     private func setupGuideSheet() {
+        guideDimView.backgroundColor = UIColor.black.withAlphaComponent(0.4)
+        guideDimView.alpha = 0.0
+        // 공용 딤드와 마찬가지로 눌러서 닫지는 않습니다. 닫기는 X 버튼뿐입니다.
+        guideDimView.isUserInteractionEnabled = false
+        view.addSubview(guideDimView)
+        guideDimView.snp.makeConstraints { make in
+            make.edges.equalToSuperview()
+        }
+
         view.addSubview(guideSheetView)
 
         guideSheetView.snp.makeConstraints { make in
@@ -481,9 +499,12 @@ class ShareViewController: UIViewController {
     /// 안내 시트는 '새 폴더/컬렉션 추가' 시트 위에 겹쳐 띄웁니다.
     private func showGuideSheet() {
         DispatchQueue.main.async {
+            // 아래 시트까지 덮도록 전용 딤드를 안내 시트 바로 밑으로 올립니다.
+            self.view.bringSubviewToFront(self.guideDimView)
             self.view.bringSubviewToFront(self.guideSheetView)
 
             UIView.animate(withDuration: 0.3) {
+                self.guideDimView.alpha = 1.0
                 self.backgroundDimView.alpha = 1.0
                 self.guideSheetView.snp.updateConstraints { make in
                     make.bottom.equalToSuperview()
@@ -496,6 +517,7 @@ class ShareViewController: UIViewController {
     private func hideGuideSheet() {
         DispatchQueue.main.async {
             UIView.animate(withDuration: 0.3) {
+                self.guideDimView.alpha = 0.0
                 self.guideSheetView.snp.updateConstraints { make in
                     make.bottom.equalToSuperview()
                         .offset(ShareCollectionFolderGuideBottomSheet.hiddenOffset)
