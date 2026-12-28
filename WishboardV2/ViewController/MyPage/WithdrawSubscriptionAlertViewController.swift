@@ -180,8 +180,10 @@ final class WithdrawSubscriptionAlertViewController: UIViewController {
 
         titleLabel.text = title
         titleLabel.setTypoStyleWithMultiLine(typoStyle: .SuitH2)
+        titleLabel.restoreTextAlignment(.center)
         messageLabel.text = message
         messageLabel.setTypoStyleWithMultiLine(typoStyle: .SuitD2)
+        messageLabel.restoreTextAlignment(.center)
 
         setTitle(primaryButton, primaryTitle, color: .white, typo: .SuitH3)
         setTitle(withdrawButton, "그래도 탈퇴하기", color: .gray_300, typo: .SuitB4)

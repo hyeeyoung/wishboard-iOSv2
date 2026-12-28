@@ -77,6 +77,7 @@ final class PaymentHistoryViewController: UIViewController, ToolBarDelegate {
         toolBar.delegate = self
 
         emptyLabel.setTypoStyleWithMultiLine(typoStyle: .SuitD2)
+        emptyLabel.restoreTextAlignment(.center)
         setUnderlinedTitle(restoreButton, "구매 복원")
         setUnderlinedTitle(cancelButton, "구독 해지")
 
