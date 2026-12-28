@@ -38,8 +38,6 @@ final class FolderFormItemView: FormItemView {
     private static let collectionChipExtraWidth: CGFloat = 39
     /// 컬렉션 칩의 최소 너비. 이름이 아주 짧아도 이보다 좁아지지 않습니다.
     private static let collectionChipMinWidth: CGFloat = 26
-    /// 아래 '폴더 n개' 줄에서 글씨 말고 더 드는 너비. 글씨와 꺾쇠 사이 5 + 꺾쇠 6.
-    private static let collectionSubtitleExtraWidth: CGFloat = 11
     /// 폴더 칩의 글자 좌우 여백(10+10).
     private static let folderChipExtraWidth: CGFloat = 20
 
@@ -511,16 +509,13 @@ extension FolderFormItemView: UICollectionViewDataSource, UICollectionViewDelega
             return CGSize(width: textWidth + FolderFormItemView.folderChipExtraWidth,
                           height: height)
 
-        case .collection(_, let name, let subtitle, _):
+        case .collection(_, let name, _, _):
             // 컬렉션 이름은 글자 수를 막지 않아, 긴 이름이 오면 칩도 그만큼 길어집니다.
-            //
-            // **아래 '폴더 n개' 줄도 함께 재야 합니다.** 이름만 보고 너비를 잡으면
-            // `옷` 처럼 이름이 짧은 컬렉션에서 아랫줄이 들어갈 자리가 모자라
-            // `폴더…` 로 잘립니다. 둘 중 넓은 쪽에 맞춥니다.
-            let nameWidth = (name as NSString).size(withAttributes: [.font: font]).width
-            let subtitleWidth = (subtitle as NSString).size(withAttributes: [.font: font]).width
-            let width = max(nameWidth + FolderFormItemView.collectionChipExtraWidth,
-                            subtitleWidth + FolderFormItemView.collectionSubtitleExtraWidth,
+            // 너비는 **알약(이름)** 기준입니다. 아래 '폴더 n개' 줄은 이 너비에 맞춰
+            // 말줄임합니다. 기획대로 윗줄 알약 너비를 따라가야 해서, 아랫줄 때문에
+            // 알약을 넓히지 않습니다.
+            let textWidth = (name as NSString).size(withAttributes: [.font: font]).width
+            let width = max(textWidth + FolderFormItemView.collectionChipExtraWidth,
                             FolderFormItemView.collectionChipMinWidth)
             return CGSize(width: width, height: height)
         }
