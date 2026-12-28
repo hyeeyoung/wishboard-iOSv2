@@ -477,11 +477,13 @@ extension ShareNewFolderOrCollectionBottomSheet {
         guard let userInfo = notification.userInfo,
               let keyboardFrame = userInfo[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
 
-        // 홈 인디케이터 영역만큼은 이미 버튼 아래 여백으로 들어가 있어 빼 줍니다.
-        let safeBottom = window?.safeAreaInsets.bottom ?? 0
-        let offset = keyboardFrame.height - safeBottom
+        // 키보드 높이만큼 그대로 올려, 시트 아랫변이 키보드 윗변에 맞닿게 합니다.
+        //
+        // 전에는 여기서 홈 인디케이터 높이를 빼고 올렸습니다. 그러면 시트 아랫부분이
+        // 그만큼 키보드에 가리는데, 하필 그 자리가 '추가' 버튼 아래 여백(34)이라
+        // 버튼이 키보드에 딱 붙어 보였습니다. (앱 쪽 시트와 같은 수정입니다)
         UIView.animate(withDuration: 0.3) {
-            self.transform = CGAffineTransform(translationX: 0, y: -offset)
+            self.transform = CGAffineTransform(translationX: 0, y: -keyboardFrame.height)
         }
     }
 
