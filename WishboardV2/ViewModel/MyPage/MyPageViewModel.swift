@@ -99,6 +99,17 @@ class MypageViewModel {
         }
     }
 
+    /// 동의 시트에서 답한 결과를 바로 반영합니다.
+    ///
+    /// 시트가 이미 서버에 보냈으므로 여기서 또 보내지 않습니다. 화면만 맞춥니다.
+    /// 답을 한 순간 `agreedVersion` 이 생기므로 '답한 적 있음' 도 함께 켭니다.
+    func applyUsageConsentAnswer(agreed: Bool) {
+        usageConsentAgreed = agreed
+        hasAnsweredUsageConsent = true
+        // 이 함수가 토글 값까지 담아 메뉴를 다시 만듭니다.
+        applyUsageConsentVisibility()
+    }
+
     /// 토글을 올리고 내릴 때마다 서버에 보냅니다.
     func updateUsageConsent(isOn: Bool) {
         guard let version = usageConsentVersion else { return }

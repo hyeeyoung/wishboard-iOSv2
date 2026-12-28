@@ -277,6 +277,12 @@ final class UsageConsentBottomSheet: DimmedBottomSheetViewController {
                 .execute(agreed: agreed, version: version)
         }
 
+        // 이 시트는 탭바 위에 겹쳐 뜨기 때문에, 내려가도 아래 화면의 `viewWillAppear`
+        // 가 다시 돌지 않습니다. 마이페이지 토글이 바로 따라오도록 알려 줍니다.
+        NotificationCenter.default.post(name: .UsageConsentAnswered,
+                                        object: nil,
+                                        userInfo: ["agreed": agreed])
+
         closeSheet {
             SnackBar.shared.show(type: agreed ? .agreeUsageData : .declineUsageData)
         }
