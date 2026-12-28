@@ -184,7 +184,14 @@ final class AddView: UIView, LoadingPresentable {
             // 메모는 높이를 고정하지 않습니다.
             // 고정해 두면 입력이 짧을 때 남는 높이가 그대로 빈 여백으로 보이고,
             // 반대로 길게 입력하면 고정 높이를 넘겨 제약이 충돌합니다.
-            if field != memoSection {
+            if field == folderSection {
+                // 폴더도 고정하면 안 됩니다. 칩 중에 컬렉션이 있으면 그 아래 '폴더 n개'
+                // 줄이 한 줄 더 붙어 84 로는 모자라고, **그 줄이 잘려 보입니다.**
+                // 최소 높이만 잡아 두고 내용만큼 늘어나게 둡니다.
+                field.snp.makeConstraints { make in
+                    make.height.greaterThanOrEqualTo(84)
+                }
+            } else if field != memoSection {
                 field.snp.makeConstraints { make in
                     make.height.equalTo(84)
                 }
