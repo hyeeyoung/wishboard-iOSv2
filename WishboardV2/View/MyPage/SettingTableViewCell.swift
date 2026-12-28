@@ -34,12 +34,8 @@ class SettingTableViewCell: UITableViewCell {
         $0.setTypoStyleWithSingleLine(typoStyle: .MontserratB1)
         $0.textColor = .gray_300
     }
-    private let switchControl = UISwitch().then {
-        $0.onTintColor = .green_500
-        $0.transform = CGAffineTransform(scaleX: 0.8, y: 0.75)
-        $0.backgroundColor = UIColor.gray_300
-        $0.layer.cornerRadius = 16.5
-    }
+    /// 크기는 `intrinsicContentSize`(52x26) 로 정해집니다. 그래서 제약은 자리만 잡습니다.
+    private let switchControl = WBSwitch()
     private let dividerView = UIView().then {
         $0.backgroundColor = .gray_50
     }
@@ -115,6 +111,7 @@ class SettingTableViewCell: UITableViewCell {
         case .switch(let isOn, let showDivider):
             switchControl.isHidden = false
             subTitleLabel.isHidden = true
+            // 목록을 다시 그릴 때라 애니메이션 없이 바로 반영합니다.
             switchControl.isOn = isOn
             dividerView.isHidden = !showDivider
         case .subTitle(_, let showDivider):
@@ -124,7 +121,7 @@ class SettingTableViewCell: UITableViewCell {
         }
     }
     
-    @objc private func switchValueChanged(_ sender: UISwitch) {
+    @objc private func switchValueChanged(_ sender: WBSwitch) {
         // 스위치 값이 변경되었을 때 처리
         self.switchChangedAction?(sender.isOn)
     }
