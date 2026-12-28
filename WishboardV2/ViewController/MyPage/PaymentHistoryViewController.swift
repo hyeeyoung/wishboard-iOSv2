@@ -191,8 +191,13 @@ final class PaymentHistoryViewController: UIViewController, ToolBarDelegate {
     private func updateEmptyState() {
         let isEmpty = viewModel.isEmpty
         emptyLabel.isHidden = !isEmpty
-        tableView.isHidden = isEmpty
         noticeBox.isHidden = isEmpty
+
+        // 구독 요약 카드는 목록의 `tableHeaderView` 라, 표를 숨기면 카드까지 사라집니다.
+        //
+        // 결제 내역이 아직 없는데 구독 중인 경우가 있습니다. 체험을 막 시작해 첫 결제가
+        // 돌지 않았을 때입니다. 그때도 지금 무엇을 쓰고 있는지는 보여 줘야 합니다.
+        tableView.isHidden = isEmpty && tableView.tableHeaderView == nil
     }
 
     /// 구독 중일 때만 목록 맨 위에 카드를 답니다.
@@ -201,6 +206,7 @@ final class PaymentHistoryViewController: UIViewController, ToolBarDelegate {
     private func updateSummaryCard(_ model: PaymentSummaryCardView.Model?) {
         guard let model = model else {
             tableView.tableHeaderView = nil
+            updateEmptyState()
             return
         }
 
@@ -224,6 +230,7 @@ final class PaymentHistoryViewController: UIViewController, ToolBarDelegate {
         container.frame = CGRect(x: 0, y: 0, width: width, height: height)
 
         tableView.tableHeaderView = container
+        updateEmptyState()
     }
 
     /// 밑줄 친 글씨. `setTitle` 로는 밑줄을 못 넣어 속성 문자열을 씁니다.

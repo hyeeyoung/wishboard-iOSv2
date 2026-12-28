@@ -44,7 +44,6 @@ enum SettingID {
     case version
     case logout
     case withdraw
-    case subscriptionTest
 }
 
 enum SettingType {
@@ -146,6 +145,17 @@ class MypageViewController: UIViewController {
             }
             .store(in: &cancellables)
 
+        // 이용 기록 동의 시트는 탭바 위에 겹쳐 떠서, 내려가도 이 화면의 `viewWillAppear`
+        // 가 다시 돌지 않습니다. 그래서 답을 해도 토글이 그대로였습니다.
+        // 답한 결과를 알림으로 받아 바로 맞춥니다.
+        NotificationCenter.default.publisher(for: .UsageConsentAnswered)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] notification in
+                guard let agreed = notification.userInfo?["agreed"] as? Bool else { return }
+                self?.viewModel.applyUsageConsentAnswer(agreed: agreed)
+            }
+            .store(in: &cancellables)
+
         // 구독 상태는 메인 액터에서만 읽을 수 있어 VC 가 받아 뷰모델에 넘깁니다.
         SubscriptionStore.shared.$membership
             .receive(on: DispatchQueue.main)
@@ -228,12 +238,6 @@ extension MypageViewController: MypageViewDelegate {
 
         case .withdraw:
             self.moveToWithdrawFeedback()
-
-        case .subscriptionTest:
-            #if DEBUG
-            let vc = SubscriptionTestViewController()
-            self.navigationController?.pushViewController(vc, animated: true)
-            #endif
 
         // 스위치가 달린 줄과 버전정보는 눌러도 할 일이 없습니다.
         case .pushNotification, .usageConsent, .version:

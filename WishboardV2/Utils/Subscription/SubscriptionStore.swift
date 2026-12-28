@@ -211,17 +211,6 @@ final class SubscriptionStore: ObservableObject {
     /// 서버가 주지 않았으면 nil 입니다.
     private var serverAutoRenew: Bool?
 
-    #if DEBUG
-    /// 지금 켜져 있는 디버그 상태 프리셋. nil 이면 평소처럼 서버를 따릅니다.
-    private(set) var debugPreset: DebugMembershipPreset? = SubscriptionStore.storedDebugPreset
-
-    /// 프리셋이 자기 자신을 반영하는 중인지.
-    ///
-    /// 프리셋이 켜져 있으면 `applyServerMembership` 은 서버 응답을 버리는데,
-    /// 프리셋도 같은 함수를 거쳐 들어오기 때문에 그때만 통과시킬 표시가 필요합니다.
-    private var isApplyingDebugPreset = false
-    #endif
-
     /// 다음 결제일. 서버가 알려 줍니다. 자동 갱신이 꺼져 있으면 nil 입니다.
     private var serverNextPaymentAt: Date?
 
@@ -316,11 +305,6 @@ final class SubscriptionStore: ObservableObject {
     /// 서버가 필드를 늘릴 때 한쪽만 고쳐 놓게 되므로, 입구를 하나로 둡니다.
     /// 구매 검증(`/membership/verify`) 의 응답도 같은 구조라 그대로 넘기면 됩니다.
     func applyServerMembership(from membership: UserInfoResponse.Membership?) {
-        #if DEBUG
-        // 디버그 상태 프리셋이 켜져 있으면 서버 응답으로 덮어쓰지 않습니다.
-        if debugPreset != nil, !isApplyingDebugPreset { return }
-        #endif
-
         let plan = membership?.plan
         let store = membership?.store
         let appAccountToken = membership?.appAccountToken
@@ -388,10 +372,6 @@ final class SubscriptionStore: ObservableObject {
 
     /// 서버에서 받은 체험 정보를 반영합니다.
     func applyServerTrialInfo(_ info: ServerTrialInfo) {
-        #if DEBUG
-        if debugPreset != nil, !isApplyingDebugPreset { return }
-        #endif
-
         serverTrialInfo = info
         updateMembership()
     }
@@ -430,13 +410,6 @@ final class SubscriptionStore: ObservableObject {
             await resendUnfinishedTransactions()
             await refreshStatus()
         }
-
-        #if DEBUG
-        // 앱을 껐다 켜도 고른 상태가 유지되도록 저장해 둔 프리셋을 다시 입힙니다.
-        if let preset = debugPreset {
-            applyDebugPreset(preset)
-        }
-        #endif
     }
 
     // MARK: - 상품
@@ -1123,235 +1096,3 @@ extension SubscriptionStore {
     }
 }
 
-#if DEBUG
-// MARK: - 디버그 전용 구독 상태 스위치
-//
-// 시뮬레이터에서는 결제를 끝까지 할 수 없습니다. 로컬 StoreKit 으로 만든 거래는
-// App Store 가 서명한 것이 아니라, 서버의 `/membership/verify` 가 400 으로 돌려보냅니다.
-// 그러면 `serverIsPlus` 가 false 로 남아 앱은 계속 미구독으로 보입니다.
-//
-// 구독 **상태별 화면**만 보고 싶을 때 쓰라고 둔 장치입니다. 서버가 내려줄 법한 응답을
-// 그대로 만들어 평소와 같은 `applyServerMembership(from:)` 에 흘려보냅니다. 값을 따로
-// 꽂지 않고 같은 길을 태우기 때문에, 파싱·파생 계산이 전부 실제 코드 그대로 돌아갑니다.
-//
-// `#if DEBUG` 안에 있어 릴리즈 빌드에는 들어가지 않습니다.
-extension SubscriptionStore {
-
-    enum DebugMembershipPreset: String, CaseIterable {
-        /// 체험도 결제도 해 본 적 없는 사람.
-        case noneTrialAvailable
-        /// 체험은 써 봤고 지금은 구독하지 않은 사람.
-        case noneTrialUsed
-        /// 무료 체험 중.
-        case freeTrial
-        /// 월간 구독 중.
-        case subscribedMonthly
-        /// 연간 구독 중.
-        case subscribedYearly
-        /// 안드로이드에서 결제한 구독. iOS 에서는 해지할 수 없습니다.
-        case subscribedGoogle
-        /// 해지했지만 아직 이용 기간이 남은 상태.
-        case cancelledActive
-        /// 해지했고 기간도 끝난 상태.
-        case cancelledExpired
-
-        var title: String {
-            switch self {
-            case .noneTrialAvailable: return "미구독 · 체험 전"
-            case .noneTrialUsed:      return "미구독 · 체험 써 봄"
-            case .freeTrial:          return "무료 체험 중"
-            case .subscribedMonthly:  return "구독 중 · 월간"
-            case .subscribedYearly:   return "구독 중 · 연간"
-            case .subscribedGoogle:   return "구독 중 · 안드로이드 결제"
-            case .cancelledActive:    return "해지 · 기간 남음"
-            case .cancelledExpired:   return "해지 · 기간 끝남"
-            }
-        }
-
-        /// 스토어가 "지금 결제하면 체험이 붙는다" 고 답할지.
-        ///
-        /// 서버의 체험 이력과는 다른 값입니다. 체험을 안 써 본 사람에게만 참입니다.
-        var storeTrialEligible: Bool { self == .noneTrialAvailable }
-
-        /// 서버 `/user` 의 `membership` 과 같은 모양으로 만든 가짜 응답.
-        fileprivate var membershipJSON: [String: Any] {
-            var json: [String: Any] = ["appAccountToken": Self.fixedAppAccountToken]
-
-            switch self {
-            case .noneTrialAvailable:
-                json["plan"] = "FREE"
-                json["freeTrialStatus"] = "NOT_USED"
-                json["autoRenew"] = false
-
-            case .noneTrialUsed, .cancelledExpired:
-                json["plan"] = "FREE"
-                json["freeTrialStatus"] = "USED"
-                json["autoRenew"] = false
-
-            case .freeTrial:
-                json["plan"] = "PLUS"
-                json["freeTrialStatus"] = "IN_PROGRESS"
-                json["period"] = "MONTHLY"
-                json["store"] = "APPLE"
-                json["expiresAt"] = Self.serverDate(daysFromNow: 5)
-                json["autoRenew"] = true
-                json["nextPaymentAt"] = Self.serverDate(daysFromNow: 5)
-                json["nextPaymentPrice"] = 1900
-                json["nextPaymentCurrency"] = "KRW"
-
-            case .subscribedMonthly:
-                json["plan"] = "PLUS"
-                json["freeTrialStatus"] = "USED"
-                json["period"] = "MONTHLY"
-                json["store"] = "APPLE"
-                json["expiresAt"] = Self.serverDate(daysFromNow: 20)
-                json["autoRenew"] = true
-                json["nextPaymentAt"] = Self.serverDate(daysFromNow: 20)
-                json["nextPaymentPrice"] = 1900
-                json["nextPaymentCurrency"] = "KRW"
-
-            case .subscribedYearly:
-                json["plan"] = "PLUS"
-                json["freeTrialStatus"] = "USED"
-                json["period"] = "YEARLY"
-                json["store"] = "APPLE"
-                json["expiresAt"] = Self.serverDate(daysFromNow: 200)
-                json["autoRenew"] = true
-                json["nextPaymentAt"] = Self.serverDate(daysFromNow: 200)
-                json["nextPaymentPrice"] = 19000
-                json["nextPaymentCurrency"] = "KRW"
-
-            case .subscribedGoogle:
-                json["plan"] = "PLUS"
-                json["freeTrialStatus"] = "USED"
-                json["period"] = "MONTHLY"
-                json["store"] = "GOOGLE"
-                json["expiresAt"] = Self.serverDate(daysFromNow: 15)
-                json["autoRenew"] = true
-                json["nextPaymentAt"] = Self.serverDate(daysFromNow: 15)
-                json["nextPaymentPrice"] = 1900
-                json["nextPaymentCurrency"] = "KRW"
-
-            case .cancelledActive:
-                // 해지했지만 기간이 남은 상태는 PLUS 이면서 autoRenew 가 false 입니다.
-                // 이때 다음 결제 관련 값은 서버가 아예 내려주지 않습니다.
-                json["plan"] = "PLUS"
-                json["freeTrialStatus"] = "USED"
-                json["period"] = "MONTHLY"
-                json["store"] = "APPLE"
-                json["expiresAt"] = Self.serverDate(daysFromNow: 10)
-                json["autoRenew"] = false
-            }
-
-            return json
-        }
-
-        /// 결제를 계정에 묶는 토큰. 프리셋끼리 오갈 때 값이 바뀌지 않도록 고정해 둡니다.
-        private static let fixedAppAccountToken = "00000000-0000-4000-8000-000000000001"
-
-        /// 서버가 주는 `"2027-01-07 12:00:00"` (한국 시간) 모양으로 만듭니다.
-        private static func serverDate(daysFromNow days: Int) -> String {
-            let date = Calendar.current.date(byAdding: .day, value: days, to: Date()) ?? Date()
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "en_US_POSIX")
-            formatter.timeZone = TimeZone(identifier: "Asia/Seoul")
-            formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
-            return formatter.string(from: date)
-        }
-
-        /// 가짜 JSON 을 실제 응답 타입으로 디코딩합니다.
-        ///
-        /// 값을 직접 꽂지 않고 서버가 보낸 것처럼 디코딩해서 넘기는 이유는, 날짜 문자열
-        /// 파싱이나 모르는 값 처리까지 실제 경로를 그대로 지나가게 하기 위해서입니다.
-        fileprivate func decodedMembership() -> UserInfoResponse.Membership? {
-            guard let data = try? JSONSerialization.data(withJSONObject: membershipJSON) else {
-                return nil
-            }
-            return try? JSONDecoder().decode(UserInfoResponse.Membership.self, from: data)
-        }
-    }
-
-    private static let debugPresetKey = "debug.subscription.membershipPreset"
-
-    fileprivate static var storedDebugPreset: DebugMembershipPreset? {
-        get {
-            guard let raw = UserDefaults.standard.string(forKey: debugPresetKey) else { return nil }
-            return DebugMembershipPreset(rawValue: raw)
-        }
-        set {
-            if let newValue = newValue {
-                UserDefaults.standard.set(newValue.rawValue, forKey: debugPresetKey)
-            } else {
-                UserDefaults.standard.removeObject(forKey: debugPresetKey)
-            }
-        }
-    }
-
-    /// 디버그 화면에 보여 줄 지금 상태 요약.
-    ///
-    /// `serverAutoRenew` 같은 값이 `private` 이라 화면에서 직접 읽을 수 없어 여기서 만듭니다.
-    var debugStateSummary: String {
-        let periodText: String
-        switch currentPeriod {
-        case .monthly: periodText = "월간"
-        case .yearly: periodText = "연간"
-        case nil: periodText = "-"
-        }
-
-        let storeText: String
-        switch purchasedStore {
-        case .apple: storeText = "APPLE"
-        case .google: storeText = "GOOGLE"
-        case .other: storeText = "알 수 없음"
-        case nil: storeText = "-"
-        }
-
-        let rows: [(String, String)] = [
-            ("프리셋", debugPreset?.title ?? "끔 (서버 값을 따르는 중)"),
-            ("구독 여부", isSubscribed ? "구독 중" : "미구독"),
-            ("딱지", membership.badgeText ?? "없음"),
-            ("주기", periodText),
-            ("만료일", currentExpiresAt.map { Self.displayDate($0) } ?? "-"),
-            ("자동 갱신", serverAutoRenew.map { $0 ? "켬" : "끔" } ?? "모름"),
-            ("결제 스토어", storeText),
-            ("스토어 체험 자격", isEligibleForTrial ? "있음" : "없음"),
-        ]
-        return rows.map { "\($0.0)  \($0.1)" }.joined(separator: "\n")
-    }
-
-    /// 구독 상태를 골라 둡니다. `nil` 을 주면 평소대로 서버를 따릅니다.
-    func applyDebugPreset(_ preset: DebugMembershipPreset?) {
-        Self.storedDebugPreset = preset
-        debugPreset = preset
-
-        guard let preset = preset else {
-            // 꽂아 둔 값을 모두 비우고 서버에 다시 물어봅니다.
-            serverIsPlus = nil
-            serverTrialInfo = nil
-            currentExpiresAt = nil
-            currentPeriod = nil
-            purchasedStore = nil
-            serverAutoRenew = nil
-            serverNextPaymentAt = nil
-            serverNextPaymentPrice = nil
-            serverNextPaymentCurrency = nil
-            recomputeSubscribed()
-
-            // 서버 값과 스토어 체험 자격을 모두 원래대로 돌려놓습니다.
-            // `isEligibleForTrial` 은 프리셋이 덮어썼기 때문에 여기서 다시 계산해야 합니다.
-            _Concurrency.Task {
-                await self.refreshTrialEligibility()
-                _ = await self.refreshServerMembership()
-                await self.refreshStatus()
-            }
-            return
-        }
-
-        isApplyingDebugPreset = true
-        defer { isApplyingDebugPreset = false }
-
-        isEligibleForTrial = preset.storeTrialEligible
-        applyServerMembership(from: preset.decodedMembership())
-    }
-}
-#endif

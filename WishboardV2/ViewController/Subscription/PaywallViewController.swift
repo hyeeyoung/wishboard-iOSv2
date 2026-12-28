@@ -512,7 +512,21 @@ final class PaywallViewController: UIViewController {
         // `$products` 만 구독하면 문구가 옛 값으로 굳으므로 따로 받습니다.
         store.$isEligibleForTrial
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.updateFloatingTexts() }
+            .sink { [weak self] _ in
+                self?.updatePlanCards()
+                self?.updateFloatingTexts()
+            }
+            .store(in: &cancellables)
+
+        // 위시보드 계정의 체험 이력은 서버 응답이 와야 압니다. 화면을 먼저 띄운 뒤
+        // 답이 오는 경우가 있어, 그때 문구를 다시 그립니다.
+        // `membership` 의 `.none(trialAvailable:)` 이 그 이력을 담고 있습니다.
+        store.$membership
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.updatePlanCards()
+                self?.updateFloatingTexts()
+            }
             .store(in: &cancellables)
 
         store.$isLoadingProducts
@@ -580,37 +594,51 @@ final class PaywallViewController: UIViewController {
 
     private func updatePlanCards() {
         let monthlyEquivalent = store.monthlyEquivalentText()
-        let trialDays = store.trialDays(for: .yearly)
 
         var yearlyCaption = ""
         if let monthlyEquivalent {
             yearlyCaption = "월 \(monthlyEquivalent) · "
         }
-        if let trialDays {
-            yearlyCaption += "\(trialDays)일 무료 체험 후 매년 결제"
-        } else {
-            yearlyCaption += "매년 결제"
-        }
+        yearlyCaption += Self.planCaption(for: .yearly, store: store, suffix: "매년 결제")
 
         yearlyCard.configure(price: store.priceText(for: .yearly), caption: yearlyCaption)
 
-        // 월간 설명은 상태와 상관없이 이 문구로 고정합니다.
-        //
-        // 목업에 월간만 체험 언급이 빠져 있던 건 디자이너 누락으로 확인됐습니다.
-        // 연간처럼 `store.trialDays(for:)` 를 따라가게 하지 않는 이유는, 그 값이 비면
-        // "매월 결제" 로 떨어져 문구가 왔다 갔다 하기 때문입니다. 기획이 정한 문구는 하나입니다.
         monthlyCard.configure(price: store.priceText(for: .monthly),
-                              caption: "7일 무료 체험 후 매월 결제")
+                              caption: Self.planCaption(for: .monthly, store: store, suffix: "매월 결제"))
 
         // 딱지는 연간을 고른 동안에만 띄웁니다. 월간을 고르면 테두리만 옮겨 가고 딱지는 숨깁니다.
-        // 유저 상태(체험 이력·구독 여부)와는 무관하고, 상품을 받으면 퍼센트 숫자만 바뀝니다.
+        //
+        // 이미 Plus 를 쓰는 중(구독·체험)이면 띄우지 않습니다. 지금 결제할 일이 없는데
+        // 할인을 권하는 말이 남아 있으면 곧 결제되는 것처럼 보입니다. 이때는 카드도
+        // 고를 수 없게 꺼 두므로(`showsSelection`), 딱지만 남으면 더 어색합니다.
+        //
+        // 체험 이력 유무와는 무관합니다. 아직 Plus 가 아니면 결제할 수 있으니 띄웁니다.
+        // 퍼센트 숫자는 상품을 받으면 바뀝니다.
         let percent = store.yearlyDiscountPercent() ?? SubscriptionStore.defaultYearlyDiscountPercent
-        yearlyCard.setDiscountBadge("약 \(percent)% 할인 🎉", isHidden: selectedPlan != .yearly)
+        yearlyCard.setDiscountBadge("약 \(percent)% 할인 🎉",
+                                    isHidden: isSubscribed || selectedPlan != .yearly)
 
         // 구독 중이면 고를 일이 없으니 어느 쪽도 고르지 않은 모양(회색 테두리)으로 둡니다.
         let showsSelection = !isSubscribed
         yearlyCard.setSelected(showsSelection && selectedPlan == .yearly)
         monthlyCard.setSelected(showsSelection && selectedPlan == .monthly)
+    }
+
+    /// 요금제 카드의 설명 문구.
+    ///
+    /// 체험 문구는 **실제로 체험이 붙을 때만** 보여 줍니다. `trialDays(for:)` 만 보면
+    /// 안 됩니다. 그 값은 App Store 상품에 혜택이 달려 있는지만 알려 주기 때문에,
+    /// 이미 체험을 써 본 계정에도 "7일 무료 체험" 이 그대로 뜹니다.
+    ///
+    /// 위시보드 계정의 체험 이력은 **서버만** 알고, `canStartFreeTrial(for:)` 이
+    /// 서버 이력과 스토어 자격을 합쳐서 판단합니다. 아래 플로팅 영역도 같은 함수를
+    /// 보기 때문에, 한 화면에서 카드와 안내 문구가 서로 어긋나는 일이 없습니다.
+    private static func planCaption(for plan: SubscriptionPlan,
+                                    store: SubscriptionStore,
+                                    suffix: String) -> String {
+        guard store.canStartFreeTrial(for: plan) else { return suffix }
+        let days = store.trialDays(for: plan) ?? 7
+        return "\(days)일 무료 체험 후 \(suffix)"
     }
 
     /// 고른 요금제에 맞춰 플로팅 영역 문구와 버튼 글씨를 바꿉니다.
