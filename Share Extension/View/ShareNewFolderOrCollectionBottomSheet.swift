@@ -74,7 +74,8 @@ final class ShareNewFolderOrCollectionBottomSheet: UIView {
     }
 
     private let folderCard = ShareNewFolderOptionCard(
-        icon: Image.folderIcon,
+        icon: Image.folderIconOff,
+        selectedIcon: Image.folderIcon,
         title: "폴더",
         description: "위시템을 직접 담아 정리하는 공간"
     )
@@ -143,6 +144,7 @@ final class ShareNewFolderOrCollectionBottomSheet: UIView {
         let locked = !UserManager.isPlusSubscriber
         collectionCard = ShareNewFolderOptionCard(
             icon: Image.collectionIcon,
+            selectedIcon: Image.collectionIconOn,
             title: "컬렉션",
             description: locked
                 ? "여러 폴더를 하나로 모아 관리하는 공간 (Plus 구독은 앱 내 마이페이지에서 진행할 수 있어요!)"
@@ -516,6 +518,12 @@ final class ShareNewFolderOptionCard: UIControl {
     /// 고를 수 없는 카드인지. 딱지를 단 카드가 곧 잠긴 카드입니다.
     private let isLocked: Bool
 
+    /// 상태에 따라 갈아 끼울 두 그림.
+    ///
+    /// 배경 사각형까지 그림 안에 있어 `tintColor` 로는 색을 못 바꿉니다.
+    private let icon: UIImage
+    private let selectedIcon: UIImage
+
     private let iconView = UIImageView().then {
         $0.contentMode = .scaleAspectFit
     }
@@ -534,11 +542,15 @@ final class ShareNewFolderOptionCard: UIControl {
         $0.isHidden = true
     }
 
-    init(icon: UIImage, title: String, description: String, badgeText: String? = nil) {
+    /// - Parameters:
+    ///   - icon: 안 고른 상태의 그림 (gray_300)
+    ///   - selectedIcon: 고른 상태의 그림 (gray_700)
+    init(icon: UIImage, selectedIcon: UIImage, title: String, description: String, badgeText: String? = nil) {
         isLocked = (badgeText != nil)
+        self.icon = icon
+        self.selectedIcon = selectedIcon
         super.init(frame: .zero)
 
-        iconView.image = icon
         titleLabel.text = title
 
         descriptionLabel.text = description
@@ -611,6 +623,7 @@ final class ShareNewFolderOptionCard: UIControl {
     private func applyState() {
         layer.borderColor = (isOn ? UIColor.gray_700 : UIColor.gray_100).cgColor
         checkView.isHidden = isLocked || !isOn
+        iconView.image = isOn ? selectedIcon : icon
     }
 
     /// 'Plus 구독 전용' 딱지.

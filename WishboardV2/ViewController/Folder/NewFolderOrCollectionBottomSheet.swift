@@ -66,13 +66,15 @@ final class NewFolderOrCollectionBottomSheet: UIView {
     }
 
     private let folderCard = NewFolderOrCollectionOptionCard(
-        icon: Image.folderIcon,
+        icon: Image.folderIconOff,
+        selectedIcon: Image.folderIcon,
         title: "폴더",
         description: "위시템을 직접 담아 정리하는 공간"
     )
 
     private let collectionCard = NewFolderOrCollectionOptionCard(
         icon: Image.collectionIcon,
+        selectedIcon: Image.collectionIconOn,
         title: "컬렉션",
         description: "여러 폴더를 하나로 모아 관리하는 공간"
     )
@@ -495,6 +497,13 @@ final class NewFolderOrCollectionOptionCard: UIControl {
         $0.contentMode = .scaleAspectFit
     }
 
+    /// 상태에 따라 갈아 끼울 두 그림.
+    ///
+    /// 배경 사각형까지 그림 안에 있어 `tintColor` 로는 색을 못 바꿉니다. 배경째
+    /// 칠해지기 때문입니다. 그래서 색만 다른 그림을 두 벌 들고 바꿔 끼웁니다.
+    private let icon: UIImage
+    private let selectedIcon: UIImage
+
     private let titleLabel = UILabel().then {
         $0.font = TypoStyle.SuitH4.font
         $0.textColor = .gray_700
@@ -510,10 +519,14 @@ final class NewFolderOrCollectionOptionCard: UIControl {
         $0.isHidden = true
     }
 
-    init(icon: UIImage, title: String, description: String) {
+    /// - Parameters:
+    ///   - icon: 안 고른 상태의 그림 (gray_300)
+    ///   - selectedIcon: 고른 상태의 그림 (gray_700)
+    init(icon: UIImage, selectedIcon: UIImage, title: String, description: String) {
+        self.icon = icon
+        self.selectedIcon = selectedIcon
         super.init(frame: .zero)
 
-        iconView.image = icon
         titleLabel.text = title
         descriptionLabel.text = description
 
@@ -562,5 +575,6 @@ final class NewFolderOrCollectionOptionCard: UIControl {
     private func applyState() {
         layer.borderColor = (isOn ? UIColor.gray_700 : UIColor.gray_100).cgColor
         checkView.isHidden = !isOn
+        iconView.image = isOn ? selectedIcon : icon
     }
 }
