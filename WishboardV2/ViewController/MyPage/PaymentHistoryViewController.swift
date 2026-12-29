@@ -346,6 +346,13 @@ final class PaymentHistoryViewController: UIViewController, ToolBarDelegate {
                 guard let self = self else { return }
                 await SubscriptionStore.shared.openManageSubscriptions()
 
+                // 시트가 닫힌 **뒤** 서버에 `/verify` 를 보내 DB 를 맞춥니다. 통신이라
+                // 잠깐 걸리는데, 그동안 카드는 옛 값 그대로라 덮어 두지 않으면
+                // 해지가 안 된 것처럼 보입니다.
+                LoadingView.show(in: self.view)
+                await SubscriptionStore.shared.syncServerAfterStoreChange()
+                LoadingView.hide(in: self.view)
+
                 // 해지해도 결제한 기간이 끝날 때까지는 구독 권한이 남습니다.
                 // 그래서 권한이 아니라 자동 갱신이 꺼졌는지를 봅니다.
                 guard await SubscriptionStore.shared.willAutoRenew() == false else { return }

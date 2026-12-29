@@ -952,6 +952,49 @@ final class SubscriptionStore: ObservableObject {
         await refreshStatus()
     }
 
+    /// 스토어에서 뭔가 바뀐 뒤, 서버를 최신으로 맞춥니다.
+    ///
+    /// **`openManageSubscriptions()` 바로 뒤에 불러야 합니다.** 한 함수로 묶지 않은 것은,
+    /// 애플 시트가 닫힌 **뒤**에 호출부가 로딩을 덮을 자리를 두기 위해서입니다.
+    ///
+    /// 해지는 **앱 밖(App Store 시트)** 에서 일어나서 서버가 곧바로 알지 못합니다.
+    /// 서버 스펙대로 현재 구독의 거래 번호로 `/verify` 를 한 번 보내면, 서버가 애플에
+    /// 직접 물어 DB 를 갱신합니다. 그 뒤에 `/user` 나 결제 내역을 다시 조회해야
+    /// **해지가 반영된 값**이 보입니다. 이게 없으면 화면이 옛 상태로 남습니다.
+    ///
+    /// 거래 번호는 화면에서 고른 결제 건이 아니라 **지금 유효한 구독**의 것을 씁니다.
+    /// 지난 결제 건을 보내면 서버가 현재 상태를 확인하지 못합니다.
+    func syncServerAfterStoreChange() async {
+        guard let transaction = await currentSubscriptionTransaction() else {
+            // 이 기기에 유효한 구독 거래가 없습니다. 다른 스토어에서 결제했거나
+            // 이미 기간이 끝난 경우입니다. 보낼 게 없으니 서버 상태만 다시 받습니다.
+            _ = await refreshServerMembership()
+            return
+        }
+
+        if case .verified = await verifyWithServer(transactionID: transaction.id) {
+            // 200 응답의 membership 이 이미 반영됐습니다. 더 부를 필요가 없습니다.
+            return
+        }
+
+        // 보내지 못했어도 화면은 서버가 아는 최신으로 맞춰 둡니다.
+        _ = await refreshServerMembership()
+    }
+
+    /// 지금 유효한 구독의 거래.
+    ///
+    /// 환불된 거래(`revocationDate`)는 건너뜁니다. 구매 복원이 거래를 고르는 기준과
+    /// 같습니다.
+    private func currentSubscriptionTransaction() async -> Transaction? {
+        for await verification in Transaction.currentEntitlements {
+            guard case .verified(let transaction) = verification else { continue }
+            guard SubscriptionProduct.all.contains(transaction.productID) else { continue }
+            guard transaction.revocationDate == nil else { continue }
+            return transaction
+        }
+        return nil
+    }
+
     /// 서버의 구독 상태를 다시 받아 옵니다. 실패하면 false 입니다.
     ///
     /// 실패해도 **이미 받아 둔 값은 지우지 않습니다.** 지우면 구독자가 잠깐
