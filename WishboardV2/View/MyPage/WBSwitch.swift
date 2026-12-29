@@ -19,9 +19,13 @@ final class WBSwitch: UIControl {
     // MARK: - 크기 (목업 실측)
 
     /// 트랙 크기. 모서리는 높이의 절반이라 알약이 됩니다.
-    private static let trackSize = CGSize(width: 52, height: 26)
-    /// 손잡이 지름.
-    private static let knobDiameter: CGFloat = 20
+    ///
+    /// 목업은 화면 폭의 10.7% 이고, 전에 쓰던 52 는 13.2% 라 눈에 띄게 컸습니다.
+    /// 목업 실측값은 42×21 인데, 21 로 두면 손잡이 여백이 2.5 가 되어 반픽셀이
+    /// 생깁니다. 1 만 키워 **전부 정수로** 떨어지게 했습니다. 육안 차이는 없습니다.
+    private static let trackSize = CGSize(width: 42, height: 22)
+    /// 손잡이 지름. 트랙 높이에서 위아래 여백 3 씩을 뺀 값입니다.
+    private static let knobDiameter: CGFloat = 16
     /// 손잡이와 트랙 사이 여백. 위아래 좌우 모두 같습니다.
     private static let knobInset: CGFloat = (trackSize.height - knobDiameter) / 2
     /// 손잡이가 왼쪽 끝에서 오른쪽 끝까지 가는 거리.
