@@ -46,6 +46,8 @@ final class PaywallViewController: UIViewController {
     /// 바뀌기 **전에** 발행해서 sink 안에서 읽으면 옛 값이 나오기 때문입니다.
     private var isSubscribed = false
     private var isPurchasing = false
+    /// 구매 복원이 도는 중인지. 두 번 누르면 같은 거래를 두 번 보냅니다.
+    private var isRestoring = false
 
     // MARK: - 뷰
 
@@ -811,10 +813,26 @@ final class PaywallViewController: UIViewController {
     }
 
     @objc private func restoreTapped() {
+        // 복원은 이 Apple 계정의 거래를 하나씩 서버에 보내 확인합니다. 거래가 여럿이면
+        // `/verify` 도 그만큼 돌아서 몇 초씩 걸립니다. 그동안 아무 변화가 없으면
+        // **눌리지 않은 줄 알고 또 누르게 되므로** 결제와 같은 로딩으로 덮습니다.
+        guard !isRestoring else { return }
+        isRestoring = true
+        restoreButton.isEnabled = false
+        showPurchaseLoading()
+
         _Concurrency.Task { @MainActor in
+            defer {
+                self.isRestoring = false
+                self.restoreButton.isEnabled = true
+                self.hidePurchaseLoading()
+            }
             do {
                 switch try await store.restore() {
                 case .restored:
+                    // 결제 때와 같은 이유로, `$membership` 을 기다리지 않고 바로 맞춥니다.
+                    // 기다리면 복원이 끝난 화면에 결제하기 버튼이 잠깐 그대로 남습니다.
+                    applySubscribedState(store.isSubscribed)
                     SnackBar.shared.show(type: .restoreSubscriptionSuccess)
                 case .empty:
                     // 복원할 게 없었을 때도 알려 줘야 사용자가 다시 누르지 않습니다.
