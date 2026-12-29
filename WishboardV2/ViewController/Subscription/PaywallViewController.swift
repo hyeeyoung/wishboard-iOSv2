@@ -882,6 +882,12 @@ final class PaywallViewController: UIViewController {
                 guard let self else { return }
                 await self.store.openManageSubscriptions()
 
+                // 시트가 닫힌 뒤 서버 DB 를 맞춥니다. 아래 판단과 마이페이지 카드가
+                // 모두 이 결과를 봅니다.
+                self.showPurchaseLoading()
+                await self.store.syncServerAfterStoreChange()
+                self.hidePurchaseLoading()
+
                 // 해지해도 결제한 기간이 끝날 때까지는 구독 권한이 남습니다.
                 // 그래서 권한이 아니라 자동 갱신이 꺼졌는지를 봅니다.
                 guard await self.store.willAutoRenew() == false else { return }

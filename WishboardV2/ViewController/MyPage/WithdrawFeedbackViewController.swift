@@ -174,6 +174,11 @@ final class WithdrawFeedbackViewController: UIViewController, ToolBarDelegate {
                 // 해지하고 돌아오면 구독 상태를 다시 확인합니다.
                 // 탈퇴를 다시 누르면 그 값으로 알럿이 새로 정해집니다.
                 await SubscriptionStore.shared.openManageSubscriptions()
+
+                // 서버 DB 까지 맞춰야 알럿이 해지된 상태로 뜹니다.
+                LoadingView.show(in: self.view)
+                await SubscriptionStore.shared.syncServerAfterStoreChange()
+                LoadingView.hide(in: self.view)
             }
         }
     }

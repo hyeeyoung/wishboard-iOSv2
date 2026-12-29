@@ -226,7 +226,16 @@ final class PaymentDetailViewController: UIViewController, ToolBarDelegate {
     /// 페이지로 보냅니다.
     private func storeTapped() {
         if viewModel.status == .trialInProgress {
-            _Concurrency.Task { await SubscriptionStore.shared.openManageSubscriptions() }
+            _Concurrency.Task { @MainActor in
+                // 돌아온 뒤 서버에 `/verify` 를 보내 DB 를 맞춥니다. 그 응답을 받고 나서
+                // 이 화면을 다시 조회해야 **해지가 반영된 값**이 보입니다.
+                // 전에는 돌아와도 다시 조회하지 않아 옛 값이 그대로 남았습니다.
+                await SubscriptionStore.shared.openManageSubscriptions()
+                LoadingView.show(in: self.view)
+                await SubscriptionStore.shared.syncServerAfterStoreChange()
+                LoadingView.hide(in: self.view)
+                self.viewModel.fetch()
+            }
             return
         }
 
