@@ -32,6 +32,8 @@ final class FolderViewModel {
     @Published var hasMore: Bool = true
     private var page: Int = 0          // 서버의 data.number (0-based)
     private let pageSize: Int = 10     // 서버의 data.size와 일치
+    /// 지금까지 실제로 불러온 페이지 수. 목록을 갱신할 때 길이를 유지하는 데 씁니다.
+    private var loadedPageCount: Int = 0
     
     // 순서
     private let orderKey = "folderlist_order"
@@ -48,6 +50,7 @@ final class FolderViewModel {
         if reset {
             page = 0
             hasMore = true
+            loadedPageCount = 0
         }
 
         let requestPage = page
@@ -64,6 +67,7 @@ final class FolderViewModel {
                 await MainActor.run {
                     if reset { self.entries.removeAll() }
                     self.entries.append(contentsOf: received)
+                    self.loadedPageCount += 1
 
                     // 다음 페이지 여부 및 page 증가
                     self.hasMore = !isLast
@@ -89,6 +93,61 @@ final class FolderViewModel {
         isRefreshing = false
         isInitialLoading = false
         hasLoadedOnce = true
+    }
+
+    /// 폴더를 열어 보고 돌아온 뒤 목록을 갱신합니다.
+    ///
+    /// 1페이지만 다시 불러오면 목록이 10개로 짧아져 **스크롤이 맨 위로 튑니다.**
+    /// 아래쪽 폴더를 눌렀다 뒤로 오면 첫 페이지로 돌아가 있던 게 이 때문입니다.
+    /// 지금까지 불러온 페이지 수만큼 다시 불러와 길이를 유지합니다.
+    ///
+    /// 폴더 상세의 `reloadLoadedPages()` 와 같은 방식입니다.
+    func reloadLoadedPages() {
+        guard !isLoading else { return }
+        guard loadedPageCount > 0 else {
+            fetchFolders(reset: true)
+            return
+        }
+
+        isLoading = true
+        // 이미 목록이 그려져 있으므로 로딩뷰는 띄우지 않습니다.
+        isInitialLoading = false
+
+        let pageCount = loadedPageCount
+
+        _Concurrency.Task {
+            do {
+                let usecase = GetFolderCollectionListUseCase()
+                var reloaded: [FolderOrCollection] = []
+                var fetchedPages = 0
+                var isLast = true
+
+                for pageIndex in 0..<pageCount {
+                    let response = try await usecase.execute(page: pageIndex, size: pageSize)
+                    reloaded.append(contentsOf: response.data?.content ?? [])
+                    fetchedPages += 1
+                    isLast = response.data?.last ?? true
+                    if isLast { break }
+                }
+
+                let result = reloaded
+                let finalPages = fetchedPages
+                let finalIsLast = isLast
+
+                await MainActor.run {
+                    // **한 번에** 바꿔 넣습니다. `removeAll()` 로 비웠다 채우면 그 사이에
+                    // 빈 배열이 발행돼 컬렉션뷰 높이가 0 이 되고, 스크롤이 맨 위로 튑니다.
+                    self.entries = result
+                    self.loadedPageCount = finalPages
+                    self.hasMore = !finalIsLast
+                    self.page = finalIsLast ? max(finalPages - 1, 0) : finalPages
+                    self.finishLoading()
+                }
+            } catch {
+                // 갱신에 실패하면 보고 있던 목록을 그대로 둡니다.
+                await MainActor.run { self.finishLoading() }
+            }
+        }
     }
 
     /// 풀-투-리프레시에서 호출
