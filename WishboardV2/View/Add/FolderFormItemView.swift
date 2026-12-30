@@ -122,7 +122,14 @@ final class FolderFormItemView: FormItemView {
         backContainer.addSubview(backLabel)
 
         arrowImageView.snp.makeConstraints { make in
-            make.centerY.equalTo(folderCollectionView)
+            // **알약 줄에 맞춥니다.** 컬렉션 칩이 한 알이라도 있으면 아래 '폴더 n개'
+            // 줄이 붙어 컬렉션뷰가 46 으로 높아집니다. 그 전체의 중앙에 두면 화살표만
+            // 10 (= (46 − 26) / 2) 내려앉아 알약들과 어긋납니다.
+            //
+            // 알약은 늘 줄 맨 위에 붙어 있으므로(`FolderCell`·`NewFolderCell`),
+            // 컬렉션뷰 윗변에서 알약 높이의 절반만큼 내려온 자리가 알약의 중심선입니다.
+            make.centerY.equalTo(folderCollectionView.snp.top)
+                .offset(FolderFormItemView.chipHeight / 2)
             make.trailing.equalToSuperview().offset(-16)
             make.width.height.equalTo(24)
         }
