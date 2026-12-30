@@ -92,7 +92,7 @@ final class FolderViewController: UIViewController, ItemDetailDelegate {
             .sink { [weak self] entries in
                 self?.folderView.refreshControl.endRefreshing()
                 self?.folderView.emptyLabel.isHidden = !(entries.isEmpty)
-                self?.folderView.collectionView.reloadData()
+                self?.reloadKeepingScrollPosition()
                 
                 self?.folderView.toolBar.configureFolderToolBar(delegate: self, with: entries.count)
             }
@@ -410,9 +410,37 @@ final class FolderViewController: UIViewController, ItemDetailDelegate {
     }
 
     @objc func refreshItems() {
-        viewModel.fetchFolders(reset: true)
+        // 보던 위치를 지키기 위해, 처음부터 다시 불러오지 않고
+        // 지금까지 불러온 페이지 수만큼 갱신합니다.
+        //
+        // 전에는 `reset: true` 라 탭이 다시 보일 때마다 목록이 10개로 줄었습니다.
+        // 아래까지 스크롤해 폴더를 열었다 돌아오면 **첫 페이지로 튀었습니다.**
+        //
+        // 아직 한 번도 안 받았다면(앱 실행 직후) 안에서 알아서 첫 조회를 합니다.
+        viewModel.reloadLoadedPages()
     }
     
+    /// 목록을 다시 그리면서 보고 있던 위치를 지킵니다.
+    ///
+    /// 폴더가 지워져 목록이 짧아졌다면 남은 길이에 맞춰 내립니다.
+    /// 폴더 상세의 `reloadKeepingScrollPosition()` 과 같은 방식입니다.
+    private func reloadKeepingScrollPosition() {
+        let collectionView = folderView.collectionView
+        let offsetY = collectionView.contentOffset.y
+        collectionView.reloadData()
+
+        // 맨 위에 있었거나 당겨서 새로고침 중(음수)이면 손대지 않습니다.
+        guard offsetY > 0 else { return }
+
+        collectionView.layoutIfNeeded()
+        let visibleHeight = collectionView.bounds.height
+            - collectionView.adjustedContentInset.top
+            - collectionView.adjustedContentInset.bottom
+        let maxOffsetY = max(-collectionView.adjustedContentInset.top,
+                             collectionView.contentSize.height - visibleHeight)
+        collectionView.setContentOffset(CGPoint(x: 0, y: min(offsetY, maxOffsetY)), animated: false)
+    }
+
     func scrollToTop() {
         if folderView.collectionView.numberOfSections > 0, folderView.collectionView.numberOfItems(inSection: 0) > 0 {
             folderView.collectionView.scrollToItem(at: IndexPath(item: 0, section: 0), at: .top, animated: true)
