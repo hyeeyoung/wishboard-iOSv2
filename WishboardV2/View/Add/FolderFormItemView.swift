@@ -16,7 +16,7 @@ import WBNetwork
 /// 종류를 빼고 id 만으로 견주면 안 됩니다.
 private enum FolderChip {
     case folder(id: Int, name: String)
-    /// 컬렉션. 알약 아래에 '폴더 n개' 또는 '~~ 선택됨' 한 줄이 더 붙습니다.
+    /// 컬렉션. 알약 아래에 '폴더 n개' 또는 고른 폴더 이름 한 줄이 더 붙습니다.
     case collection(id: Int, name: String, subtitle: String, isSelected: Bool)
 }
 
@@ -318,7 +318,9 @@ final class FolderFormItemView: FormItemView {
                 let selected = (selectedCollectionId == id)
                     ? folders.first(where: { $0.id == selectedFolderId })
                     : nil
-                let subtitle = selected.map { "\($0.name ?? "") 선택됨" } ?? "폴더 \(folders.count)개"
+                // 고른 폴더는 **이름만** 둡니다. 초록 글씨와 알약의 선택 표시가 이미 고른
+                // 상태를 말해 주어서, '선택됨' 까지 붙이면 긴 이름이 그만큼 일찍 잘립니다.
+                let subtitle = selected.map { $0.name ?? "" } ?? "폴더 \(folders.count)개"
                 return .collection(id: id,
                                    name: info.name ?? "",
                                    subtitle: subtitle,
@@ -391,7 +393,7 @@ final class FolderFormItemView: FormItemView {
             selectedCollectionId = openedCollectionId
             onFolderSelected?(id)
         }
-        // 폴더를 바꾸면 컬렉션 아래 '~~ 선택됨' 도 같이 달라집니다.
+        // 폴더를 바꾸면 컬렉션 아래 둘째 줄도 같이 달라집니다.
         // 다만 선택이 오가는 중에 바로 `reloadData` 를 부르면 컬렉션뷰가 꼬여, 한 박자 미룹니다.
         DispatchQueue.main.async { [weak self] in
             self?.reloadChips()
@@ -455,7 +457,7 @@ extension FolderFormItemView: UICollectionViewDataSource, UICollectionViewDelega
                 self?.tapCollection(id: id, isSelected: isSelected)
             }
             cell.onSubtitleTap = { [weak self] in
-                // '폴더 n개' 든 '~~ 선택됨' 이든 누르면 하위 폴더 선택 모드로 들어갑니다.
+                // '폴더 n개' 든 폴더 이름이든 누르면 하위 폴더 선택 모드로 들어갑니다.
                 self?.openCollection(id: id)
             }
             return cell
@@ -543,7 +545,7 @@ extension FolderFormItemView: UICollectionViewDataSource, UICollectionViewDelega
 
 /// 컬렉션 칩 한 알.
 ///
-/// 알약 안에는 이름과 컬렉션 배지가, 알약 아래에는 '폴더 3개 >' 또는 '로퍼 선택됨 >' 이
+/// 알약 안에는 이름과 컬렉션 배지가, 알약 아래에는 '폴더 3개 >' 또는 '로퍼 >' 가
 /// 한 줄 더 붙습니다. 아래 줄이 알약보다 넓어지면 글자만 말줄임하고 꺾쇠는 늘 남깁니다.
 private final class CollectionChipCell: UICollectionViewCell {
     static let identifier = "CollectionChipCell"

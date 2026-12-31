@@ -411,7 +411,7 @@ final class AddViewController: UIViewController {
         folderSelectBottomSheet.selectAction = { [weak self] folderId, _ in
             self?.hideSelectFolderBottomSheet()
             // 시트에서는 컬렉션 안의 폴더도 고를 수 있습니다. 칩 줄은 최상위로 되돌려
-            // 어느 컬렉션의 폴더를 골랐는지가 '~~ 선택됨' 으로 보이게 합니다.
+            // 어느 컬렉션의 폴더를 골랐는지가 알약 아래 이름으로 보이게 합니다.
             self?.addView.folderSection.closeCollection()
             self?.viewModel.selectedFolderId = folderId
         }
