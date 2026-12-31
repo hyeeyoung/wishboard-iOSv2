@@ -194,7 +194,7 @@ final class PaymentHistoryViewController: UIViewController, ToolBarDelegate {
                 guard let self = self else { return }
                 self.noticeLabel.text =
                     "결제와 환불은 \(storeName)에서 처리돼요. 환불은 \(storeName) 구매 내역에서 요청할 수 있어요."
-                self.noticeLabel.textColor = .gray_200
+                self.noticeLabel.textColor = .gray_300
                 self.noticeLabel.setTypoStyleWithMultiLine(typoStyle: .SuitD3)
             }
             .store(in: &cancellables)
