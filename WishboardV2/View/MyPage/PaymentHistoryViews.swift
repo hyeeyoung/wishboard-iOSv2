@@ -26,8 +26,8 @@ final class PaymentSummaryCardView: UIView {
         let title: String
         /// 제목 아래 줄들. 체험 중이면 두 줄, 구독 중이면 한 줄입니다.
         let lines: [String]
-        /// 맨 아래 안내 문구.
-        let notice: String
+        /// 맨 아래 안내 문구. 없으면 그 자리를 비웁니다.
+        let notice: String?
     }
 
     /// 카드의 최소 높이 = 가로 × 이 값.
@@ -135,9 +135,13 @@ final class PaymentSummaryCardView: UIView {
         }
         lineStack.isHidden = model.lines.isEmpty
 
-        noticeLabel.text = model.notice
-        noticeLabel.textColor = Self.subTextColor
-        noticeLabel.setTypoStyleWithMultiLine(typoStyle: .SuitD3)
+        // 묶음에서 빠지므로 위에 둔 빈칸이 그만큼 더 늘어납니다. 카드 높이는 그대로입니다.
+        noticeLabel.isHidden = model.notice == nil
+        if let notice = model.notice {
+            noticeLabel.text = notice
+            noticeLabel.textColor = Self.subTextColor
+            noticeLabel.setTypoStyleWithMultiLine(typoStyle: .SuitD3)
+        }
     }
 }
 

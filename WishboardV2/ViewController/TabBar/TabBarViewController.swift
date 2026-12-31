@@ -36,10 +36,10 @@ class TabBarViewController: UITabBarController {
         }
         
         // 인스턴스화
-        wishListVC.tabBarItem.image = Image.wishlistTab
-        folderVC.tabBarItem.image = Image.folderTab
-        addVC.tabBarItem.image = Image.addTab
-        myPageVC.tabBarItem.image = Image.profileTab
+        wishListVC.tabBarItem.image = TabIcon.framed(Image.wishlistTab)
+        folderVC.tabBarItem.image = TabIcon.framed(Image.folderTab)
+        addVC.tabBarItem.image = TabIcon.framed(Image.addTab)
+        myPageVC.tabBarItem.image = TabIcon.framed(Image.profileTab)
         
         wishListVC.tabBarItem.title = "WISHLIST"
         folderVC.tabBarItem.title = "FOLDER"
@@ -50,6 +50,10 @@ class TabBarViewController: UITabBarController {
         self.tabBar.unselectedItemTintColor = .gray_150
         let fontAttributes = [NSAttributedString.Key.font: TypoStyle.MontserratD1.font]
         UITabBarItem.appearance().setTitleTextAttributes(fontAttributes, for: .normal)
+        // 아이콘과 제목 사이를 4 로 맞춥니다. UIKit 은 이 간격을 직접 정하게 해 주지 않아,
+        // 기본값에서 **모자란 만큼만 제목을 내립니다.** 실기기에서 잰 기본 간격이 약 3 이라
+        // 1 을 더합니다. (아이콘 24 · 제목 9pt Montserrat 기준)
+        UITabBarItem.appearance().titlePositionAdjustment = TabIcon.titleAdjustment
         
        // navigationController의 root view 설정
         let nav1 = UINavigationController(rootViewController: wishListVC)
@@ -160,7 +164,7 @@ class TabBarViewController: UITabBarController {
         guard let urlString = UserManager.profileImageUrl,
               !urlString.isEmpty,
               let url = URL(string: urlString) else {
-            setMyPageTabImage(Image.profileTab)
+            setMyPageTabImage(TabIcon.framed(Image.profileTab))
             return
         }
 
@@ -168,17 +172,23 @@ class TabBarViewController: UITabBarController {
         KingfisherManager.shared.retrieveImage(
             with: url,
             options: [
-                .processor(DownsamplingImageProcessor(size: ProfileTabIcon.size)),
+                .processor(DownsamplingImageProcessor(size: ProfileTabIcon.circleSize)),
                 .scaleFactor(UIScreen.main.scale),
             ]
         ) { [weak self] result in
             guard let self, case .success(let value) = result else { return }
-            self.setMyPageTabImage(ProfileTabIcon.make(from: value.image))
+            self.setMyPageTabImage(ProfileTabIcon.make(from: value.image, selected: false),
+                                   selected: ProfileTabIcon.make(from: value.image, selected: true))
         }
     }
 
-    private func setMyPageTabImage(_ image: UIImage) {
-        (myPageNav ?? myPageVC).tabBarItem.image = image
+    /// - Parameters:
+    ///   - image: 평소(선택되지 않은) 모양.
+    ///   - selected: 선택됐을 때의 모양. 기본 아이콘은 탭바가 색을 입혀 주므로 nil 입니다.
+    private func setMyPageTabImage(_ image: UIImage, selected: UIImage? = nil) {
+        let item = (myPageNav ?? myPageVC).tabBarItem
+        item?.image = image
+        item?.selectedImage = selected
     }
 
     private func setDelegates() {
@@ -227,28 +237,61 @@ extension TabBarViewController: UINavigationControllerDelegate {
     }
 }
 
+/// 탭바 아이콘이 차지하는 **자리**.
+///
+/// 그림 자체는 그대로 두고 둘레에 빈 자리를 둘러 24 로 맞춥니다. 네 탭이 모두 같은
+/// 자리를 차지해야 아이콘이 서로 같은 높이에 서고, 제목까지의 간격도 하나로 맞습니다.
+private enum TabIcon {
+
+    static let frame = CGSize(width: 24, height: 24)
+
+    /// 제목을 기본 자리에서 얼마나 더 내릴지.
+    static let titleAdjustment = UIOffset(horizontal: 0, vertical: 1)
+
+    /// 그림을 24 자리 **가운데**에 둔 아이콘을 만듭니다. 그림은 커지지 않습니다.
+    ///
+    /// 좌표를 정수로 반올림합니다. `folder` 만 세로가 19 라 가운데가 2.5 로 떨어지는데,
+    /// 그대로 그리면 반 픽셀에 걸쳐 흐려집니다. 0.5 어긋나는 쪽이 눈에 덜 띕니다.
+    static func framed(_ image: UIImage) -> UIImage {
+        let rendered = UIGraphicsImageRenderer(size: frame).image { _ in
+            let origin = CGPoint(x: ((frame.width - image.size.width) / 2).rounded(),
+                                 y: ((frame.height - image.size.height) / 2).rounded())
+            image.draw(in: CGRect(origin: origin, size: image.size))
+        }
+        // 탭바가 선택 여부에 따라 색을 입혀야 해서 원래 색을 버립니다.
+        return rendered.withRenderingMode(.alwaysTemplate)
+    }
+}
+
 /// 프로필 사진을 탭바 아이콘 모양으로 깎습니다.
 private enum ProfileTabIcon {
-    static let size = CGSize(width: 24, height: 24)
+
+    /// 사진이 들어갈 동그라미. 자리(24)보다 작아서 둘레에 1 씩 빈틈이 남습니다.
+    static let circleSize = CGSize(width: 22, height: 22)
     static let borderWidth: CGFloat = 1
 
-    /// 원형으로 자르고 `gray_150` 테두리를 두른 아이콘을 만듭니다.
+    /// 원형으로 자른 아이콘을 만듭니다.
+    ///
+    /// **테두리는 선택됐을 때만 두릅니다.** 두께만큼 안쪽으로 그려서, 테두리가 있든
+    /// 없든 동그라미는 22 그대로입니다. 테두리가 붙었다고 커지면 안 됩니다.
     ///
     /// 탭바는 아이콘을 tintColor 로 덧칠하기 때문에, 사진은 `.alwaysOriginal` 로 돌려줘야
     /// 원래 색으로 보입니다. 기본 아이콘은 지금처럼 덧칠되는 편이 맞아 그대로 둡니다.
-    static func make(from image: UIImage) -> UIImage {
-        let bounds = CGRect(origin: .zero, size: size)
-        // 테두리가 사진 위를 덮지 않도록 사진은 테두리 안쪽에만 그립니다.
-        let imageRect = bounds.insetBy(dx: borderWidth, dy: borderWidth)
+    static func make(from image: UIImage, selected: Bool) -> UIImage {
+        let bounds = CGRect(origin: .zero, size: TabIcon.frame)
+        let inset = (TabIcon.frame.width - circleSize.width) / 2
+        let circle = bounds.insetBy(dx: inset, dy: inset)
 
-        let rendered = UIGraphicsImageRenderer(size: size).image { context in
+        let rendered = UIGraphicsImageRenderer(size: TabIcon.frame).image { context in
             context.cgContext.saveGState()
-            UIBezierPath(ovalIn: imageRect).addClip()
-            image.draw(in: aspectFillRect(for: image.size, in: imageRect))
+            UIBezierPath(ovalIn: circle).addClip()
+            image.draw(in: aspectFillRect(for: image.size, in: circle))
             context.cgContext.restoreGState()
 
-            UIColor.gray_150.setStroke()
-            let border = UIBezierPath(ovalIn: bounds.insetBy(dx: borderWidth / 2, dy: borderWidth / 2))
+            guard selected else { return }
+            UIColor.black.setStroke()
+            let border = UIBezierPath(ovalIn: circle.insetBy(dx: borderWidth / 2,
+                                                             dy: borderWidth / 2))
             border.lineWidth = borderWidth
             border.stroke()
         }

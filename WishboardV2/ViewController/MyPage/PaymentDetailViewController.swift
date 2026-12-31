@@ -447,7 +447,7 @@ final class PaymentDetailCalloutView: UIView {
     private let contactButton = UIButton(type: .system)
     private let buttonStack = UIStackView().then {
         $0.axis = .horizontal
-        $0.spacing = 16
+        $0.spacing = 24
         $0.alignment = .center
     }
     private let contentStack = UIStackView().then {
@@ -463,18 +463,18 @@ final class PaymentDetailCalloutView: UIView {
 
         [storeButton, contactButton].forEach { buttonStack.addArrangedSubview($0) }
         [titleLabel, bodyLabel, buttonStack].forEach { contentStack.addArrangedSubview($0) }
-        contentStack.setCustomSpacing(8, after: titleLabel)
-        contentStack.setCustomSpacing(12, after: bodyLabel)
+        contentStack.setCustomSpacing(16, after: titleLabel)
+        contentStack.setCustomSpacing(16, after: bodyLabel)
 
         addSubview(contentStack)
         contentStack.snp.makeConstraints { make in
-            make.edges.equalToSuperview().inset(16)
+            make.edges.equalToSuperview().inset(Self.padding(hasTitle: true))
         }
 
         storeButton.setAttributedTitle(
-            PaywallViewController.underlined("스토어로 이동하기", typo: .SuitD3, color: .gray_600), for: .normal)
+            PaywallViewController.underlined("스토어로 이동하기", typo: .SuitB3, color: .gray_600), for: .normal)
         contactButton.setAttributedTitle(
-            PaywallViewController.underlined("문의하기", typo: .SuitD3, color: .gray_600), for: .normal)
+            PaywallViewController.underlined("문의하기", typo: .SuitB3, color: .gray_600), for: .normal)
 
         storeButton.addTarget(self, action: #selector(storeTapped), for: .touchUpInside)
         contactButton.addTarget(self, action: #selector(contactTapped), for: .touchUpInside)
@@ -482,32 +482,44 @@ final class PaymentDetailCalloutView: UIView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
+    /// 상자 안쪽 여백.
+    ///
+    /// 제목이 있으면 상하 14, 없으면 사방 16 입니다. 좌우는 둘 다 16 입니다.
+    private static func padding(hasTitle: Bool) -> UIEdgeInsets {
+        let vertical: CGFloat = hasTitle ? 14 : 16
+        return UIEdgeInsets(top: vertical, left: 16, bottom: vertical, right: 16)
+    }
+
+    /// 제목 유무에 맞춰 여백을 다시 잡습니다.
+    ///
+    /// `updateConstraints` 로 숫자만 바꿉니다. `remakeConstraints` 를 쓰면 SnapKit 이
+    /// 이 뷰에 걸어 둔 제약을 모두 지워, 여기서 다시 걸지 않은 것까지 날아갑니다.
+    private func applyPadding(hasTitle: Bool) {
+        contentStack.snp.updateConstraints { make in
+            make.edges.equalToSuperview().inset(Self.padding(hasTitle: hasTitle))
+        }
+    }
+
     func configure(for status: PaymentStatus?, store: String?) {
-        // 체험이 끝난 건과 **이미 환불된 건**은 상자 자체를 보여 주지 않습니다.
-        // 체험이 끝난 건은 환불할 돈도 해지할 것도 없고, 환불된 건은 이미 끝난 일이라
+        // **돈이 실제로 오간 건에만 둡니다.** 남은 하나는 환불 안내입니다.
+        //
+        // 체험 중인 건은 아직 낸 돈이 없어 돌려받을 것도 없고, '해지하면 결제되지
+        // 않는다' 는 안내도 가만히 두면 결제된다는 뜻이라 사실과 다릅니다. 체험이
+        // 끝난 건도 마찬가지로 환불할 돈이 없고, 환불된 건은 이미 끝난 일이라
         // '환불이 필요하신가요?' 를 띄우면 아직 안 된 것처럼 읽힙니다.
-        guard let status = status,
-              status != .trialEnded,
-              status != .refunded else {
+        guard status == .paid else {
             isHidden = true
             return
         }
         isHidden = false
 
-        let storeName = PaymentFormat.storeName(store)
+        titleLabel.isHidden = false
+        applyPadding(hasTitle: true)
+        titleLabel.text = "환불이 필요하신가요?"
+        titleLabel.textColor = .gray_700
+        titleLabel.setTypoStyleWithMultiLine(typoStyle: .SuitH4)
 
-        if status == .trialInProgress {
-            titleLabel.isHidden = true
-            bodyLabel.text = "체험 중 해지하면 결제되지 않아요."
-        } else {
-            titleLabel.isHidden = false
-            titleLabel.text = "환불이 필요하신가요?"
-            titleLabel.textColor = .gray_700
-            titleLabel.setTypoStyleWithMultiLine(typoStyle: .SuitH4)
-
-            bodyLabel.text = "\(storeName) 구매 내역에서 직접 요청할 수 있어요. 해결이 안 되면 문의해 주세요."
-        }
-
+        bodyLabel.text = "\(PaymentFormat.storeName(store)) 구매 내역에서 직접 요청할 수 있어요. 해결이 안 되면 문의해 주세요."
         bodyLabel.textColor = .gray_300
         bodyLabel.setTypoStyleWithMultiLine(typoStyle: .SuitD3)
     }
