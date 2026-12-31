@@ -468,7 +468,9 @@ final class PaymentDetailCalloutView: UIView {
 
         addSubview(contentStack)
         contentStack.snp.makeConstraints { make in
-            make.edges.equalToSuperview().inset(16)
+            // 상하 14, 좌우 16. 네 방향이 달라서 한 숫자로 줄이지 않습니다.
+            make.edges.equalToSuperview()
+                .inset(UIEdgeInsets(top: 14, left: 16, bottom: 14, right: 16))
         }
 
         storeButton.setAttributedTitle(
