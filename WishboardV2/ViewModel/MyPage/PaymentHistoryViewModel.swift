@@ -149,7 +149,9 @@ final class PaymentHistoryViewModel {
 
         let isInTrial = membership.freeTrialStatus?.uppercased() == "IN_PROGRESS"
         let autoRenew = membership.autoRenew ?? false
-        canCancel = autoRenew && !isInTrial
+        // **체험 중에도 보여 줍니다.** 체험을 그만두려면 결국 스토어에서 해지해야 하고,
+        // 이 화면 말고는 들어갈 길이 마땅치 않습니다. 이미 해지한 사람에게만 감춥니다.
+        canCancel = autoRenew
 
         let periodName = PaymentFormat.periodName(membership.period)
         let title = periodName.map { "Wish Board Plus \($0)" } ?? "Wish Board Plus"
