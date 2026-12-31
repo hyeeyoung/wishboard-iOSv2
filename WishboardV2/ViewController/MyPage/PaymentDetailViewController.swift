@@ -472,9 +472,9 @@ final class PaymentDetailCalloutView: UIView {
         }
 
         storeButton.setAttributedTitle(
-            PaywallViewController.underlined("스토어로 이동하기", typo: .SuitD3, color: .gray_600), for: .normal)
+            PaywallViewController.underlined("스토어로 이동하기", typo: .SuitB3, color: .gray_600), for: .normal)
         contactButton.setAttributedTitle(
-            PaywallViewController.underlined("문의하기", typo: .SuitD3, color: .gray_600), for: .normal)
+            PaywallViewController.underlined("문의하기", typo: .SuitB3, color: .gray_600), for: .normal)
 
         storeButton.addTarget(self, action: #selector(storeTapped), for: .touchUpInside)
         contactButton.addTarget(self, action: #selector(contactTapped), for: .touchUpInside)
