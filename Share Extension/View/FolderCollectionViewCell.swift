@@ -85,7 +85,7 @@ final class FolderCollectionViewCell: UICollectionViewCell {
         $0.clipsToBounds = true
         $0.isHidden = true
     }
-    /// 컬렉션에만 쓰는 둘째 줄. '폴더 n개' 또는 '{폴더명} 선택됨'.
+    /// 컬렉션에만 쓰는 둘째 줄. '폴더 n개' 또는 고른 폴더 이름.
     private let subLabel = UILabel().then {
         $0.font = TypoStyle.SuitB5.font
         $0.textColor = .gray_300
@@ -186,7 +186,7 @@ final class FolderCollectionViewCell: UICollectionViewCell {
     /// 컬렉션 한 칸.
     ///
     /// - Parameter selectedFolderName: 이 컬렉션 안에서 고른 폴더 이름. 고른 것이 없으면 nil.
-    ///   고른 것이 있으면 둘째 줄이 '폴더 n개' 대신 '{폴더명} 선택됨' 으로 바뀝니다.
+    ///   고른 것이 있으면 둘째 줄이 '폴더 n개' 대신 그 **폴더 이름**으로 바뀝니다.
     func configure(collection: ShareCollection, selectedFolderName: String?) {
         folderThumbnailImg.isHidden = true
         folderThumbnailImg.cancelImageLoad()
@@ -198,7 +198,9 @@ final class FolderCollectionViewCell: UICollectionViewCell {
         subLabel.isHidden = false
 
         if let selectedFolderName = selectedFolderName {
-            subLabel.text = "\(selectedFolderName) 선택됨"
+            // 이름만 둡니다. 초록 글씨와 알약의 선택 표시가 이미 고른 상태를 말해 주어서,
+            // '선택됨' 까지 붙이면 긴 폴더 이름이 그만큼 일찍 잘립니다.
+            subLabel.text = selectedFolderName
             subLabel.textColor = .green_700
         } else {
             subLabel.text = "폴더 \(collection.folders.count)개"

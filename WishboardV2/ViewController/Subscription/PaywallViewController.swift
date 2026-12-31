@@ -771,8 +771,11 @@ final class PaywallViewController: UIViewController {
 
                     // 애플 결제 시트가 닫히는 중에 바로 띄우면 UIKit 이 그냥 무시합니다.
                     // 한 턴 미뤄 닫힘이 끝난 뒤에 올립니다.
+                    let snackBar = purchaseSnackBar()
                     DispatchQueue.main.async { [weak self] in
-                        self?.presentUsageConsentIfNeeded()
+                        self?.presentUsageConsentIfNeeded {
+                            SnackBar.shared.show(type: snackBar)
+                        }
                     }
                 case .cancelled:
                     break
@@ -930,10 +933,31 @@ final class PaywallViewController: UIViewController {
     /// 띄울지는 서버가 정합니다. 결제가 막 끝난 참이라 보통 `needsConsent` 가 `true` 로
     /// 내려오지만, 이미 답했거나 서버가 아직 결제를 반영하지 못했으면 뜨지 않습니다.
     /// 그 경우는 앱을 다시 켤 때 탭바에서 한 번 더 물어봅니다.
-    private func presentUsageConsentIfNeeded() {
+    /// 이용 기록 제공 동의 시트를 띄우고, **그 뒤에** `then` 을 실행합니다.
+    ///
+    /// 순서가 중요합니다. 시트는 같은 창에 나중에 붙는 쪽이 위로 올라오는데,
+    /// 토스트를 먼저 띄우면 시트에 가려 보이지 않습니다. 시트가 붙은 뒤에 띄우면
+    /// 토스트가 창의 맨 마지막 자식이 되어 시트 위에 남습니다.
+    ///
+    /// 시트를 띄울 필요가 없을 때도(이미 동의했거나, 다른 것이 떠 있거나) `presentIfNeeded`
+    /// 는 그냥 돌아오므로 `then` 은 어느 쪽이든 실행됩니다.
+    private func presentUsageConsentIfNeeded(then: (() -> Void)? = nil) {
         _Concurrency.Task { @MainActor in
             await UsageConsentBottomSheet.presentIfNeeded(from: self)
+            then?()
         }
+    }
+
+    /// 결제가 끝난 직후 띄울 토스트.
+    ///
+    /// 체험으로 시작했는지 곧바로 결제됐는지는 **서버가 준 값**으로 가릅니다. StoreKit 의
+    /// 체험 자격은 기기에 로그인된 Apple 계정 기준이라 위시보드 계정과 어긋날 수 있습니다.
+    /// 여기까지 왔으면 `/verify` 응답이 이미 들어와 있어 바로 읽어도 됩니다.
+    private func purchaseSnackBar() -> SnackBarType {
+        guard store.membership == .freeTrial else { return .subscriptionStarted }
+        // 며칠짜리인지는 스토어의 상품 정보에서 꺼냅니다. 숫자를 박아 두면 상품 설정이
+        // 바뀌었을 때 문구만 사실과 달라집니다.
+        return .freeTrialStarted(days: store.trialDays(for: selectedPlan))
     }
 
     private func presentWebView(_ urlString: String, title: String) {
