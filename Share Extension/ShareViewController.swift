@@ -10,6 +10,7 @@ import Combine
 import Core
 import WBNetwork
 import ApplicationLibrary
+import Kingfisher
 
 class ShareViewController: UIViewController {
     
@@ -599,22 +600,20 @@ class ShareViewController: UIViewController {
         guard let itemPrice = Decimal(string: originPrice) else { return }
         let selectedFolderId = shareView.selectedFolderId
         
-        var itemImage: [Data]?
-        if let imageToData = shareView.itemImage.image?.resizeImageIfNeeded().jpegData(compressionQuality: 1.0) {
-            itemImage = [imageToData]
-        }
-        
-        // 통화를 고르는 UI 가 아직 없어 itemCurrency 는 보내지 않습니다. (서버가 KRW 로 저장)
-        let itemDTO = RequestItemV3DTO(folderId: selectedFolderId,
-                                       photos: itemImage,
-                                       itemName: itemName,
-                                       itemPrice: itemPrice,
-                                       itemURL: self.link,
-                                       itemMemo: nil,
-                                       itemNotificationType: viewModel.convertNotiTypeToEnum(),
-                                       itemNotificationDate: viewModel.convertKoreanShortDateTimeToFullFormat())
-        
         Task {
+            // 화면에 보이는 그림이 아니라 업로드용으로 따로 받아 옵니다.
+            let itemImage = await uploadImageData()
+
+            // 통화를 고르는 UI 가 아직 없어 itemCurrency 는 보내지 않습니다. (서버가 KRW 로 저장)
+            let itemDTO = RequestItemV3DTO(folderId: selectedFolderId,
+                                           photos: itemImage,
+                                           itemName: itemName,
+                                           itemPrice: itemPrice,
+                                           itemURL: self.link,
+                                           itemMemo: nil,
+                                           itemNotificationType: viewModel.convertNotiTypeToEnum(),
+                                           itemNotificationDate: viewModel.convertKoreanShortDateTimeToFullFormat())
+
             do {
                 try await viewModel.addItem(item: itemDTO)
                 AnalyticsManager.shared.log(.itemAdded(source: .shareExtension))
@@ -645,6 +644,65 @@ class ShareViewController: UIViewController {
             }
         }
         
+    }
+
+    /// 서버에 올릴 이미지.
+    ///
+    /// **화면에 보이는 `itemImage` 를 쓰지 않습니다.** 그건 80pt 상자에 맞춰 줄여
+    /// 디코딩하고(`DownsamplingImageProcessor`) 어두운 톤까지 입힌
+    /// (`TintImageProcessor`) 것이라, 3x 기기에서 240px 입니다. 게다가
+    /// `resizeImageIfNeeded()` 는 긴 변이 720 이하면 그냥 통과시켜서, 그 작은 그림이
+    /// 그대로 저장됐습니다. 사진을 직접 고르는 수동등록은 원본을 720 으로 줄여 올리기
+    /// 때문에 **같은 상품인데 화질이 눈에 띄게 달랐습니다.**
+    ///
+    /// 원본 주소가 있으면 거기서 다시 받습니다. 주소가 없거나(링크 미리보기로 받은
+    /// 이미지) 내려받기에 실패하면 화면의 그림으로 갈음합니다. 사진이 아예 없는 것보다
+    /// 낫습니다.
+    private func uploadImageData() async -> [Data]? {
+        if let urlString = viewModel.item?.imageUrl,
+           let image = await Self.downloadImageForUpload(from: urlString),
+           let data = image.resizeImageIfNeeded().jpegData(compressionQuality: 1.0) {
+            return [data]
+        }
+
+        guard let fallback = shareView.itemImage.image?
+            .resizeImageIfNeeded()
+            .jpegData(compressionQuality: 1.0) else { return nil }
+        return [fallback]
+    }
+
+    /// 업로드용으로 이미지를 내려받습니다. 긴 변을 720 으로 맞춰 디코딩합니다.
+    ///
+    /// **원본 그대로 펼치면 안 됩니다.** 익스텐션은 메모리 한도가 낮아, 3000x4000 짜리
+    /// 상품 사진 한 장이 40MB 를 넘기면 프로세스가 그대로 종료됩니다. 받을 때부터
+    /// 줄여 디코딩해 그 일을 막습니다. 720 은 수동등록의 `resizeImageIfNeeded()` 와
+    /// 같은 기준이라, 두 경로의 결과물이 같아집니다.
+    private static func downloadImageForUpload(from urlString: String) async -> UIImage? {
+        guard let url = URL(string: urlString) else { return nil }
+
+        // 화면용과 달리 **톤을 입히지 않습니다.** 저장되는 그림에 색이 섞이면 안 됩니다.
+        //
+        // `scaleFactor` 를 1 로 둬야 720 이 **픽셀**로 해석됩니다. 화면용은 pt 기준이라
+        // 기기 배율이 곱해지는데, 여기서 그대로 두면 3x 기기에서만 2160px 이 됩니다.
+        var options: KingfisherOptionsInfo = [
+            .processor(DownsamplingImageProcessor(size: CGSize(width: 720, height: 720))),
+            .scaleFactor(1),
+            // 올리고 나면 쓸 일이 없습니다. 디스크에 남겨 봐야 익스텐션 용량만 먹습니다.
+            .cacheMemoryOnly,
+        ]
+
+        // 화면용과 같은 규칙입니다. 아직 http 로만 주는 쇼핑몰이 있습니다.
+        let secureURL = url.upgradedToHTTPS
+        if secureURL != nil {
+            options.append(.alternativeSources([.network(url)]))
+        }
+
+        return await withCheckedContinuation { continuation in
+            KingfisherManager.shared.retrieveImage(with: secureURL ?? url,
+                                                   options: options) { result in
+                continuation.resume(returning: try? result.get().image)
+            }
+        }
     }
 
 }
