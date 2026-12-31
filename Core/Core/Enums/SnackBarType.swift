@@ -49,6 +49,10 @@ public enum SnackBarType: Equatable {
     case appUpdateRequired
     case agreeUsageData
     case declineUsageData
+    /// 체험 없이 바로 결제된 경우.
+    case subscriptionStarted
+    /// 무료 체험으로 시작한 경우. 며칠인지 모르면 `nil` 을 넣어 숫자 없이 띄웁니다.
+    case freeTrialStarted(days: Int?)
     case subscriptionCancelled
     case restoreSubscriptionSuccess
     case restoreSubscriptionEmpty
@@ -104,6 +108,10 @@ public enum SnackBarType: Equatable {
         case .appUpdateRequired: return "앱 업데이트 후 이용해주세요!"
         case .agreeUsageData: return "이용 기록 제공에 동의했어요!"
         case .declineUsageData: return "이용 기록을 제공하지 않을게요!"
+        case .subscriptionStarted: return "Plus 구독을 시작했어요!"
+        case .freeTrialStarted(let days):
+            guard let days = days else { return "무료 체험을 시작했어요! 🥳" }
+            return "\(days)일 무료 체험을 시작했어요! 🥳"
         case .subscriptionCancelled: return "구독이 해지됐어요. 언제든 다시 시작할 수 있어요."
         case .restoreSubscriptionSuccess: return "구독을 복원했어요!"
         case .restoreSubscriptionEmpty: return "복원할 구독 내역이 없어요."
