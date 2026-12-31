@@ -447,7 +447,7 @@ final class PaymentDetailCalloutView: UIView {
     private let contactButton = UIButton(type: .system)
     private let buttonStack = UIStackView().then {
         $0.axis = .horizontal
-        $0.spacing = 16
+        $0.spacing = 24
         $0.alignment = .center
     }
     private let contentStack = UIStackView().then {
@@ -463,14 +463,12 @@ final class PaymentDetailCalloutView: UIView {
 
         [storeButton, contactButton].forEach { buttonStack.addArrangedSubview($0) }
         [titleLabel, bodyLabel, buttonStack].forEach { contentStack.addArrangedSubview($0) }
-        contentStack.setCustomSpacing(8, after: titleLabel)
-        contentStack.setCustomSpacing(12, after: bodyLabel)
+        contentStack.setCustomSpacing(16, after: titleLabel)
+        contentStack.setCustomSpacing(16, after: bodyLabel)
 
         addSubview(contentStack)
         contentStack.snp.makeConstraints { make in
-            // 상하 14, 좌우 16. 네 방향이 달라서 한 숫자로 줄이지 않습니다.
-            make.edges.equalToSuperview()
-                .inset(UIEdgeInsets(top: 14, left: 16, bottom: 14, right: 16))
+            make.edges.equalToSuperview().inset(Self.padding(hasTitle: true))
         }
 
         storeButton.setAttributedTitle(
@@ -483,6 +481,24 @@ final class PaymentDetailCalloutView: UIView {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    /// 상자 안쪽 여백.
+    ///
+    /// 제목이 있으면 상하 14, 없으면 사방 16 입니다. 좌우는 둘 다 16 입니다.
+    private static func padding(hasTitle: Bool) -> UIEdgeInsets {
+        let vertical: CGFloat = hasTitle ? 14 : 16
+        return UIEdgeInsets(top: vertical, left: 16, bottom: vertical, right: 16)
+    }
+
+    /// 제목 유무에 맞춰 여백을 다시 잡습니다.
+    ///
+    /// `updateConstraints` 로 숫자만 바꿉니다. `remakeConstraints` 를 쓰면 SnapKit 이
+    /// 이 뷰에 걸어 둔 제약을 모두 지워, 여기서 다시 걸지 않은 것까지 날아갑니다.
+    private func applyPadding(hasTitle: Bool) {
+        contentStack.snp.updateConstraints { make in
+            make.edges.equalToSuperview().inset(Self.padding(hasTitle: hasTitle))
+        }
+    }
 
     func configure(for status: PaymentStatus?, store: String?) {
         // **돈이 실제로 오간 건에만 둡니다.** 남은 하나는 환불 안내입니다.
@@ -498,6 +514,7 @@ final class PaymentDetailCalloutView: UIView {
         isHidden = false
 
         titleLabel.isHidden = false
+        applyPadding(hasTitle: true)
         titleLabel.text = "환불이 필요하신가요?"
         titleLabel.textColor = .gray_700
         titleLabel.setTypoStyleWithMultiLine(typoStyle: .SuitH4)
