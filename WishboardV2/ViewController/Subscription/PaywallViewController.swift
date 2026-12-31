@@ -680,13 +680,16 @@ final class PaywallViewController: UIViewController {
             let days = store.trialDays(for: plan) ?? 7
             buttonTitle = "\(days)일 무료 체험 후 \(plan.title) Plus 시작하기"
         } else {
-            // 체험 이력이 있어 첫 결제부터 돈이 빠지는 경우입니다.
-            // **'체험 후' 라고 하면 안 됩니다.** 이 사람은 체험 없이 바로 결제됩니다.
-            emphasis = "\(plan.chargeCyclePhrase) \(price)"
-            notice = """
-            \(emphasis)이 자동 결제돼요.
-            아래 버튼을 누르면 유료 전환에 동의하게 돼요.
-            """
+            // 체험 이력이 있어 **첫 결제부터 돈이 빠지는** 경우입니다.
+            // '체험 후' 라고 하면 안 됩니다. 이 사람은 체험 없이 바로 결제됩니다.
+            //
+            // 지금 빠지는 금액을 앞에 두고, 이후 주기를 뒤에 붙입니다.
+            // (`지금 19,000원이 결제되고, 이후 매년 자동 결제돼요.`)
+            //
+            // **'유료 전환에 동의' 문구는 넣지 않습니다.** 체험이 없어 전환이랄 것도
+            // 없고, 지금 바로 결제된다는 사실이 이미 앞 문장에 다 들어 있습니다.
+            emphasis = "\(price)이 결제"
+            notice = "지금 \(emphasis)되고, 이후 \(plan.chargeCyclePhrase) 자동 결제돼요."
             buttonTitle = "\(plan.title) Plus 시작하기"
         }
 
