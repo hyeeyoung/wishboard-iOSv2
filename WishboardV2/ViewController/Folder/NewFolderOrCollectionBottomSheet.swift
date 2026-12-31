@@ -54,7 +54,7 @@ final class NewFolderOrCollectionBottomSheet: UIView {
     // MARK: - UI
 
     private let titleLabel = UILabel().then {
-        $0.text = "새 폴더/컬렉션 추가"
+        $0.text = "새 폴더 · 컬렉션 추가"
         $0.font = TypoStyle.SuitH3.font
         $0.textColor = .gray_700
         $0.textAlignment = .center
