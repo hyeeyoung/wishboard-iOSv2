@@ -62,6 +62,12 @@ final class PaymentDetailViewModel {
             rows.append(Row(title: "결제일", value: PaymentFormat.dateTime(paidAt), isCopyable: false))
         }
 
+        // **결제일 바로 다음(두 번째) 줄입니다.** 언제 돈이 나갔고 언제 돌아왔는지를
+        // 나란히 보여 주는 자리라, 이용 기간보다 앞에 둡니다.
+        if let refundedAt = PaymentFormat.parse(detail.refundedAt) {
+            rows.append(Row(title: "환불일", value: PaymentFormat.dateTime(refundedAt), isCopyable: false))
+        }
+
         // 시작은 결제일, 끝은 이용 종료일입니다. 둘 다 있어야 기간이 성립합니다.
         if let from = PaymentFormat.parse(detail.paidAt),
            let to = PaymentFormat.parse(detail.expiresAt) {
@@ -90,7 +96,10 @@ final class PaymentDetailViewModel {
     /// 체험 중이면 금액을 함께 보여 줍니다. 아직 한 번도 결제된 적이 없어서
     /// 얼마가 빠지는지 알려 줘야 하기 때문입니다. (`2027.12.26 · 19,000원`)
     private var nextPaymentText: String? {
+        // 체험이 끝났거나 **환불된 건**은 더 빠져나갈 돈이 없습니다.
+        // 서버도 보통 다음 결제 정보를 주지 않지만, 값이 남아 있어도 보이면 안 됩니다.
         guard status != .trialEnded,
+              status != .refunded,
               let date = PaymentFormat.parse(detail?.nextPaymentAt) else { return nil }
 
         let dateText = PaymentFormat.date(date)

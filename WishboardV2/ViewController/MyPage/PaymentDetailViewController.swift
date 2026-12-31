@@ -483,8 +483,12 @@ final class PaymentDetailCalloutView: UIView {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     func configure(for status: PaymentStatus?, store: String?) {
-        // 체험이 끝난 건은 상자 자체를 보여 주지 않습니다.
-        guard let status = status, status != .trialEnded else {
+        // 체험이 끝난 건과 **이미 환불된 건**은 상자 자체를 보여 주지 않습니다.
+        // 체험이 끝난 건은 환불할 돈도 해지할 것도 없고, 환불된 건은 이미 끝난 일이라
+        // '환불이 필요하신가요?' 를 띄우면 아직 안 된 것처럼 읽힙니다.
+        guard let status = status,
+              status != .trialEnded,
+              status != .refunded else {
             isHidden = true
             return
         }
