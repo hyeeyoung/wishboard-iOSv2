@@ -666,16 +666,25 @@ final class PaywallViewController: UIViewController {
         let price = store.priceText(for: plan) ?? "-"
 
         // 굵게 보여 줄 구간, 안내 문구, 버튼 글씨가 체험 대상이냐에 따라 함께 갈립니다.
-        let emphasis: String
+        //
+        // 굵은 구간이 **여럿일 수 있어** 배열입니다. 체험 문구는 할 일(결제 동의)과
+        // 그 결과(언제 얼마가 빠지는지)를 각각 짚어 줘야 해서 두 군데입니다.
+        let emphases: [String]
         let notice: String
         let buttonTitle: String
 
         if store.canStartFreeTrial(for: plan) {
             let endDate = store.trialEndDateText(for: plan) ?? "-"
-            emphasis = "\(endDate)부터 \(plan.renewalPhrase) \(price)"
+            // **동의는 스토어에서 애플이 받습니다.** 한국은 체험에서 정가로 넘어갈 때
+            // 고객 동의가 필요해서, 동의하지 않으면 유료로 이어지지 않고 그냥 끝납니다.
+            // 그래서 '자동으로 전환된다' 가 아니라 '동의해야 이어진다' 로 적습니다.
+            let action = "스토어에서 결제에 동의"
+            let schedule = "\(endDate)부터 \(plan.chargeCyclePhrase) \(price)"
+            emphases = [action, schedule]
             notice = """
-            체험이 끝나는 \(emphasis)이 자동 결제돼요. 체험 중 해지하면 결제되지 않아요.
-            아래 버튼을 누르면 체험 후 유료 전환에 동의하게 돼요.
+            체험이 끝난 뒤에도 계속 이용하려면
+            \(action)해 주세요.
+            동의하면 \(schedule)이 자동 결제돼요.
             """
             let days = store.trialDays(for: plan) ?? 7
             buttonTitle = "\(days)일 무료 체험 후 \(plan.title) Plus 시작하기"
@@ -688,8 +697,9 @@ final class PaywallViewController: UIViewController {
             //
             // **'유료 전환에 동의' 문구는 넣지 않습니다.** 체험이 없어 전환이랄 것도
             // 없고, 지금 바로 결제된다는 사실이 이미 앞 문장에 다 들어 있습니다.
-            emphasis = "\(price)이 결제"
-            notice = "지금 \(emphasis)되고, 이후 \(plan.chargeCyclePhrase) 자동 결제돼요."
+            let charge = "\(price)이 결제"
+            emphases = [charge]
+            notice = "지금 \(charge)되고, 이후 \(plan.chargeCyclePhrase) 자동 결제돼요."
             buttonTitle = "\(plan.title) Plus 시작하기"
         }
 
@@ -697,7 +707,9 @@ final class PaywallViewController: UIViewController {
         floatingNoticeLabel.textColor = .gray_600
         floatingNoticeLabel.setTypoStyleWithMultiLine(typoStyle: .SuitD3)
         Self.centerAlign(floatingNoticeLabel)
-        Self.emphasize(floatingNoticeLabel, substring: emphasis, typo: .SuitH5)
+        // 한 구간씩 이어서 굵게 합니다. `emphasize` 가 라벨의 현재 값을 읽어 다시 쓰기
+        // 때문에, 두 번째 호출이 첫 번째 결과를 지우지 않습니다.
+        emphases.forEach { Self.emphasize(floatingNoticeLabel, substring: $0, typo: .SuitH5) }
 
         ctaButton.setAttributedTitle(
             NSAttributedString(string: buttonTitle, attributes: [

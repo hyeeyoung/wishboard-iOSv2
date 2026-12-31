@@ -95,15 +95,7 @@ enum SubscriptionPlan: CaseIterable {
         }
     }
 
-    /// 자동 결제 주기를 풀어 쓴 말. 플로팅 영역 문구에 들어갑니다.
-    var renewalPhrase: String {
-        switch self {
-        case .yearly: return "1년마다"
-        case .monthly: return "월마다"
-        }
-    }
-
-    /// 체험 없이 바로 결제될 때 쓰는 주기 표현. "매년 19,000원이 자동 결제돼요" 의 앞부분입니다.
+    /// 자동 결제 주기 표현. "매년 19,000원이 자동 결제돼요" 의 앞부분입니다.
     var chargeCyclePhrase: String {
         switch self {
         case .yearly: return "매년"
