@@ -160,26 +160,30 @@ final class PaymentHistoryViewModel {
                                             currency: membership.nextPaymentCurrency)
 
         var lines: [String] = []
-        let notice: String
+        let notice: String?
         let badge: String?
 
         if isInTrial {
+            // **체험은 저절로 유료로 넘어가지 않습니다.** 한국에서는 넘어가기 전에
+            // 고객이 따로 동의해야 하고, 동의하지 않으면 결제되지 않고 그냥 끝납니다.
+            // 그래서 결제 예정일도, 해지하면 결제되지 않는다는 안내도 두지 않습니다.
+            // 둘 다 가만히 두면 돈이 빠진다는 뜻이라 사실과 다릅니다.
             badge = "무료 체험 중"
             if let expires = expires { lines.append("\(expires)까지 체험할 수 있어요!") }
-            // 해지한 체험은 다음 결제가 없어서 서버가 날짜를 주지 않습니다. 그러면 이 줄은 빠집니다.
-            if let nextDate = nextDate {
-                lines.append([nextDate + " 결제 예정", nextPrice].compactMap { $0 }.joined(separator: " · "))
-            }
-            notice = "체험이 끝나기 전에 \(storeName)에서 해지하면 결제되지 않아요"
-        } else {
+            notice = nil
+        } else if autoRenew {
             badge = nil
             if let nextDate = nextDate {
                 lines.append([ "다음 결제일 " + nextDate, nextPrice].compactMap { $0 }.joined(separator: " · "))
-            } else if let expires = expires {
-                // 해지했지만 이용 기간이 남은 상태입니다. 더 빠져나갈 돈이 없어 남은 기간만 알려 줍니다.
-                lines.append("\(expires)까지 이용할 수 있어요")
             }
             notice = "\(storeName)에서 구독을 관리하거나 해지할 수 있어요"
+        } else {
+            // 이미 해지했고 이용 기간만 남은 상태입니다. 다음 결제가 없으니 **끝나는 날**을
+            // 알려 줍니다. 서버가 다음 결제일을 남겨 보내더라도 여기서는 쓰지 않습니다.
+            // 해지하라는 안내도 이미 해지한 사람에게는 맞지 않아 두지 않습니다.
+            badge = nil
+            if let expires = expires { lines.append("구독 종료일 " + expires) }
+            notice = nil
         }
 
         summary = PaymentSummaryCardView.Model(badge: badge,

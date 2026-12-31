@@ -483,31 +483,24 @@ final class PaymentDetailCalloutView: UIView {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     func configure(for status: PaymentStatus?, store: String?) {
-        // 체험이 끝난 건과 **이미 환불된 건**은 상자 자체를 보여 주지 않습니다.
-        // 체험이 끝난 건은 환불할 돈도 해지할 것도 없고, 환불된 건은 이미 끝난 일이라
+        // **돈이 실제로 오간 건에만 둡니다.** 남은 하나는 환불 안내입니다.
+        //
+        // 체험 중인 건은 아직 낸 돈이 없어 돌려받을 것도 없고, '해지하면 결제되지
+        // 않는다' 는 안내도 가만히 두면 결제된다는 뜻이라 사실과 다릅니다. 체험이
+        // 끝난 건도 마찬가지로 환불할 돈이 없고, 환불된 건은 이미 끝난 일이라
         // '환불이 필요하신가요?' 를 띄우면 아직 안 된 것처럼 읽힙니다.
-        guard let status = status,
-              status != .trialEnded,
-              status != .refunded else {
+        guard status == .paid else {
             isHidden = true
             return
         }
         isHidden = false
 
-        let storeName = PaymentFormat.storeName(store)
+        titleLabel.isHidden = false
+        titleLabel.text = "환불이 필요하신가요?"
+        titleLabel.textColor = .gray_700
+        titleLabel.setTypoStyleWithMultiLine(typoStyle: .SuitH4)
 
-        if status == .trialInProgress {
-            titleLabel.isHidden = true
-            bodyLabel.text = "체험 중 해지하면 결제되지 않아요."
-        } else {
-            titleLabel.isHidden = false
-            titleLabel.text = "환불이 필요하신가요?"
-            titleLabel.textColor = .gray_700
-            titleLabel.setTypoStyleWithMultiLine(typoStyle: .SuitH4)
-
-            bodyLabel.text = "\(storeName) 구매 내역에서 직접 요청할 수 있어요. 해결이 안 되면 문의해 주세요."
-        }
-
+        bodyLabel.text = "\(PaymentFormat.storeName(store)) 구매 내역에서 직접 요청할 수 있어요. 해결이 안 되면 문의해 주세요."
         bodyLabel.textColor = .gray_300
         bodyLabel.setTypoStyleWithMultiLine(typoStyle: .SuitD3)
     }

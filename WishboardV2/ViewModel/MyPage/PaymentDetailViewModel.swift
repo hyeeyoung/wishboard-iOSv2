@@ -96,19 +96,17 @@ final class PaymentDetailViewModel {
     /// 체험 중이면 금액을 함께 보여 줍니다. 아직 한 번도 결제된 적이 없어서
     /// 얼마가 빠지는지 알려 줘야 하기 때문입니다. (`2027.12.26 · 19,000원`)
     private var nextPaymentText: String? {
-        // 체험이 끝났거나 **환불된 건**은 더 빠져나갈 돈이 없습니다.
-        // 서버도 보통 다음 결제 정보를 주지 않지만, 값이 남아 있어도 보이면 안 됩니다.
-        guard status != .trialEnded,
-              status != .refunded,
+        // **결제가 실제로 끝난 건에만 둡니다.**
+        //
+        // 체험 중인 건은 저절로 유료로 넘어가지 않습니다. 한국에서는 넘어가기 전에
+        // 고객이 따로 동의해야 하고, 동의하지 않으면 결제되지 않고 그냥 끝납니다.
+        // 날짜를 적어 두면 가만히 둬도 그날 돈이 빠진다는 뜻이 되어 사실과 다릅니다.
+        //
+        // 체험이 끝난 건과 환불된 건은 더 빠져나갈 돈 자체가 없습니다. 서버도 보통
+        // 다음 결제 정보를 주지 않지만, 값이 남아 있어도 보이면 안 됩니다.
+        guard status == .paid,
               let date = PaymentFormat.parse(detail?.nextPaymentAt) else { return nil }
-
-        let dateText = PaymentFormat.date(date)
-        guard status == .trialInProgress,
-              let price = PaymentFormat.price(detail?.nextPaymentPrice,
-                                              currency: detail?.nextPaymentCurrency) else {
-            return dateText
-        }
-        return "\(dateText) · \(price)"
+        return PaymentFormat.date(date)
     }
 
     // MARK: - 조회
