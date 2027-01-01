@@ -303,12 +303,38 @@ final class UsageConsentBottomSheet: DimmedBottomSheetViewController {
               let version = consent.version else { return }
 
         // 이미 무언가 떠 있으면 덮지 않습니다. 다음 기회에 다시 묻습니다.
-        guard presenter.presentedViewController == nil else { return }
+        //
+        // 서버를 다녀오는 사이에 사용자가 다른 화면을 열었을 수 있습니다. 특히 결제
+        // 유도 화면은 결제 시트를 띄우기 전에 서버를 한두 번 다녀오는데, 그 틈에
+        // 이 시트가 끼면 **결제 시트가 올라올 자리를 뺏습니다.**
+        guard !isAnythingPresented(from: presenter) else { return }
 
         let sheet = UsageConsentBottomSheet(version: version,
                                             calloutMessages: consent.calloutMessages ?? [])
         sheet.modalPresentationStyle = .overFullScreen
         presenter.present(sheet, animated: false)
+    }
+
+    /// 화면에 모달이 떠 있는지.
+    ///
+    /// `presentedViewController` 만 보면 **자기 자신과 조상이 띄운 것**밖에 보이지
+    /// 않습니다. 탭바에서 물으면 탭 안의 화면이 띄운 결제 유도 화면이 보이지 않아,
+    /// 아무것도 없는 줄 알고 그 위에 덮어 버립니다. 그래서 탭과 네비게이션을 타고
+    /// 내려가며 봅니다.
+    private static func isAnythingPresented(from root: UIViewController) -> Bool {
+        var current: UIViewController? = root
+        while let viewController = current {
+            if viewController.presentedViewController != nil { return true }
+
+            if let nav = viewController as? UINavigationController {
+                current = nav.topViewController
+            } else if let tab = viewController as? UITabBarController {
+                current = tab.selectedViewController
+            } else {
+                return false
+            }
+        }
+        return false
     }
 
     /// 공용 버튼의 글자만 이 시트 기준으로 바꿔 답니다.
