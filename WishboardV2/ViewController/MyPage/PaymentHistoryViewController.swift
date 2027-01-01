@@ -300,10 +300,18 @@ final class PaymentHistoryViewController: UIViewController, ToolBarDelegate {
     @objc private func restoreTapped() {
         guard !isRestoring else { return }
         isRestoring = true
+        restoreButton.isEnabled = false
+        // App Store 에 묻는 동안 기다려야 합니다. 시스템 로그인 창이 뜨기까지도 한참
+        // 걸려서, 아무 표시가 없으면 눌리지 않은 줄 알고 다시 누릅니다.
+        LoadingView.show(in: view, background: .dimmed)
 
         _Concurrency.Task { @MainActor [weak self] in
             guard let self = self else { return }
-            defer { self.isRestoring = false }
+            defer {
+                self.isRestoring = false
+                self.restoreButton.isEnabled = true
+                LoadingView.hide(in: self.view)
+            }
 
             do {
                 switch try await SubscriptionStore.shared.restore() {
@@ -318,6 +326,9 @@ final class PaymentHistoryViewController: UIViewController, ToolBarDelegate {
                     // 다른 위시보드 계정이 쓰고 있는 구독입니다. 서버가 문구를 주면 그대로,
                     // 안 주면 공통 문구를 띄웁니다. 결제 유도 화면과 같은 처리입니다.
                     SnackBar.shared.show(type: Self.rejectionSnackBar(message))
+                case .cancelled:
+                    // 로그인 창을 닫았습니다. 직접 그만둔 것이라 알릴 말이 없습니다.
+                    break
                 }
             } catch {
                 SnackBar.shared.show(type: .errorMessage)
