@@ -276,9 +276,17 @@ final class PaymentDetailViewController: UIViewController, ToolBarDelegate {
 
             switch outcome {
             case .submitted:
-                // **승인된 게 아닙니다.** 애플이 심사하고, 결과는 서버가 알림으로 받습니다.
-                // 그래서 이 화면의 상태는 아직 바꾸지 않습니다.
-                SnackBar.shared.show(type: .custom("환불 요청을 보냈어요. 결과는 Apple이 알려 줘요."))
+                // **토스트를 띄우지 않습니다.**
+                //
+                // StoreKit 이 주는 `.success` 는 *App Store 가 요청을 받았다* 는 뜻일 뿐,
+                // 환불이 됐다는 뜻이 아닙니다. 애플 문서도 "요청의 상태이지 환불 자체의
+                // 상태가 아니다" 라고 못박습니다. 게다가 시트 안에서 로그인이 안 돼
+                // 아무것도 보내지 못한 채 닫아도 이 값이 돌아옵니다. 그 자리에서
+                // '보냈어요' 라고 하면 사실과 다른 말을 하게 됩니다.
+                //
+                // 환불 여부는 애플이 며칠에 걸쳐 심사하고 **서버가 알림으로** 받습니다.
+                // 그래서 서버에 다시 물어, 서버가 아는 만큼만 보여 줍니다.
+                viewModel.fetch()
             case .cancelled:
                 break
             case .notOnThisDevice, .failed:
