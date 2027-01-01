@@ -224,8 +224,23 @@ final class PaymentDetailViewController: UIViewController, ToolBarDelegate {
     /// 앱 안에서 띄우려면 그 거래가 이 기기에 있어야 합니다. 안드로이드에서 결제했거나
     /// 다른 Apple 계정으로 결제한 구독은 찾을 수 없어서, 그때는 전처럼 애플 환불 요청
     /// 페이지로 보냅니다.
+    /// 이 결제 건을 **어느 스토어에서** 했는지.
+    ///
+    /// 지금 구독 상태의 스토어가 아니라 **이 건**의 스토어입니다. 예전에 구글에서
+    /// 결제한 건을 보고 있을 수 있어, 둘이 다를 수 있습니다.
+    private var isGooglePurchase: Bool {
+        viewModel.detail?.store?.uppercased() == "GOOGLE"
+    }
+
     private func storeTapped() {
         if viewModel.status == .trialInProgress {
+            // 구글에서 결제한 건은 애플 구독 관리 시트에 나오지 않습니다.
+            // 띄워 봐야 빈 화면만 보게 되어, 구글 구독 관리로 보냅니다.
+            if isGooglePurchase {
+                open(Self.googlePlaySubscriptionsURL)
+                return
+            }
+
             _Concurrency.Task { @MainActor in
                 // 돌아온 뒤 서버에 `/verify` 를 보내 DB 를 맞춥니다. 그 응답을 받고 나서
                 // 이 화면을 다시 조회해야 **해지가 반영된 값**이 보입니다.
@@ -239,10 +254,17 @@ final class PaymentDetailViewController: UIViewController, ToolBarDelegate {
             return
         }
 
-        // 구글 결제는 볼 것도 없이 안내 페이지입니다.
-        guard viewModel.detail?.store?.uppercased() == "APPLE",
-              let orderId = viewModel.orderId else {
-            openAppleRefundPage()
+        // 구글에서 결제한 건은 구글에서만 환불받을 수 있습니다. 애플 환불 페이지로
+        // 보내면 그 계정에는 이 결제가 없어 찾지 못합니다.
+        if isGooglePurchase {
+            open(Self.googlePlayOrderHistoryURL)
+            return
+        }
+
+        // 애플 건인데 주문 번호를 모르면 앱 안에서 환불을 넣을 수 없습니다.
+        // 애플 환불 페이지로 보냅니다.
+        guard let orderId = viewModel.orderId else {
+            open(Self.appleRefundURL)
             return
         }
 
@@ -261,13 +283,23 @@ final class PaymentDetailViewController: UIViewController, ToolBarDelegate {
                 break
             case .notOnThisDevice, .failed:
                 // 이 기기에서 처리할 수 없으면 전처럼 애플 페이지로 보냅니다.
-                openAppleRefundPage()
+                // 여기까지 온 건 애플 결제 건뿐이라 그대로 둡니다.
+                open(Self.appleRefundURL)
             }
         }
     }
 
-    private func openAppleRefundPage() {
-        guard let url = URL(string: "https://reportaproblem.apple.com") else { return }
+    /// 애플 환불 요청 페이지.
+    private static let appleRefundURL = "https://reportaproblem.apple.com"
+
+    /// 구글 구매 내역. 환불은 여기서 넣습니다.
+    private static let googlePlayOrderHistoryURL = "https://play.google.com/store/account/orderhistory"
+
+    /// 구글 구독 관리.
+    private static let googlePlaySubscriptionsURL = "https://play.google.com/store/account/subscriptions"
+
+    private func open(_ address: String) {
+        guard let url = URL(string: address) else { return }
         UIApplication.shared.open(url)
     }
 }
