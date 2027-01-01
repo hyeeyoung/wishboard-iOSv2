@@ -780,6 +780,12 @@ final class PaywallViewController: UIViewController {
                 case .cancelled:
                     break
 
+                case .unknown:
+                    // 여기까지 오면 결제가 됐는지조차 모릅니다. 구독 상태를 다시 맞춰 두면
+                    // 실제로는 결제가 끝난 경우에 결제하기 버튼이 그대로 남지 않습니다.
+                    applySubscribedState(store.isSubscribed)
+                    SnackBar.shared.show(type: .errorMessage)
+
                 case .pending:
                     // 구입 요청(Ask to Buy) 승인 대기입니다. 보호자 승인이 필요한 자녀 계정에서
                     // 생깁니다. 아무 반응이 없으면 실패한 줄 알고 또 누릅니다.

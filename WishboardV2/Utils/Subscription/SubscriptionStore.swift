@@ -572,6 +572,12 @@ final class SubscriptionStore: ObservableObject {
         case success
         /// 결제 시트를 닫음
         case cancelled
+        /// StoreKit 이 **이 앱이 모르는 결과**를 돌려줬습니다.
+        ///
+        /// 새 iOS 가 결과 종류를 늘리면 여기로 옵니다. 취소로 합치면 화면이 아무 반응도
+        /// 하지 않아, 사용자는 버튼이 먹지 않는다고 느끼고 우리는 원인을 알 길이 없습니다.
+        /// 따로 두어 최소한 '실패했다' 고 알리고 기록을 남깁니다.
+        case unknown(String)
         /// 구입 요청(Ask to Buy) 승인 대기 등. 승인되면 `Transaction.updates` 로 들어옵니다.
         ///
         /// 자녀 계정이 보호자 승인을 받아야 하는 경우입니다. 우리가 구독에 가족 공유를
@@ -704,7 +710,10 @@ final class SubscriptionStore: ObservableObject {
             return .pending
 
         @unknown default:
-            return .cancelled
+            // 취소로 합치지 않습니다. 위 `unknown` 설명 참고.
+            let label = String(describing: result)
+            print("⚠️ StoreKit 이 모르는 결제 결과: \(label)")
+            return .unknown(label)
         }
     }
 
