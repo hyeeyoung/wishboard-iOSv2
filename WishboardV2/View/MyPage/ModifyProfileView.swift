@@ -262,4 +262,19 @@ extension ModifyProfileView: UITextFieldDelegate {
             return true
         }
     }
+
+    /// 입력 칸 오른쪽 X 버튼을 눌렀을 때.
+    ///
+    /// **UIKit 의 X 버튼은 `shouldChangeCharactersIn` 도 `.editingChanged` 도 부르지
+    /// 않습니다.** 글자만 지우고 끝내서, 글자 수 라벨과 저장 버튼이 지우기 전 값으로
+    /// 남습니다. 라벨은 `(3/10)자` 인데 칸은 비어 있고, 저장 버튼도 눌리는 채였습니다.
+    ///
+    /// 이 자리는 **지워지기 전**이라 `textField.text` 가 아직 옛 값입니다. 직접 비운
+    /// 뒤 평소 입력과 같은 길로 보내, 라벨과 버튼을 한 곳에서 맞춥니다.
+    public func textFieldShouldClear(_ textField: UITextField) -> Bool {
+        textField.text = ""
+        updateCountLabel("")
+        textFieldEditingChanged(textField)
+        return true
+    }
 }
