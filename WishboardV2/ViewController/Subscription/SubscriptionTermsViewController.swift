@@ -219,7 +219,8 @@ final class SubscriptionTermsViewController: UIViewController {
             return "\(base) 연간 구독은 월간 12개월보다 약 \(percent)% 저렴해요."
         }
 
-        let twelveMonths = (monthly.price * 12).formatted(monthly.priceFormatStyle)
+        let twelveMonths = SubscriptionStore.formattedPrice(monthly.price * 12,
+                                                            style: monthly.priceFormatStyle)
         return "\(base) 연간 구독은 월간 12개월(\(twelveMonths))보다 약 \(percent)% 저렴해요."
     }
 

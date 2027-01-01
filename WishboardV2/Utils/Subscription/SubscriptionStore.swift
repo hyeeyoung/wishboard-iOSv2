@@ -898,12 +898,8 @@ final class SubscriptionStore: ObservableObject {
     private var serverNextPaymentPriceText: String? {
         guard let price = serverNextPaymentPrice,
               let code = serverNextPaymentCurrency, !code.isEmpty else { return nil }
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .currency
-        // 통화 코드를 먼저 바꾸면 locale 을 넣을 때 되돌아갑니다. 순서를 지켜야 합니다.
-        formatter.locale = Locale(identifier: "ko_KR")
-        formatter.currencyCode = code
-        return formatter.string(from: NSDecimalNumber(decimal: price))
+        // 결제 내역과 같은 규칙을 씁니다. 원화면 `1,900원` 입니다.
+        return PaymentFormat.price(price, currency: code)
     }
 
     /// 애플이 제공하는 구독 관리 시트. 해지는 여기서 이뤄집니다.
@@ -1157,9 +1153,27 @@ final class SubscriptionStore: ObservableObject {
 
     // MARK: - 화면에 쓰는 문구
 
-    /// 스토어가 내려준 가격 문자열. 통화 기호와 자리 구분이 그 나라 형식으로 들어 있습니다.
+    /// 스토어 가격을 화면에 적을 문구로 바꿉니다.
+    ///
+    /// **원화는 `₩1,900` 이 아니라 `1,900원` 으로 적습니다.** 스토어가 주는
+    /// `displayPrice` 는 기호를 앞에 붙이는데, 국내 표기는 단위를 뒤에 붙입니다.
+    /// 결제 내역이 서버 금액을 적는 방식(`PaymentFormat.price`)과도 이렇게 맞습니다.
+    ///
+    /// 그 밖의 통화는 **스토어 형식 그대로** 둡니다. 나라마다 기호 위치와 소수점
+    /// 자리가 달라, 직접 만들면 어긋납니다.
+    static func formattedPrice(_ amount: Decimal,
+                               style: Decimal.FormatStyle.Currency) -> String {
+        if style.currencyCode.uppercased() == "KRW",
+           let text = PaymentFormat.price(amount, currency: "KRW") {
+            return text
+        }
+        return amount.formatted(style)
+    }
+
+    /// 상품 한 건의 가격 문구.
     func priceText(for plan: SubscriptionPlan) -> String? {
-        products[plan]?.displayPrice
+        guard let product = products[plan] else { return nil }
+        return Self.formattedPrice(product.price, style: product.priceFormatStyle)
     }
 
     /// 연간을 12개월로 나눈 금액. "월 1,584원" 의 앞부분입니다.
@@ -1169,7 +1183,7 @@ final class SubscriptionStore: ObservableObject {
     func monthlyEquivalentText() -> String? {
         guard let yearly = products[.yearly] else { return nil }
         let perMonth = yearly.price / 12
-        return perMonth.formatted(yearly.priceFormatStyle)
+        return Self.formattedPrice(perMonth, style: yearly.priceFormatStyle)
     }
 
     /// 상품을 아직 못 받았을 때 '약 N% 할인' 에 쓰는 기본값.
