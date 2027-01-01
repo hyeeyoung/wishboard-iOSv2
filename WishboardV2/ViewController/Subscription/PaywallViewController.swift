@@ -864,6 +864,9 @@ final class PaywallViewController: UIViewController {
                 case .rejected(let message):
                     SnackBar.shared.show(type: Self.rejectionSnackBar(isConflict: true,
                                                                       message: message))
+                case .cancelled:
+                    // 로그인 창을 닫았습니다. 직접 그만둔 것이라 알릴 말이 없습니다.
+                    break
                 }
             } catch {
                 SnackBar.shared.show(type: .errorMessage)

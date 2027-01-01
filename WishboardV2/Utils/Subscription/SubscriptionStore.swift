@@ -599,6 +599,10 @@ final class SubscriptionStore: ObservableObject {
         case empty
         /// 서버가 받아 주지 않았습니다. 다른 계정에서 이용 중인 구독인 경우입니다.
         case rejected(message: String?)
+        /// Apple 계정 로그인 창을 닫았습니다.
+        ///
+        /// 실패가 아니라 **그만둔 것**입니다. 오류 문구를 띄우면 뭔가 잘못된 줄 압니다.
+        case cancelled
     }
 
     /// `/verify` 한 번의 결과.
@@ -723,8 +727,29 @@ final class SubscriptionStore: ObservableObject {
     ///
     /// - Returns: 복원된 구독이 있으면 true.
     func restore() async throws -> RestoreOutcome {
-        try await AppStore.sync()
+        // **`AppStore.sync()` 는 시스템 로그인 창을 띄웁니다.** 그래서 먼저 부르지 않습니다.
+        //
+        // 복원을 누르는 경우 대부분은 기기에 이미 있는 거래가 위시보드 계정에 붙지 않은
+        // 것이라, 그것부터 맞춰 보면 창 없이 끝납니다. Apple 도 평소에는 부를 필요가 없고
+        // 거래가 다 보이지 않는 드문 경우에만 부르라고 안내합니다.
+        switch await matchEntitlementsWithServer() {
+        case .restored: return .restored
+        case .rejected(let message): return .rejected(message: message)
+        case .empty, .cancelled: break
+        }
 
+        // 여기까지 왔으면 기기에서 건질 것이 없습니다. 이제 App Store 에 직접 묻습니다.
+        do {
+            try await AppStore.sync()
+        } catch StoreKitError.userCancelled {
+            return .cancelled
+        }
+
+        return await matchEntitlementsWithServer()
+    }
+
+    /// 기기에 있는 구독 권한을 서버에 붙입니다. `AppStore.sync()` 는 부르지 않습니다.
+    private func matchEntitlementsWithServer() async -> RestoreOutcome {
         // 스펙상 복원 때도 `/verify` 를 불러야 서버가 이 계정에 구독을 붙입니다.
         //
         // 여기서 `serverIsPlus` 를 비우지 않는 이유는, 다른 스토어에서 결제한 사람이
