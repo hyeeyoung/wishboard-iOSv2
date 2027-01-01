@@ -812,8 +812,11 @@ final class SubscriptionStore: ObservableObject {
     enum WithdrawWarning: Equatable {
         /// 자동 갱신이 켜져 있어 탈퇴 후에도 결제가 이어집니다.
         case autoRenewing(storeName: String, nextChargeDate: String?, price: String?)
-        /// 무료 체험 중입니다. 체험이 끝나면 첫 결제가 나갑니다.
-        case freeTrial(storeName: String, firstChargeDate: String?, price: String?)
+        /// 무료 체험 중입니다. 남은 체험 기간을 잃습니다.
+        ///
+        /// **첫 결제일과 금액은 담지 않습니다.** 한국에서는 체험이 저절로 유료로 넘어가지
+        /// 않아, 가만히 두면 그날 돈이 빠진다는 뜻이 되어 사실과 다릅니다.
+        case freeTrial(usableUntil: String?)
         /// 이미 해지해 더 결제되지 않습니다. 남은 기간만 잃습니다.
         case cancelled(usableUntil: String?)
     }
@@ -844,18 +847,16 @@ final class SubscriptionStore: ObservableObject {
         let usableUntil = currentExpiresAt.map(Self.displayDate)
         let chargeDate = (serverNextPaymentAt ?? currentExpiresAt).map(Self.displayDate)
 
-        // 이미 해지한 사람에게 "결제가 계속돼요" 라고 하면 안 됩니다. 그래서 먼저 봅니다.
-        // 체험 중에 해지한 경우도 여기로 옵니다. 더 나갈 돈이 없는 건 같습니다.
-        if autoRenew == false {
-            return .cancelled(usableUntil: usableUntil)
+        // **체험 중인지를 먼저 봅니다.** 체험 중에 해지한 사람도 잃는 것은 남은 체험
+        // 기간이라 같은 안내가 맞습니다. 자동 갱신을 먼저 보면 그 사람에게 '구독은 이미
+        // 해지되어' 라고 말하게 되는데, 구독한 적이 없어 어색합니다.
+        if serverTrialInfo?.isInFreeTrial == true {
+            return .freeTrial(usableUntil: usableUntil)
         }
 
-        // 체험 중이면 아직 한 번도 결제된 적이 없어서, 본인이 '구독 중'인 줄 모릅니다.
-        // 그래서 따로 떼어 안내합니다.
-        if serverTrialInfo?.isInFreeTrial == true {
-            return .freeTrial(storeName: storeDisplayName,
-                              firstChargeDate: chargeDate,
-                              price: currentPriceText)
+        // 이미 해지한 사람에게 "결제가 계속돼요" 라고 하면 안 됩니다. 더 나갈 돈이 없습니다.
+        if autoRenew == false {
+            return .cancelled(usableUntil: usableUntil)
         }
 
         // 여기까지 왔는데 `autoRenew` 가 nil 이면 서버도 StoreKit 도 모르는 구독입니다.

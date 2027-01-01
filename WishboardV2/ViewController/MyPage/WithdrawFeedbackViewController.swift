@@ -140,10 +140,11 @@ final class WithdrawFeedbackViewController: UIViewController, ToolBarDelegate {
 
         alert.primaryAction = { [weak self, weak alert] in
             switch warning {
-            case .cancelled:
+            case .cancelled, .freeTrial:
                 // '계속 이용하기' — 남은 기간을 쓰겠다는 뜻이라 창만 닫습니다.
+                // 체험도 여기입니다. 더 나갈 돈이 없어 해지하러 보낼 이유가 없습니다.
                 alert?.dismiss(animated: true)
-            case .autoRenewing, .freeTrial:
+            case .autoRenewing:
                 alert?.dismiss(animated: true) {
                     self?.openManageSubscriptions()
                 }
