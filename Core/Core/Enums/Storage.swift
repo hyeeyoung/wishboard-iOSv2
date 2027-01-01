@@ -21,9 +21,12 @@ public enum Storage: String {
 
     // 구독 화면에서 쓰는 약관. 마이페이지의 약관과는 다른 문서라 따로 둡니다.
     //
-    // 공개 주소(`notion.site`)를 씁니다. 노션 앱 주소(`app.notion.com/p/...`)로 열면
-    // 문서 대신 '외부 사이트로 이동하기' 안내가 먼저 뜹니다. 그 주소는 로그인한
-    // 사용자용이고, 앱에서 '링크 복사' 로 따면 그 형태로 나오니 주의해야 합니다.
+    // TODO: 약관 주소를 최종 주소로 교체해야 합니다.
+    // 지금은 노션 페이지를 그대로 보여 주고 있습니다. 옮길 곳이 정해지면 바꿔 주세요.
+    //
+    // 노션을 계속 쓴다면 **공개 주소(`notion.site`)여야 합니다.** 노션 앱에서 '링크 복사'
+    // 로 따면 앱 주소(`app.notion.com/p/...`)가 나오는데, 그대로 넣으면 로그인하지 않은
+    // 사용자에게 문서 대신 '외부 사이트로 이동하기' 안내가 먼저 뜹니다.
     case plusUseTermURL = "https://youngjinc.notion.site/430a68933e3b80b49508fbe4408258ef"
     case plusPrivacyTermURL = "https://youngjinc.notion.site/430a68933e3b80d4a141e8aa20eb4aa5"
 }
