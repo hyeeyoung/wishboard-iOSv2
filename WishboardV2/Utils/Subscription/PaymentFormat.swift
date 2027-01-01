@@ -98,6 +98,9 @@ enum PaymentFormat {
     /// 금액. 원화는 `1,900원`, 그 밖의 통화는 그 통화 형식으로 적습니다.
     ///
     /// 금액을 모르면(서버가 null) nil 입니다. 무료 체험은 0 이 내려와 `0원` 이 됩니다.
+    ///
+    /// **소수가 붙으면 올려서 적습니다.** 반올림하면 실제로 빠져나가는 돈보다 적은
+    /// 금액이 보일 수 있습니다. 덜 적어 두고 더 받아 가면 속이는 것이 됩니다.
     static func price(_ amount: Decimal?, currency: String?) -> String? {
         guard let amount = amount else { return nil }
         let number = NSDecimalNumber(decimal: amount)
@@ -107,6 +110,9 @@ enum PaymentFormat {
         f.locale = Locale(identifier: "ko_KR")
 
         // 원화는 `₩1,900` 이 아니라 `1,900원` 으로 적습니다. 목업이 그렇습니다.
+        // 올림입니다. 반올림이 아닙니다. 위 설명 참고.
+        f.roundingMode = .ceiling
+
         if code == "KRW" {
             f.numberStyle = .decimal
             f.maximumFractionDigits = 0

@@ -1167,7 +1167,9 @@ final class SubscriptionStore: ObservableObject {
            let text = PaymentFormat.price(amount, currency: "KRW") {
             return text
         }
-        return amount.formatted(style)
+        // 소수가 붙으면 **올려서** 적습니다. 반올림하면 실제 결제 금액보다 적게
+        // 보일 수 있습니다. 월 환산처럼 나눗셈으로 소수가 생기는 값에서 그렇습니다.
+        return amount.formatted(style.rounded(rule: .up))
     }
 
     /// 상품 한 건의 가격 문구.
