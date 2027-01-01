@@ -812,8 +812,11 @@ final class SubscriptionStore: ObservableObject {
     enum WithdrawWarning: Equatable {
         /// 자동 갱신이 켜져 있어 탈퇴 후에도 결제가 이어집니다.
         case autoRenewing(storeName: String, nextChargeDate: String?, price: String?)
-        /// 무료 체험 중입니다. 체험이 끝나면 첫 결제가 나갑니다.
-        case freeTrial(storeName: String, firstChargeDate: String?, price: String?)
+        /// 무료 체험 중입니다. 남은 체험 기간을 잃습니다.
+        ///
+        /// **첫 결제일과 금액은 담지 않습니다.** 한국에서는 체험이 저절로 유료로 넘어가지
+        /// 않아, 가만히 두면 그날 돈이 빠진다는 뜻이 되어 사실과 다릅니다.
+        case freeTrial(usableUntil: String?)
         /// 이미 해지해 더 결제되지 않습니다. 남은 기간만 잃습니다.
         case cancelled(usableUntil: String?)
     }
@@ -853,9 +856,7 @@ final class SubscriptionStore: ObservableObject {
         // 체험 중이면 아직 한 번도 결제된 적이 없어서, 본인이 '구독 중'인 줄 모릅니다.
         // 그래서 따로 떼어 안내합니다.
         if serverTrialInfo?.isInFreeTrial == true {
-            return .freeTrial(storeName: storeDisplayName,
-                              firstChargeDate: chargeDate,
-                              price: currentPriceText)
+            return .freeTrial(usableUntil: usableUntil)
         }
 
         // 여기까지 왔는데 `autoRenew` 가 nil 이면 서버도 StoreKit 도 모르는 구독입니다.

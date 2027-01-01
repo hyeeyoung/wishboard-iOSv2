@@ -157,15 +157,14 @@ final class WithdrawSubscriptionAlertViewController: UIViewController {
             if let nextChargeDate { rows.append(("다음 결제일", nextChargeDate)) }
             if let price { rows.append(("결제 금액", price)) }
 
-        case .freeTrial(let storeName, let firstChargeDate, let price):
-            title = "무료 체험을 먼저 해지해 주세요"
-            message = """
-            탈퇴해도 \(storeName) 의 무료 체험은 자동으로 해지되지 않아요. \
-            해지하지 않으면 체험이 끝난 뒤 결제가 시작돼요.
-            """
-            primaryTitle = "체험 해지하러 가기"
-            if let firstChargeDate { rows.append(("첫 결제일", firstChargeDate)) }
-            if let price { rows.append(("결제 금액", price)) }
+        case .freeTrial(let usableUntil):
+            // **해지하러 보내지 않습니다.** 체험은 가만히 두면 그대로 끝나고, 한국에서는
+            // 따로 동의하지 않는 한 유료로 넘어가지 않습니다. 서둘러 해지할 이유가 없어
+            // 잃는 것만 알려 주고 남을지 말지를 묻습니다.
+            title = "무료 체험 혜택이 사라져요"
+            message = "탈퇴하면 남은 무료 체험 혜택도 함께 사라져요."
+            primaryTitle = "계속 이용하기"
+            if let usableUntil { rows.append(("Plus 이용 가능", "\(usableUntil)까지")) }
 
         case .cancelled(let usableUntil):
             title = "남은 Plus 기간이 함께 사라져요"
