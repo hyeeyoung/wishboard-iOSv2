@@ -262,4 +262,18 @@ extension ModifyProfileView: UITextFieldDelegate {
             return true
         }
     }
+
+    /// 입력 칸 오른쪽 X 버튼을 눌렀을 때.
+    ///
+    /// **X 버튼은 `shouldChangeCharactersIn` 을 부르지 않습니다.** 글자 수 라벨을
+    /// 거기서만 갱신하고 있어서, X 로 지우면 칸은 비는데 라벨은 `(3/10)자` 로
+    /// 남았습니다.
+    ///
+    /// 버튼 상태는 그대로 둡니다. 그쪽은 `.editingChanged` 가 맡고 있고, X 버튼도
+    /// 그 이벤트는 보내 줍니다. 폴더 시트가 라벨까지 그 길로 갱신해서 멀쩡한 것이
+    /// 그 증거입니다.
+    public func textFieldShouldClear(_ textField: UITextField) -> Bool {
+        updateCountLabel("")
+        return true
+    }
 }
